@@ -1,6 +1,6 @@
 // Fase de teste "Cidade à noite": mapa original, descrito só com prefabs (o formato que o editor de fases vai gerar).
 // Posto com loja de conveniência -> becos com escada de incêndio -> avenida bloqueada (só passa por dentro do ônibus) -> praça e delegacia.
-import { buildLevel, bx } from './prefabs.js';
+import { buildLevel, bx } from '../prefabs.js';
 
 export const CITY_ZONES = ['Posto e loja de conveniência', 'Becos', 'Avenida bloqueada', 'Praça da delegacia'];
 

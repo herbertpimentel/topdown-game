@@ -1,0 +1,32 @@
+// Estado de uma partida: fase, props, personagens, itens, projéteis, fogo e a fila de eventos do tick.
+// Não tem regra de jogo: as regras ficam nos sistemas (server/systems) e nos brains (server/ai).
+import { genWorld } from '../shared/levels/galpao.js';
+import { genCity } from '../shared/levels/cidade.js';
+import { START } from '../shared/config.js';
+import { Character } from './entities/Character.js';
+
+export const LEVELS = { galpao: genWorld, cidade: genCity };
+
+export class World {
+  constructor(levelName, seed = Math.random() * 1e9 | 0) {
+    const L = this.level = LEVELS[levelName](seed);
+    this.name = levelName; L.start = L.start || START;
+    this.obs = L.obs.map(o => ({ ...o }));                       // props (obstáculos)
+    this.pickups = new Map(L.pickups.map(p => [p.id, { ...p }])); // Collectables no chão
+    this.caches = L.caches.map(c => ({ ...c, open: false }));     // baús (Interactable)
+    this.chars = []; this.grenades = []; this.rockets = []; this.fires = []; this.delayed = [];
+    this.events = [];                                              // eventos do tick, enviados no snapshot
+    this.ids = { char: 1, proj: 1, fire: 1, prop: L.nextObs, pickup: L.nextPk };
+    this.t = 0; this.kills = 0; this.flankN = 0;
+  }
+  get exit() { return this.level.exit; }
+  get start() { return this.level.start; }
+  emit(...e) { this.events.push(e); }
+  later(t, f) { this.delayed.push({ t, f }); }
+  spawnChar(team, kind, x, z, hp) { const c = new Character(this.ids.char++, team, kind, x, z, hp); this.chars.push(c); return c; }
+  removeChar(c) { const i = this.chars.indexOf(c); if (i >= 0) this.chars.splice(i, 1); }
+  removeProp(o) { const i = this.obs.indexOf(o); if (i >= 0) this.obs.splice(i, 1); }
+  *living(filter) { for (const c of this.chars) if (!c.dead && (!filter || filter(c))) yield c; }
+  // ações agendadas (explosão em cadeia com atraso)
+  updateDelayed(dt) { for (let i = this.delayed.length - 1; i >= 0; i--) { const d = this.delayed[i]; d.t -= dt; if (d.t <= 0) { this.delayed.splice(i, 1); d.f(); } } }
+}

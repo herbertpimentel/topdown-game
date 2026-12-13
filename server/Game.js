@@ -1,0 +1,182 @@
+// Partida autoritária: recebe entradas, roda os sistemas na ordem do tick e envia snapshots.
+//
+//   Game ──> World (estado da partida)
+//        ├─> PlayerSession (conexão, inventário)  ──> Character (corpo no mundo)
+//        ├─> brains de IA (server/ai)             ──> decidem o movimento dos NPCs
+//        └─> sistemas (server/systems)            ──> regras: combate, dano, explosão, fogo, interação, itens
+import { rand, PI, TAU } from '../shared/math.js';
+import { GMAX, MAX_PLAYERS } from '../shared/config.js';
+import { WD } from '../shared/weapons.js';
+import { stepPlayer } from '../shared/movement.js';
+import { collide, vstep, move } from '../shared/physics.js';
+import { World, LEVELS } from './World.js';
+import { TEAM } from './entities/Character.js';
+import { PlayerSession } from './entities/PlayerSession.js';
+import { CombatSystem } from './systems/CombatSystem.js';
+import { DamageSystem } from './systems/DamageSystem.js';
+import { ExplosionSystem } from './systems/ExplosionSystem.js';
+import { FireSystem } from './systems/FireSystem.js';
+import { InteractionSystem } from './systems/InteractionSystem.js';
+import { LootSystem } from './systems/LootSystem.js';
+import { AwarenessSystem } from './systems/AwarenessSystem.js';
+import { GunmanBrain } from './ai/GunmanBrain.js';
+import { InfectedBrain } from './ai/InfectedBrain.js';
+import { AllyBrain } from './ai/AllyBrain.js';
+import { CivilianBrain } from './ai/CivilianBrain.js';
+import { initPacket, sendSnapshots, roster } from './net/Protocol.js';
+
+export class Game {
+  constructor(io) {
+    this.io = io; this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.levelName = process.env.LEVEL || 'cidade';
+    this.combat = new CombatSystem(this); this.damage = new DamageSystem(this); this.explosions = new ExplosionSystem(this);
+    this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.awareness = new AwarenessSystem(this);
+    this.brains = { gunman: new GunmanBrain(this), infected: new InfectedBrain(this), ally: new AllyBrain(this), civilian: new CivilianBrain(this) };
+    this.reset();
+  }
+
+  /* ---------- ciclo da partida ---------- */
+  reset() {
+    const W = this.world = new World(this.levelName), L = W.level;
+    if (L.env) this.env = [...L.env];
+    this.state = 'play'; this.endT = 0;
+    for (const e of L.enemies) {
+      const c = W.spawnChar(TEAM.ENEMY, 'enemy', e.x, e.z, e.hp); c.ang = e.ang; c.ai.idle = true; c.y = e.y || 0;
+      c.inf = !!e.inf; c.skin = e.inf ? 2 : Math.random() < .5 ? 0 : 1; if (c.inf) c.spd = rand(1.9, 2.7);
+      c.brain = c.inf ? this.brains.infected : this.brains.gunman;
+    }
+    for (const f of L.fires || []) this.fire.add(f.x, f.z, 1e9, f.s);
+    for (const n of L.neutrals) { const c = W.spawnChar(TEAM.NEUTRAL, 'civ', n.x, n.z, 80); c.ang = rand(0, TAU); c.brain = this.brains.civilian; }
+    for (const p of this.players.values()) { p.scrap = 0; this.spawnPlayer(p); }
+    for (const p of this.players.values()) p.sock.emit('init', initPacket(this, p));
+  }
+  spawnPlayer(p, x = this.world.start.x + rand(-2, 2), z = this.world.start.z + rand(-1, 1), y = 0) {
+    const c = this.world.spawnChar(TEAM.PLAYER, 'player', x, z, 100); c.pid = p.id; c.ang = PI; c.y = y;
+    p.char = c; p.resetLoadout();
+  }
+  // nasce perto de um colega vivo, se houver
+  spawnNearMate(p) {
+    const mate = [...this.players.values()].find(q => q !== p && q.alive);
+    this.spawnPlayer(p, mate ? mate.char.x + rand(-.6, .6) : undefined, mate ? mate.char.z + rand(-.6, .6) : undefined, mate ? mate.char.y || 0 : 0);
+  }
+  makeAlly(c, p) { c.team = TEAM.PLAYER; c.kind = 'ally'; c.owner = p.id; c.bark = 0; c.brain = this.brains.ally; }
+  join(sock, name) {
+    if (this.players.size >= MAX_PLAYERS) { sock.emit('full'); return null; }
+    const used = new Set([...this.players.values()].map(p => p.col)); let col = 0; while (used.has(col)) col++;
+    const p = new PlayerSession(this.pidN++, sock, name, col); this.players.set(p.id, p);
+    this.spawnNearMate(p);
+    sock.emit('init', initPacket(this, p)); this.io.emit('roster', roster(this.players));
+    this.toastAll(`${p.name} entrou`, p);
+    return p;
+  }
+  leave(p) {
+    this.players.delete(p.id);
+    if (p.char) { this.world.removeChar(p.char); this.world.emit('rm', p.char.id); }
+    for (const c of this.world.chars) if (c.owner === p.id) c.owner = 0;
+    this.io.emit('roster', roster(this.players)); this.toastAll(`${p.name} saiu`);
+    if (!this.players.size) this.reset();   // servidor vazio: a próxima pessoa começa numa partida nova
+  }
+  respawn(p) {
+    const old = p.char, sc = p.scrap, kl = p.kills;
+    this.spawnNearMate(p); p.scrap = sc; p.kills = kl; old.pid = p.id;
+    p.sock.emit('you', p.char.id); this.io.emit('roster', roster(this.players));
+  }
+  end(win, who) {
+    this.state = win ? 'win' : 'lose'; this.endT = win ? 9 : 7;
+    const stats = [...this.players.values()].map(p => `${p.name}: ${p.scrap} de sucata, ${p.kills || 0} abates`).join(' · ');
+    this.world.emit('end', win ? 1 : 0, win ? `${who.name} chegou à extração. ${stats}` : `O esquadrão caiu. ${stats}`);
+  }
+  toastAll(t, except) { for (const q of this.players.values()) if (q !== except) q.toast(t); }
+  bark(c, t, cd = 4) { if (c.bark > 0) return; c.bark = cd; this.world.emit('b', c.id, t); }
+
+  /* ---------- comandos do jogador ---------- */
+  input(p, a) { p.pushInput(a); }
+  setEnv(h, w) {
+    const WX = ['clear', 'fog', 'rain', 'storm']; if (Number.isFinite(+h)) this.env[0] = ((+h % 24) + 24) % 24; if (WX.includes(w)) this.env[1] = w;
+    this.io.emit('env', this.env);
+  }
+  action(p, a) {
+    if (!a) return;
+    if (a.k === 'env') return this.setEnv(a.h, a.w);
+    if (a.k === 'lvl') { const L = Object.keys(LEVELS); this.levelName = L.includes(a.l) ? a.l : L[(L.indexOf(this.levelName) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
+    if (a.k === 'god' && process.env.DEV && p.char) { p.char.god = !p.char.god; return; }
+    if (a.k === 'tp' && process.env.DEV && p.char) { p.char.x = +a.x; p.char.z = +a.z; p.char.y = +a.y || 0; return; }
+    if (this.state !== 'play' || !p.alive) return;
+    const c = p.char;
+    switch (a.k) {
+      case 'rl': p.inventory.startReload(); break;
+      case 'sw': p.inventory.select(a.i); break;
+      case 'gr': {
+        if (p.gren <= 0 || p.grenCd > 0) return; p.gren--; p.grenCd = .5;
+        let dx = (+a.x || 0) - c.x, dz = (+a.z || 0) - c.z; const d = Math.hypot(dx, dz) || 1, k = Math.min(GMAX, Math.max(1.5, d)) / d;
+        c.ang = Math.atan2(dx, dz); this.explosions.throwGrenade(c, c.x + dx * k, c.z + dz * k); break;
+      }
+      case 'it': this.interaction.interact(p); break;
+      case 'ml': case 'kk': this.combat.melee(p, a.k === 'kk'); break;
+    }
+  }
+
+  /* ---------- tick ---------- */
+  tick(dt) {
+    const W = this.world; W.t += dt;
+    if (this.state !== 'play') { this.endT -= dt; if (this.endT <= 0) { this.reset(); return; } }
+    const live = [...this.players.values()];
+    for (const p of live) this.updatePlayer(p, dt);
+    if (this.state === 'play' && live.length && live.every(p => p.char.dead)) this.end(false);
+    this.updateCharacters(dt);
+    this.separate();
+    W.updateDelayed(dt); this.fire.update(dt); this.explosions.update(dt);
+    sendSnapshots(this);
+  }
+  updatePlayer(p, dt) {
+    const c = p.char, W = this.world, inv = p.inventory; p.bank = Math.min(.35, p.bank + dt);
+    // aplica as entradas na ordem; o "bank" limita o tempo simulado (anti speed-hack)
+    for (const inp of p.inputs) {
+      p.seq = inp.s; p.firing = inp.f; p.aim = inp.a;
+      if (c.dead || this.state !== 'play') continue;
+      const d = Math.min(inp.dt, p.bank); p.bank -= d; if (d <= 0) continue;
+      c.slow = inv.def.slow || 1; stepPlayer(c, inp, d, W.obs); c.ang = inp.a;
+    }
+    p.inputs.length = 0;
+    if (c.dead) { p.respawn -= dt; if (p.respawn <= 0 && this.state === 'play') this.respawn(p); return; }
+    if (this.state !== 'play') return;
+    c.cd -= dt; p.grenCd -= dt; p.melCd -= dt;
+    if (inv.reloadT > 0) inv.update(dt);
+    else if (p.firing && !(c.roll > 0) && !c.vault) {
+      const w = inv.current, wd = inv.def;
+      while (c.cd <= 0) { if (w.mag > 0) { this.combat.fire(c, wd, w.id); w.mag--; c.cd += wd.rate; } else { inv.startReload(); break; } }
+    }
+    if (!p.firing || inv.reloadT > 0) c.cd = Math.max(c.cd, 0);
+    p.regenT -= dt; if (p.regenT <= 0 && c.hp < 100) c.hp = Math.min(100, c.hp + 3 * dt);   // vida volta devagar fora de combate
+    this.loot.update(p);
+    if (Math.hypot(c.x - W.exit.x, c.z - W.exit.z) < 2) this.end(true, p);
+  }
+  updateCharacters(dt) {
+    const W = this.world, slot = {};
+    for (const c of W.chars) {
+      if (c.peek > 0) c.peek -= dt; if (c.actT > 0) { c.actT -= dt; if (c.actT <= 0) c.act = 0; }
+      if (c.dead) { this.ragdoll(c, dt); continue; }
+      if (this.state !== 'play' || !c.brain) continue;
+      if (c.kind === 'ally') c.slot = slot[c.owner] = (slot[c.owner] || 0) + 1;
+      const r = c.brain.update(c, dt); if (!r) continue;
+      move(c, r[0], r[1], r[2] || c.brain.speed, dt, W.obs);
+    }
+  }
+  // corpo arremessado desliza, gira e para
+  ragdoll(c, dt) {
+    const f = c.fly; if (!f || Math.abs(f.vx) + Math.abs(f.vz) <= .02) return;
+    c.x += f.vx * dt; c.z += f.vz * dt; const k = Math.max(0, 1 - dt * 2.2); f.vx *= k; f.vz *= k;
+    collide(c, .3, this.world.obs); vstep(c, dt, this.world.obs); c.ang += f.spin * dt; f.spin *= Math.max(0, 1 - dt * 3);
+  }
+  // personagens vivos não se sobrepõem
+  separate() {
+    const C = this.world.chars;
+    for (let i = 0; i < C.length; i++) {
+      const a = C[i]; if (a.dead) continue;
+      for (let j = i + 1; j < C.length; j++) {
+        const b = C[j]; if (b.dead) continue;
+        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = a.r + b.r;
+        if (d > 0 && d < m) { const k = (m - d) / d / 2; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; }
+      }
+    }
+  }
+}

@@ -6,7 +6,8 @@
   "description": "Shooter top-down cooperativo em three.js com servidor autoritário em Node + Socket.IO",
   "scripts": {
     "start": "node server/index.js",
-    "dev": "node --watch server/index.js"
+    "dev": "node --watch server/index.js",
+    "test": "for t in tests/*.test.mjs; do echo \"== $t\"; node $t || exit 1; done"
   },
   "engines": { "node": ">=20" },
   "dependencies": {

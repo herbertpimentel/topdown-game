@@ -1,0 +1,96 @@
+# Arquitetura
+
+Shooter top-down cooperativo. O **servidor é autoritário**: ele simula tudo (movimento, tiros, dano, IA, explosões) a 30 Hz e envia snapshots. O **cliente** só desenha, toca som e prevê o movimento do próprio jogador usando o mesmo código do servidor.
+
+```
+shared/   regras e dados usados pelos dois lados
+server/   simulação da partida (Node + Socket.IO)
+public/   cliente (three.js), modelos e sons
+tests/    testes de simulação sem rede (npm test)
+```
+
+## shared/ (dados e regras comuns)
+
+| Módulo | O que tem |
+|---|---|
+| `config.js` | constantes (tick, gravidade, raio da granada, zonas) |
+| `math.js` | matemática pura: ângulos, raios contra caixa e círculo, rng com seed |
+| `weapons.js` | **dados** de cada arma (dano, cadência, pente, recarga, som, coice) |
+| `materials.js` | materiais e o multiplicador de dano por tipo (bala, explosão, golpe, fogo) |
+| `props.js` | **tipos de prop descritos por componentes** (ver abaixo) |
+| `physics.js` | colisão, chão e escadas, linha de visão, linha de tiro e cobertura |
+| `movement.js` | movimento do jogador (inércia, corrida, rolar, escalar, deslizar), igual no servidor e no cliente |
+| `items.js` | itens coletáveis e tabelas de saque |
+| `prefabs.js` | **prefabs**: peças reutilizáveis para montar fases (simples e compostos) |
+| `levels/` | fases: `galpao.js` (gerada pela seed) e `cidade.js` (só dados com prefabs) |
+| `core.js` | índice que reexporta tudo (atalho para imports) |
+
+### Props por componentes
+
+Um prop (caixote, carro, parede, porta...) é só dados: posição, tamanho e tipo. O comportamento vem dos componentes do tipo em `PROPS` (`shared/props.js`):
+
+```js
+car:    { material: 'metal', hp: 320, flammable: true, ignitesBelow: 160,
+          explosive: { r: 5.5, dmg: 150, scale: 1.5, delay: .05 }, fireOnDestroy: { t: 8, s: 1.2 }, leavesWreck: true },
+barrel: { material: 'sheet', hp: 18, cookOff: 40, explosive: { r: 4.2, dmg: 120, scale: 1.1, delay: .06 } },
+door:   { material: 'wood', hp: 140, noVault: true, interactable: 'door' },
+window: { material: 'glass', hp: 12, noVault: true, seeThrough: true },
+```
+
+Os sistemas leem os componentes: `DamageSystem` usa `material/hp/explosive/leavesWreck`, `FireSystem` usa `flammable/cookOff/burnDamage`, a física usa `noVault/seeThrough/shootThrough/walkable`, a IA usa `cover`. Para criar um prop novo, adicione o tipo em `PROPS`, um prefab em `prefabs.js` e o visual no cliente.
+
+### Prefabs e fases
+
+Uma fase é uma lista `[prefab, x, z, opções]`. Prefabs compostos (loja, ônibus, delegacia, escada de incêndio) são listas de peças com posição relativa. `buildLevel` monta tudo e devolve props, inimigos, itens, fogo e decoração. É o formato que o editor de fases vai gerar.
+
+## server/ (simulação)
+
+```
+Game.js                  orquestra a partida e a ordem do tick
+World.js                 estado da partida (props, personagens, itens, projéteis, fogo, eventos)
+entities/
+  Character.js           corpo no mundo: transform, vida, time, memória da IA e o brain
+  PlayerSession.js       conexão do jogador: nome, entradas, placar, inventário
+  Inventory.js           armas, pente, reserva, troca e recarga
+ai/                      brains (comportamentos) dos NPCs
+  Brain.js               base: update(c, dt) -> [mx, mz, velocidade]; andar com desvio
+  Perception.js          cone de visão e suspeita de quem ainda não foi alertado
+  Tactics.js             achar abrigo e ponto de flanco
+  GunmanBrain.js         máquina de estados: seek, move, flank, hold (hide/peek), push
+  InfectedBrain.js       vaga, ouve barulho, persegue, ataca e esmurra portas
+  AllyBrain.js           segue o dono em formação e dá cobertura
+  CivilianBrain.js       espera ser recrutado
+systems/                 regras do jogo (cada uma num lugar)
+  CombatSystem.js        disparo, perfuração, supressão, soco e chute
+  DamageSystem.js        ferir, queimar, morrer; dano por material em props e destruição
+  ExplosionSystem.js     explosões, granadas e foguetes
+  FireSystem.js          fogo que fere, espalha e esquenta tambores
+  InteractionSystem.js   Interactables (tecla E): abate silencioso, recrutar, baú, porta
+  LootSystem.js          Collectables: itens no chão e o efeito de cada um
+  AwarenessSystem.js     barulho e alerta em grupo
+net/Protocol.js          formato compacto da rede (init e snapshots)
+```
+
+### Ordem do tick (`Game.tick`)
+
+1. Entradas de cada jogador → `stepPlayer` (movimento), tiro, recarga, coleta e extração.
+2. Personagens: cada NPC roda o seu brain e anda (`move`); mortos deslizam (ragdoll simples).
+3. Separação entre personagens.
+4. Ações agendadas (explosões em cadeia), fogo e projéteis.
+5. Snapshot para cada jogador (`net/Protocol.js`).
+
+### Como estender
+
+- **Nova arma**: adicione em `WD` (`shared/weapons.js`) e o modelo e som no cliente.
+- **Novo inimigo**: crie um brain em `server/ai` (estenda `HostileBrain`), registre em `Game.brains` e use no spawn.
+- **Nova interação** (alavanca, computador...): adicione um objeto `{ name, find, use }` em `INTERACTIONS` (`InteractionSystem.js`).
+- **Novo item**: adicione em `ITEMS` (`shared/items.js`) e o efeito em `COLLECT` (`LootSystem.js`).
+- **Novo prop**: componente em `PROPS`, prefab em `prefabs.js`, visual no cliente.
+
+## public/ (cliente)
+
+`client.js` (renderização, entrada, rede, HUD e efeitos), `avatar.js` (personagem montado por peças, base do editor de personagem) e `sfx.js` (áudio). A divisão do cliente em módulos é a próxima etapa.
+
+## Testes
+
+`npm test` roda partidas sem rede: rota completa da cidade, escada e escalada no galpão, portas, destruição por material, explosões em cadeia, IA e coleta.

@@ -4,8 +4,8 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { Game } from './game.js';
-import { TICK } from '../shared/core.js';
+import { Game } from './Game.js';
+import { TICK } from '../shared/config.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const threePath = join(root, 'node_modules', 'three', 'build', 'three.module.js');

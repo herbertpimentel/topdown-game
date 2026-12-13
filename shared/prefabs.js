@@ -2,7 +2,8 @@
 // Uma fase é só dados: uma lista de [nomeDoPrefab, x, z, opções]. O mesmo prefab serve em qualquer fase.
 // Opções comuns: rot (0..3, giros de 90°), y (altura da base), w/d/h (tamanho), m (material), hp (vida).
 // Prefabs compostos (loja, ônibus, delegacia...) são listas de peças com posição relativa ao centro deles.
-import { rng, objDefaults, segments } from './core.js';
+import { rng } from './math.js';
+import { objDefaults, segments } from './props.js';
 
 const P = {};
 const def = (name, cat, o) => { P[name] = { cat, ...o }; };
