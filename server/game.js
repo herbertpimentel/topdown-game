@@ -1,6 +1,6 @@
 // Simulação autoritária: o servidor decide movimento, tiros, dano, IA, explosões, destruição e fogo.
 import { genCity } from '../shared/city.js';
-import { WD, WIDS, ORDER, GR, G, START, ZONES, PI, TAU, genWorld, collide, rayBox, rayCircle, los, boxDist, angDiff, turn, move, stepPlayer, isLow, covered, shotClear, shotBlock, grenadeVel, GMAX, groundAt, vstep, passable } from '../shared/core.js';
+import { WD, WIDS, ORDER, GR, G, START, ZONES, PI, TAU, genWorld, collide, rayBox, rayCircle, los, boxDist, angDiff, turn, move, stepPlayer, isLow, covered, shotClear, shotBlock, grenadeVel, GMAX, groundAt, vstep, passable, dmgMul } from '../shared/core.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.random() * a.length | 0];
@@ -9,7 +9,7 @@ const clamp1 = v => Math.max(-1, Math.min(1, +v || 0));
 const KIND = { player: 0, enemy: 1, civ: 2, ally: 3 };
 const FLAM = { shelf: 1, crate: 1, car: 1 };
 const MAX_PLAYERS = 8;
-const obsArr = o => [o.id, r2(o.x), r2(o.z), r2(o.w), r2(o.d), r2(o.h), o.t, o.vs, r2(o.y0 || 0), o.ax || 0, o.dir || 0, o.open ? 1 : 0, o.hinge || 0];
+const obsArr = o => [o.id, r2(o.x), r2(o.z), r2(o.w), r2(o.d), r2(o.h), o.t, o.vs, r2(o.y0 || 0), o.ax || 0, o.dir || 0, o.open ? 1 : 0, o.hinge || 0, o.m || 'solid'];
 
 export class Game {
   constructor(io) { this.io = io; this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.level = process.env.LEVEL || 'cidade'; this.reset(); }
@@ -85,6 +85,7 @@ export class Game {
   action(p, a) {
     if (a && a.k === 'env') { this.setEnv(a.h, a.w); return; }
     if (a && a.k === 'lvl') { const L = ['galpao', 'cidade']; this.level = L.includes(a.l) ? a.l : L[(L.indexOf(this.level) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
+    if (a && a.k === 'god' && process.env.DEV && p.char) { p.char.god = !p.char.god; return; }
     if (a && a.k === 'tp' && process.env.DEV && p.char) { p.char.x = +a.x; p.char.z = +a.z; p.char.y = +a.y || 0; return; }
     if (!a || this.state !== 'play' || !p.char || p.char.dead) return;
     if (a.k === 'rl') this.reload(p);
@@ -126,7 +127,7 @@ export class Game {
       for (; ;) {
         const h = this.cast(ox, oz, dx, dz, 42 - trav, c, skip, c.y || 0); ex = ox + dx * h.t; ez = oz + dz * h.t;
         if (h.c) { hit = 1; this.hurt(h.c, wd.dmg, dx, dz, c, ex, ez, wd.knock || .05, wd.force || 2.5); skip.add(h.c); if (--left > 0) { trav += h.t; ox = ex; oz = ez; continue; } }
-        else if (h.o) { hit = h.o.t; this.damageObs(h.o, wd.dmg, dx, dz); }
+        else if (h.o) { hit = h.o.m || 'solid'; this.damageObs(h.o, wd.dmg, dx, dz, 'bullet'); }
         break;
       }
       this.ev.push(['s', r2(mx), r2(mz), r2(ex), r2(ez), wd.tr || 1, hit, r2(dx), r2(dz), r2(c.y || 0)]);
@@ -142,6 +143,7 @@ export class Game {
   }
   noise(x, z, r) { for (const e of this.chars) if (e.team === 'e' && !e.dead && e.ai.idle && Math.hypot(e.x - x, e.z - z) < r * (e.inf ? 1.35 : 1)) this.alertE(e); }
   hurt(c, dmg, dx, dz, src, hx, hz, knock = .05, force = 2.5) {
+    if (c.god) return;
     if (c.dead || (c.kind === 'player' && c.roll > 0)) return;
     c.hp -= dmg; if (c.team === 'e') this.alertE(c);
     c.x += dx * knock; c.z += dz * knock; collide(c, c.r, this.obs);
@@ -180,8 +182,9 @@ export class Game {
     this.fires.push(f); this.ev.push(['f+', f.id, r2(f.x), r2(f.z), r2(f.s)]);
   }
   addFire(x, z, t, s) { const f = { id: this.fid++, x, z, t, s }; this.fires.push(f); this.ev.push(['f+', f.id, r2(x), r2(z), r2(s)]); }
-  damageObs(o, dmg, dx = 0, dz = 0) {
-    if (o.hp === Infinity || o.dead) return; o.hp -= dmg;
+  // dano depende do material: bala quase não arranha concreto, explosão derruba tijolo, vidro estoura com qualquer coisa
+  damageObs(o, dmg, dx = 0, dz = 0, kind = 'bullet') {
+    if (o.hp === Infinity || o.dead) return; const d = dmg * dmgMul(o, kind); if (d <= 0) return; o.hp -= d;
     if (o.t === 'car' && o.hp < 160) this.ignite(o, 999);
     if (o.hp <= 0) this.destroyObs(o, dx, dz);
   }
@@ -217,7 +220,7 @@ export class Game {
     }
     for (const o of [...this.obs]) {
       if (o.hp === Infinity || (o.y0 || 0) > y + 2 || o.h < y - 1) continue; const d = boxDist(o, x, z);
-      if (d < r) { const ux = o.x - x, uz = o.z - z, l = Math.hypot(ux, uz) || 1; if (FLAM[o.t] && d < r * .8) this.ignite(o); this.damageObs(o, 160 * (1 - d / r), ux / l, uz / l); }
+      if (d < r) { const ux = o.x - x, uz = o.z - z, l = Math.hypot(ux, uz) || 1; if (FLAM[o.t] && d < r * .8) this.ignite(o); this.damageObs(o, 160 * Math.max(1, sc) * (1 - d / r), ux / l, uz / l, 'blast'); }
     }
     this.noise(x, z, 26);
   }
@@ -259,8 +262,8 @@ export class Game {
       if (boxDist(o, c.x + s * .8, c.z + co * .8) > .6 || (o.y0 || 0) > c.y + 1 || o.h < c.y + .3) continue;
       if (o.t === 'door' && !o.open) {
         if (kick || o.hp < 60) { this.toggleDoor(o, true, true); hit = 2; for (const e of this.chars) if (!e.dead && e !== c && boxDist(o, e.x, e.z) < 1.6 && e.team !== c.team) { this.hurt(e, 15, s, co, c, e.x, e.z, 1, 6); if (e.team === 'e') e.ai.stun = 1.5; } }
-        else { this.damageObs(o, 25); hit = 2; }
-      } else if (o.hp !== Infinity && !o.open) { this.damageObs(o, kick ? 30 : 20, s, co); hit = 2; }
+        else { this.damageObs(o, 25, s, co, 'melee'); hit = 2; }
+      } else if (o.hp !== Infinity && !o.open) { this.damageObs(o, kick ? 30 : 20, s, co, 'melee'); hit = 2; }
       break;
     }
     this.ev.push(['ml', c.id, kick ? 1 : 0, hit]); this.noise(c.x, c.z, hit ? 6 : 3);
@@ -403,7 +406,7 @@ export class Game {
     if (ai.chk > .5) { if (Math.hypot(e.x - (ai.lx ?? e.x), e.z - (ai.lz ?? e.z)) < .25 && !(ai.detour > 0)) { const s = Math.random() < .5 ? -1 : 1; ai.ddx = -mz * s; ai.ddz = mx * s; ai.detour = R(.6, 1.4); } ai.lx = e.x; ai.lz = e.z; ai.chk = 0; }
     if (ai.detour > 0) { ai.detour -= dt; mx = ai.ddx; mz = ai.ddz; }
     // porta fechada no caminho: esmurra até ceder
-    for (const o of this.obs) if (o.t === 'door' && !o.open && boxDist(o, e.x + mx * .6, e.z + mz * .6) < .45) { ai.bang = (ai.bang || 0) - dt; if (ai.bang <= 0) { ai.bang = 1; e.act = 1; e.actT = .45; this.ev.push(['ml', e.id, 0, 2]); this.damageObs(o, 22); if (o.hp < 40) this.toggleDoor(o, true, true); } return [0, 0]; }
+    for (const o of this.obs) if (o.t === 'door' && !o.open && boxDist(o, e.x + mx * .6, e.z + mz * .6) < .45) { ai.bang = (ai.bang || 0) - dt; if (ai.bang <= 0) { ai.bang = 1; e.act = 1; e.actT = .45; this.ev.push(['ml', e.id, 0, 2]); this.damageObs(o, 22, 0, 0, 'melee'); if (o.hp < 40) this.toggleDoor(o, true, true); } return [0, 0]; }
     e.ang = turn(e.ang, Math.atan2(mx, mz), dt * 5);
     return [mx, mz, e.spd || 2.3];
   }
@@ -437,7 +440,7 @@ export class Game {
   findCover(e, tx, tz) {
     let best = null, bs = 1e9;
     for (const o of this.obs) {
-      if (o.t === 'wall' || o.t === 'barrel' || o.burn || o.t === 'cache' || o.t === 'door' || o.t === 'stairs' || o.t === 'plat' || o.t === 'rail' || (o.y0 || 0) > (e.y || 0) + .1 || o.h < (e.y || 0) + .8) continue;
+      if (o.t === 'wall' || o.t === 'cwall' || o.t === 'window' || o.t === 'barrel' || o.burn || o.t === 'cache' || o.t === 'door' || o.t === 'stairs' || o.t === 'plat' || o.t === 'rail' || (o.y0 || 0) > (e.y || 0) + .1 || o.h < (e.y || 0) + .8) continue;
       if (Math.hypot(o.x - e.x, o.z - e.z) > 12) continue;
       let ax = o.x - tx, az = o.z - tz; const al = Math.hypot(ax, az) || 1; ax /= al; az /= al; if (al < 4 || al > 20) continue;
       const ext = Math.min(Math.abs(ax) > 1e-3 ? o.w / 2 / Math.abs(ax) : 1e9, Math.abs(az) > 1e-3 ? o.d / 2 / Math.abs(az) : 1e9) + .6;
@@ -562,8 +565,8 @@ export class Game {
       if (f.tick > .4) {
         f.tick = 0; const rr = 1 + f.s;
         for (const c of this.chars) if (!c.dead && Math.hypot(c.x - f.x, c.z - f.z) < rr) this.burn(c, 7);
-        if (f.o) this.damageObs(f.o, f.o.t === 'car' ? 12 : 9);
-        if (Math.random() < .12) for (const o of this.obs) if (!o.burn && o.hp !== Infinity && boxDist(o, f.x, f.z) < 1.6 + f.s) { if (o.t === 'barrel') this.damageObs(o, 40); else if (FLAM[o.t]) this.ignite(o); break; }
+        if (f.o) this.damageObs(f.o, f.o.t === 'car' ? 12 : 9, 0, 0, 'fire');
+        if (Math.random() < .12) for (const o of this.obs) if (!o.burn && o.hp !== Infinity && boxDist(o, f.x, f.z) < 1.6 + f.s) { if (o.t === 'barrel') this.damageObs(o, 40, 0, 0, 'blast'); else if (FLAM[o.t]) this.ignite(o); break; }
       }
     }
     for (let i = this.grenades.length - 1; i >= 0; i--) {

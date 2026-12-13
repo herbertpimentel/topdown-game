@@ -1,0 +1,132 @@
+// Prefabs: objetos reutilizáveis para montar fases (base do futuro editor de fases).
+// Uma fase é só dados: uma lista de [nomeDoPrefab, x, z, opções]. O mesmo prefab serve em qualquer fase.
+// Opções comuns: rot (0..3, giros de 90°), y (altura da base), w/d/h (tamanho), m (material), hp (vida).
+// Prefabs compostos (loja, ônibus, delegacia...) são listas de peças com posição relativa ao centro deles.
+import { rng, objDefaults, segments } from './core.js';
+
+const P = {};
+const def = (name, cat, o) => { P[name] = { cat, ...o }; };
+
+/* ---------- objetos simples (material e vida padrão vêm do tipo, ver OBJ em core.js) ---------- */
+def('crate', 'Cobertura', { t: 'crate', w: 2.5, d: 2.2, h: 1.6 });
+def('crate_small', 'Cobertura', { t: 'crate', w: 1.3, d: 1.3, h: 1 });
+def('crate_tall', 'Cobertura', { t: 'crate', w: 2.2, d: 2, h: 2 });
+def('barrier', 'Cobertura', { t: 'barrier', w: 3.3, d: .6, h: 1 });
+def('planter', 'Cobertura', { t: 'barrier', w: 4, d: 4, h: 1 });
+def('counter', 'Móveis', { t: 'barrier', w: 3.2, d: .8, h: 1, m: 'wood', hp: 160 });
+def('shelf', 'Móveis', { t: 'shelf', w: 6, d: .8, h: 1.9 });
+def('cooler', 'Móveis', { t: 'cooler', w: 1, d: 2.2, h: 2 });
+def('seat', 'Móveis', { t: 'seat', w: .7, d: .7, h: .9 });
+def('barrel', 'Explosivos', { t: 'barrel', w: .68, d: .68, h: 1 });
+def('pump', 'Explosivos', { t: 'pump', w: 1.1, d: .8, h: 1.5 });
+def('car', 'Veículos', { t: 'car', w: 2, d: 4, h: 1.4 });
+def('wreck', 'Veículos', { t: 'wreck', w: 2, d: 4, h: .9, fire: 1.1 });
+def('wreck_cold', 'Veículos', { t: 'wreck', w: 2, d: 4, h: .9 });
+def('container', 'Veículos', { t: 'container', w: 6, d: 2.4, h: 2.6 });
+def('dumpster', 'Rua', { t: 'dump', w: 1.8, d: 1, h: 1.3 });
+def('burn_bin', 'Rua', { t: 'dump', w: .7, d: .7, h: .9, fire: .5, burnBin: 1 });
+def('lamp', 'Rua', { t: 'lamp', w: .3, d: .3, h: 4.2, lamp: 1 });
+def('fence', 'Rua', { t: 'fence', w: 4, d: .4, h: 2.3 });
+def('pillar', 'Estrutura', { t: 'pillar', w: .7, d: .7, h: 4 });
+def('wall', 'Estrutura', { t: 'wall', w: 4, d: .3, h: 3.2, seg: 2 });              // tijolo, quebra em pedaços de 2 m
+def('wall_concrete', 'Estrutura', { t: 'cwall', w: 4, d: .3, h: 3.2, seg: 2 });   // concreto, bem mais resistente
+def('window', 'Estrutura', { t: 'window', w: 2, d: .15, h: 2.6, seg: 2.2 });        // vidro: dá para ver através, quebra fácil
+def('door', 'Estrutura', { t: 'door', w: 1.3, d: .2, h: 2.6, open: false, hinge: -1 });
+def('building', 'Estrutura', { t: 'bldg', w: 10, d: 10, h: 6 });
+def('stairs', 'Estrutura', { t: 'stairs', w: 1.2, d: 5, h: 3, ax: 'z', dir: -1 });
+def('platform', 'Estrutura', { t: 'plat', w: 4, d: 5, h: 3, y0: 2.7 });
+def('rail', 'Estrutura', { t: 'rail', w: 4, d: .2, h: 1, y0: 0 });
+def('porch', 'Estrutura', { t: 'porch', w: 8, d: 2.5, h: .4 });
+def('cache', 'Itens', { t: 'cache', w: 1, d: .7, h: .7, cache: 1 });
+/* ---------- entidades ---------- */
+def('infected', 'Personagens', { ent: 'inf' });     // opções: n (quantos), r (espalhamento)
+def('gunman', 'Personagens', { ent: 'gun' });       // opções: ang (para onde olha)
+def('civilian', 'Personagens', { ent: 'civ' });
+def('item', 'Itens', { ent: 'pk' });                // opções: k (shotgun, ammo, med, grenade, scrap...)
+def('fire', 'Efeitos', { ent: 'fire' });            // opções: s (tamanho)
+def('floor', 'Piso', { ent: 'flat' });              // opções: w, d, c (cor)
+
+/* ---------- compostos ---------- */
+// loja de conveniência 16 x 14: vitrine de vidro, porta da frente (+z) e dos fundos (-z), prateleiras, geladeiras, balcão
+def('store', 'Construções', {
+  parts: [
+    ['wall', -7.25, 7, { w: 1.5 }], ['window', -3.35, 7, { w: 6.3 }], ['door', 1, 7, { w: 2.4, hinge: -1 }], ['window', 4.4, 7, { w: 4.4 }], ['wall', 7.3, 7, { w: 1.4 }],
+    ['wall', 8, 0, { w: .3, d: 14 }],
+    ['wall', -5.6, -7, { w: 4.8 }], ['door', -2, -7, { w: 2.4, hinge: 1 }], ['wall', 3.6, -7, { w: 8.8 }],
+    ['shelf', -1, 3.5], ['shelf', -1, 0], ['shelf', -1, -3.5],
+    ['cooler', -7.2, 4], ['cooler', -7.2, .5], ['cooler', -7.2, -3],
+    ['counter', 6.2, 4.6], ['civilian', 6, 5.8]
+  ]
+});
+// ônibus atravessado 12 x 3 com duas portas (norte +z perto de x=+3, sul -z perto de x=-4) e bancos
+def('bus', 'Veículos', {
+  parts: (() => {
+    const s = [
+      ['bus_side', -2.1, 1.5, { w: 7.8 }], ['bus_side', 4.8, 1.5, { w: 2.4 }], ['bus_side', -5.3, -1.5, { w: 1.4 }], ['bus_side', 1.6, -1.5, { w: 8.8 }],
+      ['bus_side', -6, 0, { w: .3, d: 3 }], ['bus_side', 6, 0, { w: .3, d: 3 }]];
+    for (let x = -5.2; x < 5.5; x += 1.1) { if (x < 1.6 || x > 3.8) s.push(['seat', x, .9]); if (x < -4.8 || x > -2.6) s.push(['seat', x, -.9]); }
+    return s;
+  })()
+});
+def('bus_side', 'Veículos', { t: 'bus', w: 2, d: .3, h: 2.8, seg: 2 });
+// escada de incêndio com sacada no alto (3 m)
+def('fire_escape', 'Construções', {
+  parts: [['stairs', .3, 5.25, { w: 1.2, d: 5, dir: -1 }], ['platform', 0, 0, { w: 2.2, d: 5.5 }],
+    ['rail', -1.1, 0, { w: .2, d: 5.5, y: 3 }], ['rail', 0, -2.75, { w: 2.2, d: .2, y: 3 }]]
+});
+// delegacia: fachada de concreto com vitrines, porta dupla, degrau, balcão e corredor dos fundos
+def('police_station', 'Construções', {
+  parts: [
+    ['porch', 0, 1.25], ['wall_concrete', -10.25, 0, { w: 3.5, h: 3.6 }], ['window', -6.5, 0, { w: 4 }], ['wall_concrete', -2.9, 0, { w: 3.2, h: 3.6 }],
+    ['wall_concrete', 2.9, 0, { w: 3.2, h: 3.6 }], ['window', 6.5, 0, { w: 4 }], ['wall_concrete', 10.25, 0, { w: 3.5, h: 3.6 }],
+    ['door', -.65, 0, { hinge: -1 }], ['door', .65, 0, { hinge: 1 }],
+    ['counter', -2.2, -5, { w: 7.6, h: 1.1 }],
+    ['wall', -8, -8, { w: 8 }], ['wall', 8, -8, { w: 8 }], ['wall', -4, -10, { w: .3, d: 4 }], ['wall', 4, -10, { w: .3, d: 4 }]
+  ]
+});
+export const PREFABS = P;
+// lista para o editor: nome, categoria e se é composto
+export const catalog = () => Object.entries(P).map(([n, p]) => ({ n, cat: p.cat, composite: !!p.parts, ent: p.ent || null }));
+
+/* ---------- montagem da fase ---------- */
+// gira (x,z) em passos de 90°
+const rot = (x, z, r) => r === 1 ? [-z, x] : r === 2 ? [-x, -z] : r === 3 ? [z, -x] : [x, z];
+// caixa por limites: bx(x0, x1, z0, z1, extra) -> [x, z, {w, d, ...extra}]
+export const bx = (x0, x1, z0, z1, ex = {}) => [(x0 + x1) / 2, (z0 + z1) / 2, { w: Math.abs(x1 - x0), d: Math.abs(z1 - z0), ...ex }];
+
+export function buildLevel(L, seed = 1) {
+  const R0 = rng(seed), R = (a, b) => a + R0() * (b - a);
+  const W = { obs: [], caches: [], pickups: [], enemies: [], neutrals: [], flats: [], lamps: [], fires: [], carpets: [] };
+  let oid = 1, pid = 1;
+  const place = (name, x, z, o = {}, T = { x: 0, z: 0, r: 0, y: 0 }) => {
+    const p = P[name]; if (!p) throw new Error('prefab desconhecido: ' + name);
+    const r = ((o.rot || 0) + T.r) & 3, [rx, rz] = rot(x, z, T.r), wx = T.x + rx, wz = T.z + rz, base = (T.y || 0) + (o.y || 0);
+    if (p.parts) { for (const [n, lx, lz, lo] of p.parts) place(n, lx, lz, lo || {}, { x: wx, z: wz, r, y: base }); return; }
+    if (p.ent) {
+      if (p.ent === 'inf') for (let i = 0; i < (o.n || 1); i++) { const k = o.r ?? 1.5; W.enemies.push({ x: wx + R(-k, k), z: wz + R(-k, k), y: base, hp: o.hp || 70, ang: R(0, Math.PI * 2), inf: 1 }); }
+      else if (p.ent === 'gun') { const [vx, vz] = rot(Math.sin(o.ang || 0), Math.cos(o.ang || 0), r); W.enemies.push({ x: wx, z: wz, y: base, hp: o.hp || 60, ang: Math.atan2(vx, vz) }); }
+      else if (p.ent === 'civ') W.neutrals.push({ x: wx, z: wz });
+      else if (p.ent === 'pk') W.pickups.push({ id: pid++, kind: o.k, x: wx, z: wz });
+      else if (p.ent === 'fire') W.fires.push({ x: wx, z: wz, s: o.s || .8, free: 1 });
+      else if (p.ent === 'flat') { const [fw, fd] = r & 1 ? [o.d, o.w] : [o.w, o.d]; W.flats.push({ x: wx, z: wz, w: fw, d: fd, c: o.c || '#444' }); }
+      return;
+    }
+    let w = o.w ?? p.w, d = o.d ?? p.d; if (r & 1) [w, d] = [d, w];
+    const h = base + (o.h ?? p.h), y0 = base + (o.y0 ?? p.y0 ?? 0);
+    const ex = {};
+    if (p.t === 'stairs') { const ax = o.ax || p.ax, dir = o.dir ?? p.dir, [vx, vz] = rot(ax === 'z' ? 0 : dir, ax === 'z' ? dir : 0, r); ex.ax = Math.abs(vx) > .5 ? 'x' : 'z'; ex.dir = Math.sign(vx + vz); }
+    if (p.t === 'door') { const lw = o.w ?? p.w, ld = o.d ?? p.d, [vx, vz] = rot(lw >= ld ? 1 : 0, lw >= ld ? 0 : 1, r); ex.open = !!o.open; ex.hinge = (o.hinge ?? p.hinge) * Math.sign(vx + vz); }
+    if (p.burnBin) ex.burnBin = 1;
+    const mk = (cx, cz, cw, cd) => { const ob = objDefaults({ id: oid++, x: cx, z: cz, w: cw, d: cd, h, t: p.t, vs: (R0() * 1e9) | 0, y0, ...ex, ...(o.m || p.m ? { m: o.m || p.m } : {}), ...(o.hp ?? p.hp ? { hp: o.hp ?? p.hp } : {}) }); W.obs.push(ob); return ob; };
+    const seg = o.seg ?? p.seg;
+    const first = seg ? segments(wx, wz, w, d, seg).map(s => mk(...s))[0] : mk(wx, wz, w, d);
+    if (p.cache) W.caches.push({ id: first.id, x: wx, z: wz });
+    if (p.lamp) W.lamps.push({ x: wx, z: wz });
+    const fire = o.fire ?? p.fire; if (fire) W.fires.push({ x: wx, z: wz, s: fire });
+  };
+  for (const [n, x, z, o] of L.place) place(n, x, z, o || {});
+  return {
+    seed, level: L.id, obs: W.obs, doors: [], exit: L.exit, caches: W.caches, pickups: W.pickups, enemies: W.enemies, neutrals: W.neutrals, carpets: W.carpets,
+    flats: W.flats, lamps: W.lamps, fires: W.fires, zones: L.zones, start: L.start, floor: L.floor, env: L.env, nextObs: oid, nextPk: pid
+  };
+}

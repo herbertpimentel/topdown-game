@@ -1,8 +1,9 @@
 // Cliente: renderiza o que o servidor manda, prevê o próprio movimento e toca os efeitos a partir de eventos.
 import * as THREE from 'three';
+import { buildAvatar, poseAvatar, deadPose, specFor } from './avatar.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { io } from '/socket.io/socket.io.esm.min.js';
-import { WD, WIDS, ORDER, GR, G, ZONES, PI, TAU, rng, stepPlayer, angDiff, isLow, boxDist, grenadeVel, GMAX, groundAt, topAt, passable, findVault } from '/shared/core.js';
+import { WD, WIDS, ORDER, GR, G, ZONES, PI, TAU, rng, los, stepPlayer, angDiff, isLow, boxDist, grenadeVel, GMAX, groundAt, topAt, passable, findVault } from '/shared/core.js';
 
 const $ = id => document.getElementById(id), R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
 const isTouch = matchMedia('(pointer:coarse)').matches;
@@ -48,6 +49,8 @@ const decalMat = t => new THREE.MeshStandardMaterial({ map: t, transparent: true
 const bloodMats = [0, 1, 2, 3].map(() => decalMat(splatTex('105,6,6', .92, 14)));
 const grimeMats = [0, 1, 2].map(() => { const m = decalMat(splatTex('35,32,30', .28, 22)); m.roughness = .9; return m; });
 const scorchMats = [0, 1].map(() => { const m = decalMat(splatTex('14,12,11', .85, 26)); m.roughness = 1; return m; });
+const rubbleMats = [0, 1].map(() => { const m = decalMat(splatTex('120,112,100', .8, 34)); m.roughness = 1; return m; });
+const glassChip = new THREE.MeshPhongMaterial({ color: 0xdff4ff, shininess: 120, specular: 0xffffff, transparent: true, opacity: .8 });
 
 /* ---------- luzes ---------- */
 // fim de tarde: sol baixo e quente com sombras longas, céu lilás preenchendo, lanterna fraca só para dar foco
@@ -176,6 +179,7 @@ let ZN = ZONES.map(z => z.n), LEVEL = 'galpao', lampLights = [];
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 184), tileM);
 floor.rotation.x = -PI / 2; floor.receiveShadow = true; scene.add(floor);
 const carpetM = new THREE.MeshToonMaterial({ color: 0x9c3a2a, gradientMap: GRAD }), paintM = new THREE.MeshToonMaterial({ color: 0xf0c23a, gradientMap: GRAD });
+const glassMat = new THREE.MeshPhongMaterial({ color: 0x9fd0e8, transparent: true, opacity: .28, shininess: 90, specular: 0xffffff, depthWrite: false });
 const fenceMat = new THREE.MeshBasicMaterial({ color: 0xb8c0c8, transparent: true, opacity: .22, depthWrite: false });
 const exitMat = new THREE.MeshBasicMaterial({ color: 0x58ff9a, transparent: true, opacity: .35, depthWrite: false });
 
@@ -188,10 +192,24 @@ function wAdd(m) { world.add(m); return m; }
 function cube(x, y, z, w, h, d, c, o, list) { const m = new THREE.Mesh(geoBox, mat(c, o)); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; wAdd(m); if (list) list.push(m); return m; }
 function flat(x, z, w, d, m, y) { const p = new THREE.Mesh(planeGeo, m); p.scale.set(w, d, 1); p.rotation.x = -PI / 2; p.position.set(x, y, z); p.receiveShadow = true; return wAdd(p); }
 function buildObs(a) {
-  const [id, x, z, w, d, h, t, vs, y0 = 0, ax = 0, dir = 0, open = 0, hinge = 0] = a, r0 = rng(vs), RR = (lo, hi) => lo + r0() * (hi - lo), pk = arr => arr[r0() * arr.length | 0], L = [];
-  const o = { id, x, z, w, d, h, t, y0, ax, dir, open: !!open, hinge, meshes: L };
+  const [id, x, z, w, d, h, t, vs, y0 = 0, ax = 0, dir = 0, open = 0, hinge = 0, m = 'solid'] = a, r0 = rng(vs), RR = (lo, hi) => lo + r0() * (hi - lo), pk = arr => arr[r0() * arr.length | 0], L = [];
+  const o = { id, x, z, w, d, h, t, y0, ax, dir, open: !!open, hinge, m, meshes: L };
   const hh = h - y0, cy = y0 + hh / 2;
-  if (t === 'wall') { cube(x, cy, z, w, hh, d, '#c9b79c', null, L); cube(x, h + .03, z, w + .04, .08, d + .04, '#8c7a63', null, L); cube(x, .15, z, w + .02, .3, d + .02, '#7d6c58', null, L); }
+  if (t === 'wall' && m === 'solid') { cube(x, cy, z, w, hh, d, '#c9b79c', null, L); cube(x, h + .03, z, w + .04, .08, d + .04, '#8c7a63', null, L); cube(x, .15, z, w + .02, .3, d + .02, '#7d6c58', null, L); }
+  else if (t === 'wall') {
+    // tijolo: fiadas alternadas em dois tons, rodapé e capa de concreto
+    const hz = w >= d, len = hz ? w : d, th = hz ? d : w, rows = Math.max(3, Math.round(hh / .5)), rh = hh / rows;
+    for (let r = 0; r < rows; r++) { const c = r % 2 ? '#b8644a' : '#a95a42', yy = y0 + rh * (r + .5); cube(x, yy, z, hz ? len : th, rh - .03, hz ? th : len, c, null, L); }
+    cube(x, h + .04, z, (hz ? len : th) + .04, .08, (hz ? th : len) + .04, '#c8c0b0', null, L);
+  }
+  else if (t === 'cwall') { cube(x, cy, z, w, hh, d, '#bdb7ac', null, L); cube(x, y0 + .2, z, w + .02, .4, d + .02, '#8f8a80', null, L); cube(x, h + .04, z, w + .04, .08, d + .04, '#8f8a80', null, L); }
+  else if (t === 'window') {
+    // vitrine: moldura de alumínio, vidro azulado translúcido e um parapeito baixo
+    const hz = w >= d, len = hz ? w : d;
+    cube(x, .25, z, w + .02, .5, d + .02, '#7a7f86', null, L); cube(x, h - .05, z, w + .02, .1, d + .02, '#7a7f86', null, L);
+    for (const s of [-1, 1]) cube(hz ? x + s * (len / 2 - .04) : x, (h + .5) / 2, hz ? z : z + s * (len / 2 - .04), hz ? .08 : d + .02, h - .5, hz ? d + .02 : .08, '#7a7f86', null, L);
+    const g = new THREE.Mesh(geoBox, glassMat); g.scale.set(hz ? len - .1 : .04, h - .6, hz ? .04 : len - .1); g.position.set(x, (h + .5) / 2, z); wAdd(g); L.push(g);
+  }
   else if (t === 'crate') {
     // caixote de madeira com ripas; altura e tamanho variam
     const n = Math.max(1, Math.round(hh / 1)), sh = hh / n;
@@ -300,12 +318,11 @@ function initWorld(d) {
   setRoster(d.roster); $('over').style.display = 'none';
 }
 
-/* ---------- personagens (modelos Kenney, CC0) ---------- */
-const CH_PLAYER = ['m', 'a', 'b', 'f', 'k', 'p', 'e', 'c'], CH_ENEMY = ['r', 'q', 'l'], CH_CIV = ['i', 'n', 'j'];
+/* ---------- personagens: bonecos cartunescos montados por peças (avatar.js); armas e carros Kenney (CC0) ---------- */
 const GUN = { pistol: 'a', smg: 'j', rifle: 'r', shotgun: 'l', sniper: 'e', lmg: 'p', rpg: 'h', enemy: 'n', ally: 'd' };
 const GUN_LEN = { pistol: .42, smg: .55, rifle: .8, shotgun: .75, sniper: 1.05, lmg: .95, rpg: 1, enemy: .75, ally: .75 };
 const CARS = ['sedan', 'suv', 'van', 'police', 'taxi', 'delivery'];
-const ASSETS = { chars: {}, guns: {}, cars: {}, clips: {}, sub: {} }; let CH_SCALE = .6, assetsReady = false;
+const ASSETS = { guns: {}, cars: {} }; let assetsReady = false;
 const toonCache = new Map();
 function toonify(root) {
   root.traverse(o => {
@@ -318,35 +335,23 @@ function toonify(root) {
 }
 async function loadAssets() {
   const loader = new GLTFLoader(), load = u => loader.loadAsync(u);
-  const ch = [...new Set([...CH_PLAYER, ...CH_ENEMY, ...CH_CIV])];
   await Promise.all([
-    ...ch.map(async c => { const g = await load(`/assets/kenney/characters/character-${c}.glb`); toonify(g.scene); ASSETS.chars[c] = g; }),
     ...Object.entries(GUN).map(async ([w, b]) => { const g = await load(`/assets/kenney/blasters/blaster-${b}.glb`); ASSETS.guns[w] = toonify(g.scene); }),
     load('/assets/kenney/blasters/grenade-b.glb').then(g => { ASSETS.grenade = toonify(g.scene); }),
     ...CARS.map(async v => { const g = await load(`/assets/kenney/cars/${v}.glb`); ASSETS.cars[v] = toonify(g.scene); })
   ]);
-  for (const c of ASSETS.chars[ch[0]].animations) ASSETS.clips[c.name] = c;
-  const sub = (name, parts) => { const c = ASSETS.clips[name]; return new THREE.AnimationClip(name + ':' + parts.join(), c.duration, c.tracks.filter(t => parts.some(p => t.name.startsWith(p + '.')))); };
-  const LEGS = ['leg-left', 'leg-right', 'torso', 'head'], ARMS = ['arm-left', 'arm-right'];
-  ASSETS.sub = { idleL: sub('idle', LEGS), walkL: sub('walk', LEGS), sprintL: sub('sprint', LEGS), holdA: sub('holding-both', ARMS), shootA: sub('holding-both-shoot', ARMS), sprintA: sub('sprint', ARMS) };
-  const box = new THREE.Box3().setFromObject(ASSETS.chars.m.scene); CH_SCALE = 1.75 / (box.max.y - box.min.y);
-  for (const [w, g] of Object.entries(ASSETS.guns)) { const b = new THREE.Box3().setFromObject(g); g.userData.s = GUN_LEN[w] / (b.max.z - b.min.z); }
+  for (const [w, g] of Object.entries(ASSETS.guns)) { const b = new THREE.Box3().setFromObject(g); g.userData.s = GUN_LEN[w] / (b.max.z - b.min.z); g.userData.z0 = b.min.z * g.userData.s; }
   assetsReady = true;
 }
-function charKey(kind, col, id) { return kind === 0 ? CH_PLAYER[col % 8] : kind === 1 ? CH_ENEMY[col % 3] : CH_CIV[id % 3]; }
 function makeChar(id, kind, col) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
-  const model = ASSETS.chars[charKey(kind, col, id)].scene.clone(true); model.scale.setScalar(CH_SCALE); g.add(model);
-  const mixer = new THREE.AnimationMixer(model), A = {};
-  for (const [k, c] of Object.entries(ASSETS.sub)) { A[k] = mixer.clipAction(c); A[k].play(); A[k].setEffectiveWeight(0); }
-  const gunHold = new THREE.Group(); gunHold.position.set(-.05, 1.0, .62); g.add(gunHold);
+  const A = buildAvatar(specFor(kind, col, id), GRAD); g.add(A.root);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: kind === 0 ? PCOLS[col % 8] : kind === 3 ? 0x6fdc8c : 0xffffff, transparent: true, opacity: kind === 0 ? .55 : kind === 3 ? .55 : kind === 2 ? .3 : 0, depthWrite: false }));
   ring.rotation.x = -PI / 2; ring.position.y = .04; g.add(ring);
   // sombra de contato: ajuda a ler a posição real quando o personagem está pulando ou no alto
   const blob = new THREE.Mesh(blobGeo, blobMat); blob.rotation.x = -PI / 2; wAdd(blob);
   wAdd(g);
-  const c = { id, g, model, mixer, A, W: { idleL: 1, walkL: 0, sprintL: 0, holdA: 1, shootA: 0, sprintA: 0 }, gunHold, gun: null, ring, blob, kind, col, x: 0, z: 0, y: 0, px: 0, pz: 0, ang: 0, hp: 100, pop: 0, dead: false, wid: -1, flags: 0, act: 0 };
-  if (kind === 2) c.W.holdA = 0;
+  const c = { id, g, A, gunHold: A.gunHold, gun: null, ring, blob, kind, col, x: 0, z: 0, y: 0, px: 0, pz: 0, ang: 0, hp: 100, pop: 0, dead: false, wid: -1, flags: 0, act: 0 };
   charMap.set(id, c); return c;
 }
 function setKind(c, kind) {
@@ -355,21 +360,18 @@ function setKind(c, kind) {
 }
 function setGun(c, wid) {
   if (c.wid === wid) return; c.wid = wid; const w = WIDS[wid];
-  if (c.gun) c.gunHold.remove(c.gun); c.gun = null;
+  if (c.gun) c.gunHold.remove(c.gun); c.gun = null; c.gunLen = 0;
   const src = ASSETS.guns[w]; if (!src || c.kind === 2) return;
-  const m = src.clone(true); m.scale.setScalar(src.userData.s || 1); c.gun = m; c.gunHold.add(m);
+  const m = src.clone(true); m.scale.setScalar(src.userData.s || 1); m.position.z = -(src.userData.z0 || 0) - .12; c.gun = m; c.gunLen = GUN_LEN[w] || .6; c.gunHold.add(m);
 }
-function playOnce(c, name, weight = 6) {
-  const clip = ASSETS.clips[name]; if (!clip || c.dead) return;
-  const a = c.mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = false; a.play(); a.setEffectiveWeight(weight);
-  c.once = { a, t: 0, d: clip.duration, w: weight };
-}
+// ações curtas (soco, chute, arremesso, usar)
+const ACT = { 'attack-melee-right': ['punch', .32], 'attack-kick-right': ['kick', .45], 'interact-right': ['throw', .5] };
+function playOnce(c, name) { const a = ACT[name]; if (!a || c.dead) return; c.actN = a[0]; c.actD = a[1]; c.actT = 0; }
 function killChar(c, force = 1) {
   if (c.dead) return; c.dead = true; c.deathT = 0; c.ring.visible = false; c.fy = .01; c.fvy = Math.min(4, (force || 1) * .45);
-  for (const k in c.A) c.A[k].setEffectiveWeight(0); if (c.once) c.once.a.stop(); c.once = null;
-  const a = c.mixer.clipAction(ASSETS.clips.die); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); a.setEffectiveWeight(1);
   if (c.gun) { c.gunHold.remove(c.gun); FY = c.y || 0; particle('chunk', c.x, FY + 1, c.z, R(-2, 2), R(2, 4), R(-2, 2), mat('#2a2a2a'), .2); FY = 0; }
 }
+const ST = {};
 function animChar(c, dt) {
   const ivx = (c.x - c.px) / Math.max(dt, 1e-4), ivz = (c.z - c.pz) / Math.max(dt, 1e-4); c.px = c.x; c.pz = c.z;
   const gy = c.y || 0;
@@ -377,27 +379,25 @@ function animChar(c, dt) {
   if (c.dead) {
     c.deathT = Math.min(3, (c.deathT || 0) + dt);
     if (c.fy > 0 || c.fvy > 0) { c.fvy -= 20 * dt; c.fy = Math.max(0, c.fy + c.fvy * dt); if (c.fy === 0) c.fvy = 0; }
-    if (c.deathT < 2.5) c.mixer.update(dt);
+    if (c.deathT < 1) deadPose(c.A, c.deathT / .42);
     c.g.scale.set(1, 1, 1); c.g.rotation.set(0, c.ang, 0); c.g.position.set(c.x, gy + c.fy, c.z); c.blob.visible = false; return;
   }
   // velocidade suavizada: guia passos, inclinação e balanço do corpo
   const kv = 1 - Math.exp(-dt * 12); c.vx = (c.vx || 0) + (Math.max(-12, Math.min(12, ivx)) - (c.vx || 0)) * kv; c.vz = (c.vz || 0) + (Math.max(-12, Math.min(12, ivz)) - (c.vz || 0)) * kv;
   const sp = Math.hypot(c.vx, c.vz), s = Math.sin(c.ang), co = Math.cos(c.ang), fw = c.vx * s + c.vz * co, sd = c.vx * co - c.vz * s;
-  c.cr = (c.cr || 0) + (((c.flags & 32) ? 1 : 0) - (c.cr || 0)) * Math.min(1, dt * 12);
+  c.cr = (c.cr || 0) + (((c.flags & 32) && !(c.flags & 128) ? 1 : 0) - (c.cr || 0)) * Math.min(1, dt * 12);
   const sprint = (c.flags & 256) && sp > 3, slide = c.flags & 128, shoot = (c.shotT || 0) > 0; c.shotT = (c.shotT || 0) - dt;
-  const T = { idleL: 0, walkL: 0, sprintL: 0, holdA: 0, shootA: 0, sprintA: 0 };
-  if (sprint || slide) T.sprintL = 1; else if (sp > .35) T.walkL = 1; else T.idleL = 1;
-  if (c.kind === 2) { if (sp > .35) T.sprintA = .0; } else if (sprint && !shoot) T.sprintA = 1; else if (shoot) T.shootA = 1; else T.holdA = 1;
-  const kw = Math.min(1, dt * 10); for (const k in T) { c.W[k] += (T[k] - c.W[k]) * kw; c.A[k].setEffectiveWeight(c.W[k]); }
-  c.A.walkL.timeScale = Math.max(.6, Math.min(2.2, sp / 2.4)) * (fw < -.5 ? -1 : 1); c.A.sprintL.timeScale = slide ? 0 : Math.max(.8, sp / 6.5);
-  if (c.once) { c.once.t += dt; const k = c.once.t / c.once.d; c.once.a.setEffectiveWeight(c.once.w * Math.max(0, Math.min(1, (1 - k) * 4))); if (k >= 1) { c.once.a.stop(); c.once = null; } }
-  c.mixer.update(dt);
-  c.pop = Math.max(0, c.pop - dt * 1.2); const p = c.pop, crs = 1 - c.cr * .25;
-  c.g.scale.set(1 + p, (1 - p) * crs, 1 + p);
-  c.lean = (c.lean || 0) + (Math.max(-.22, Math.min(.22, fw * .035)) - (c.lean || 0)) * Math.min(1, dt * 8);
-  c.tilt = (c.tilt || 0) + (Math.max(-.15, Math.min(.15, -sd * .03)) - (c.tilt || 0)) * Math.min(1, dt * 8);
-  c.g.position.set(c.x, gy, c.z); c.g.rotation.set(slide ? -.55 : c.lean + c.cr * .15, c.ang, c.tilt);
-  c.gunHold.rotation.x = sprint && !shoot ? .7 : 0; c.gunHold.position.z = .62 - (c.recoil || 0);
+  if (c.actN) { c.actT += dt; if (c.actT >= c.actD) c.actN = null; }
+  ST.vx = c.vx; ST.vz = c.vz; ST.aim = 0; ST.gun = c.gun ? c.gunLen : 0; ST.crouch = c.cr; ST.sprint = sprint; ST.slide = slide; ST.vault = c.flags & 64; ST.shoot = shoot;
+  ST.act = c.actN; ST.actT = c.actN ? c.actT / c.actD : 1; ST.zombie = c.A.S.zombie; ST.recoil = c.recoil || 0; ST.dead = false;
+  // a pose é calculada no espaço do personagem (que já olha para a mira): a velocidade vai para o espaço local
+  const lvx = c.vx * co - c.vz * s, lvz = c.vx * s + c.vz * co; ST.vx = lvx; ST.vz = lvz;
+  poseAvatar(c.A, ST, dt);
+  c.pop = Math.max(0, c.pop - dt * 1.2); const p = c.pop;
+  c.g.scale.set(1 + p, 1 - p, 1 + p);
+  c.lean = (c.lean || 0) + (Math.max(-.12, Math.min(.12, fw * .02)) - (c.lean || 0)) * Math.min(1, dt * 8);
+  c.tilt = (c.tilt || 0) + (Math.max(-.1, Math.min(.1, -sd * .02)) - (c.tilt || 0)) * Math.min(1, dt * 8);
+  c.g.position.set(c.x, gy, c.z); c.g.rotation.set(slide ? -.2 : c.lean, c.ang, c.tilt);
   if (c.flags & 2) { c.rollT = (c.rollT || 0) + dt; const k = Math.min(1, c.rollT / .34); c.g.rotation.x = k * TAU; c.g.position.y = gy + Math.sin(k * PI) * .35; c.g.scale.y = 1; } else c.rollT = 0;
   if (c.ringBase === undefined) c.ringBase = c.ring.material.color.getHex();
   c.ring.material.color.setHex((c.flags & 16) ? 0x56c8ff : c.ringBase); c.ring.position.y = .04 + ((c.floorY ?? gy) - gy);
@@ -440,11 +440,14 @@ function label(text, follow, x, z, dur, cls) {
   const el = document.createElement('div'); el.className = 'lbl' + (cls ? ' ' + cls : ''); if (cls === 'sk') el.innerHTML = SKULL; else el.textContent = text;
   document.body.appendChild(el); labels.push({ el, f: follow, x, z, t: dur, d: dur });
 }
-function impactFx(t, x, z, dx, dz) {
-  if (t === 'crate') { for (let i = 0; i < 2; i++) particle('chunk', x, FY + R(.4, 1.2), z, -dx * R(1, 3) + R(-1.5, 1.5), R(1, 3), -dz * R(1, 3) + R(-1.5, 1.5), PM.wood, .1); puff(x, FY + 1, z, 2, C.dust0, C.dust1, .3, 1, .6, .4); }
-  else if (t === 'shelf') { for (let i = 0; i < 2; i++) particle('chunk', x, FY + R(1, 1.8), z, -dx * R(1, 4) + R(-1.5, 1.5), R(1.5, 4), -dz * R(1, 4) + R(-1.5, 1.5), mat(pick(PC)), .18); sparks(x, FY + 1.2, z, dx, dz, 3); }
-  else if (t === 'car' || t === 'cooler') { sparks(x, FY + 1, z, dx, dz, 6); particle('chunk', x, FY + 1, z, -dx * R(1, 3), R(1, 3), -dz * R(1, 3), PM.glass, .06); }
-  else { sparks(x, FY + 1.2, z, dx, dz, 5); puff(x, FY + 1.2, z, 2, C.dust0, C.dust1, .3, 1.1, .7, .45, .6); }
+// impacto de bala conforme o material atingido
+const DEB = { wood: ['#8d6c45', '#a8763f'], brick: ['#a95a42', '#c27358'], concrete: ['#b9b4aa', '#8f8a80'], metal: ['#4a5058', '#7d838a'], sheet: ['#5b6168', '#2f6a45'], glass: ['#cfeaf6', '#9fd0e8'], chain: ['#8a8f94'], solid: ['#8a8480', '#6f6a66'] };
+function impactFx(m, x, z, dx, dz) {
+  const deb = DEB[m] || DEB.solid, chip = (n, s, up = 3) => { for (let i = 0; i < n; i++) particle('chunk', x, FY + R(.5, 1.5), z, -dx * R(1, 4) + R(-1.5, 1.5), R(1, up), -dz * R(1, 4) + R(-1.5, 1.5), mat(pick(deb)), s); };
+  if (m === 'wood') { chip(2, .09); puff(x, FY + 1, z, 2, C.dust0, C.dust1, .3, 1, .6, .4); }
+  else if (m === 'brick' || m === 'concrete' || m === 'solid') { chip(m === 'solid' ? 1 : 2, .07); puff(x, FY + 1.2, z, 3, C.dust0, C.dust1, .3, 1.3, .8, .5, .8); sparks(x, FY + 1.2, z, dx, dz, 2); }
+  else if (m === 'glass') { chip(5, .05, 4); sound([.25, 5200, 3], Math.hypot(x - view.x, z - view.z)); }
+  else { sparks(x, FY + 1.1, z, dx, dz, 6); chip(1, .05); }
 }
 function explodeFx(x, z, r, sc) {
   FX.emit(x, FY + .8, z, 0, 0, 0, .14, r * 2.2 * sc, r * 2.8 * sc, C.white, C.fire0, 1);
@@ -467,7 +470,18 @@ function destroyFx(id, dx, dz) {
     if (big || o.t === 'barrel' || o.t === 'car') { world.remove(m); const n = o.t === 'car' ? 3 : Math.min(8, 2 + Math.round(m.scale.x * m.scale.y * m.scale.z * 3)); for (let k = 0; k < n; k++) particle('chunk', m.position.x + R(-.5, .5) * m.scale.x, m.position.y, m.position.z + R(-.5, .5) * m.scale.z, vx(), R(2, 6), vz(), m.material, R(.15, .4)); }
     else parts.push({ m, k: 'chunk', vx: vx(), vy: R(2, 6), vz: vz(), sx: R(-9, 9), sz: R(-9, 9) });
   }
-  puff(o.x, .8, o.z, 10, C.dust0, C.dust1, .8, 2.6, 1.4, .55, 2.2); sound([.7, 900, .5], Math.hypot(o.x - view.x, o.z - view.z)); shake = Math.min(1, shake + .12);
+  // destroços conforme o material: tijolo e concreto viram entulho e muita poeira, vidro estilhaça, metal solta faísca
+  const deb = DEB[o.m] || DEB.solid, dist = Math.hypot(o.x - view.x, o.z - view.z), vol = Math.max(.3, o.w * o.d * (o.h - (o.y0 || 0)));
+  if (o.m === 'brick' || o.m === 'concrete') {
+    const n = Math.min(26, 8 + vol * 4); for (let k = 0; k < n; k++) particle('chunk', o.x + R(-.5, .5) * o.w, R(o.y0 || 0, o.h), o.z + R(-.5, .5) * o.d, dx * R(1, 6) + R(-2, 2), R(1, 5), dz * R(1, 6) + R(-2, 2), mat(pick(deb)), R(.12, .32));
+    puff(o.x, 1.2, o.z, 18, C.dust0, C.dust1, 1, 3.4, 2.2, .7, 2.6); FY = o.y0 || 0; decal(o.x, o.z, Math.max(o.w, o.d) * .9, false, rubbleMats); FY = 0;
+    sound([.9, 500, .35], dist);
+  } else if (o.m === 'glass') {
+    for (let k = 0; k < 30; k++) particle('chunk', o.x + R(-.5, .5) * o.w, R(.6, o.h), o.z + R(-.5, .5) * o.d, dx * R(1, 4) + R(-1.5, 1.5), R(.5, 3), dz * R(1, 4) + R(-1.5, 1.5), glassChip, R(.04, .1));
+    sound([.5, 6000, 2.5], dist); sound([.3, 3500, 1.6], dist);
+  } else if (o.m === 'metal' || o.m === 'sheet') { sparks(o.x, 1, o.z, -dx, -dz, 14); puff(o.x, .8, o.z, 8, C.dust0, C.dust1, .8, 2.4, 1.2, .5, 2); sound([.8, 700, .45], dist); }
+  else { puff(o.x, .8, o.z, 10, C.dust0, C.dust1, .8, 2.6, 1.4, .55, 2.2); sound([.7, 900, .5], dist); }
+  shake = Math.min(1, shake + .12);
 }
 function openCacheFx(id, silent) { const o = obsMap.get(id); if (!o || !o.lid) return; o.lid.position.y = .9; o.lid.rotation.z = .9; o.ring.visible = false; o.open = true; if (!silent) puff(o.x, .7, o.z, 4, C.dust0, C.dust1, .3, 1, .7, .4, .8); }
 function addPickup(id, kind, x, z, y = 0) {
@@ -604,6 +618,7 @@ function handleEvent(e) {
 
 /* ---------- entrada ---------- */
 const keys = {}, mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false }; let mode = isTouch ? 'touch' : 'mouse', aimAng = PI, rollReq = false; const aimPt = { x: 0, z: 70, ok: false };
+let moveRel = 'aim', moveBasis = null, aimDist = 9; try { moveRel = localStorage.getItem('gtd-move') || 'aim'; } catch (e) { }
 const act = a => { if (joined && me && !me[13]) sock.emit('act', a); };
 const reload = () => act({ k: 'rl' }), swap = i => act({ k: 'sw', i }), interact = () => act({ k: 'it' });
 // granada: segurar mira (arco + área de explosão), soltar lança
@@ -633,6 +648,7 @@ addEventListener('keydown', e => {
   // teste de ambiente: [ e ] mudam a hora, L troca o clima
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') act({ k: 'env', h: envState.hour + (e.code === 'BracketRight' ? 1.5 : -1.5) });
   if (e.code === 'KeyK') act({ k: 'lvl' });
+  if (e.code === 'KeyM') { moveRel = moveRel === 'aim' ? 'screen' : 'aim'; try { localStorage.setItem('gtd-move', moveRel); } catch (er) { } toast(moveRel === 'aim' ? 'Movimento: relativo à mira (W vai para onde você mira)' : 'Movimento: relativo à tela (W sempre para cima)'); }
   if (e.code === 'KeyL') { const ks = Object.keys(WEATHER); act({ k: 'env', w: ks[(ks.indexOf(envState.weather) + 1) % ks.length] }); }
   const d = +e.key; if (d >= 1 && d <= 7) swap(d - 1);
 });
@@ -702,6 +718,7 @@ function hud(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   for (let i = labels.length - 1; i >= 0; i--) {
     const L = labels[i]; L.t -= dt; if (L.t <= 0 || (L.f && L.f.dead)) { L.el.remove(); labels.splice(i, 1); continue; }
+    L.el.style.visibility = L.f && L.f.seen === false ? 'hidden' : 'visible';
     const x = L.f ? L.f.x : L.x, z = L.f ? L.f.z : L.z, p = toScreen(x, 2.2 + (1 - L.t / L.d) * .6, z); L.el.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; L.el.style.opacity = Math.min(1, L.t / .3);
   }
   for (const el of nameEls.values()) { const c = charMap.get(el.cid); if (!c || c.dead) { el.style.display = 'none'; continue; } el.style.display = 'block'; const p = toScreen(c.x, 1.9, c.z); el.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
@@ -724,6 +741,45 @@ function worldAnim(dt, mine) {
     else for (const m0 of o.meshes) m0.traverse(m => { if (!m.material) return; if (!m.userData.own) { m.material = m.material.clone(); m.material.transparent = true; m.userData.own = 1; } m.material.opacity = o.op; m.material.depthWrite = o.op > .9; m.castShadow = true; });
   }
 }
+/* ---------- visão real e passos ouvidos ---------- */
+// Inimigo só aparece se você tem linha de visão até ele (parede, prédio e porta fechada escondem; vidro e alambrado não).
+// Quem está escondido mas fazendo barulho perto deixa pegadas brilhando no chão: é o som dos passos.
+const footTex = (() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 64, 4, 32, 64, 60); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.ellipse(32, 44, 17, 30, 0, 0, TAU); x.fill(); x.beginPath(); x.ellipse(32, 100, 13, 17, 0, 0, TAU); x.fill();
+  const t = new THREE.CanvasTexture(c); return t;
+})();
+const footGeo = new THREE.PlaneGeometry(.2, .4), feet = [];
+function footprint(x, y, z, ang, side, col, k) {
+  let f = feet.find(q => q.t <= 0);
+  if (!f) { if (feet.length > 90) return; const m = new THREE.Mesh(footGeo, new THREE.MeshBasicMaterial({ map: footTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.rotation.order = 'YXZ'; m.renderOrder = 3; scene.add(m); f = { m, t: 0 }; feet.push(f); }
+  const s = Math.sin(ang), co = Math.cos(ang); f.m.position.set(x + co * side * .14, y + .03, z - s * side * .14); f.m.rotation.set(-PI / 2, ang + PI, 0); f.m.material.color.setHex(col); f.m.scale.setScalar(.9 + k * .4); f.t = f.d = 1.7; f.k = k; f.m.visible = true;
+}
+function updateFeet(dt) { for (const f of feet) { if (f.t <= 0) continue; f.t -= dt; const a = Math.max(0, f.t / f.d); f.m.material.opacity = a * (.35 + .55 * f.k); if (f.t <= 0) f.m.visible = false; } }
+let visT = 0;
+function updateVis(dt, mine) {
+  visT -= dt; const check = visT <= 0; if (check) visT = .08;
+  const px = mine ? mine.x : view.x, pz = mine ? mine.z : view.z, py = mine ? mine.y || 0 : 0;
+  for (const c of charMap.values()) {
+    if (c === mine || c.kind === 0 || c.kind === 3 || (me && me[13])) { c.seen = true; c.hideT = 0; continue; }
+    if (check) {
+      const dx = c.x - px, dz = c.z - pz, d = Math.hypot(dx, dz), ux = d > .01 ? -dz / d * .32 : 0, uz = d > .01 ? dx / d * .32 : 0, cy = c.y || 0;
+      const see = d < 2.2 || (d < 42 && (los(px, pz, c.x, c.z, obsList, py, cy) || los(px, pz, c.x + ux, c.z + uz, obsList, py, cy) || los(px, pz, c.x - ux, c.z - uz, obsList, py, cy)));
+      if (see) { c.seen = true; c.hideT = .2; } else if ((c.hideT -= .08) <= 0) c.seen = false;
+    }
+    // passos: quem anda escondido e perto o bastante para ouvir
+    if (!c.seen && !c.dead) {
+      const sp = Math.hypot(c.vx || 0, c.vz || 0), d = Math.hypot(c.x - px, c.z - pz), crouch = c.flags & 32, run = (c.flags & 256) || sp > 4.2;
+      const hear = crouch ? 4 : run ? 19 : c.kind === 1 && c.col === 2 ? 11 : 13;
+      if (sp > .5 && d < hear) {
+        c.stepD = (c.stepD || 0) + sp * dt; const stride = run ? 1.05 : .72;
+        if (c.stepD > stride) { c.stepD = 0; c.side = -(c.side || 1); const k = 1 - d / hear; footprint(c.x, c.floorY ?? c.y ?? 0, c.z, Math.atan2(c.vx, c.vz), c.side, c.kind === 1 ? (c.col === 2 ? 0x9cff6a : 0xff6a4a) : 0xfff0c0, k); if (run && k > .5) stress += .6; }
+      }
+    }
+  }
+}
+function applyVis() { for (const c of charMap.values()) { const v = c.seen !== false; c.g.visible = v; if (!v) c.blob.visible = false; } }
 function interpChars(rt) {
   if (!snaps.length) return;
   let a = snaps[0], b = snaps[0];
@@ -812,7 +868,15 @@ function frame(now) {
   let dt = rdt; if (hitstop > 0) { hitstop -= rdt; dt = rdt * .12; }
   if (joined && timeOff !== null) {
     const mv = { x: 0, z: 0 }; let firing = false;
-    if (keys.KeyW || keys.ArrowUp) mv.z -= 1; if (keys.KeyS || keys.ArrowDown) mv.z += 1; if (keys.KeyA || keys.ArrowLeft) mv.x -= 1; if (keys.KeyD || keys.ArrowRight) mv.x += 1;
+    {
+      // teclado: W anda para onde o personagem mira, S recua, A/D andam de lado em volta da mira (como em shooters 2.5D de mira livre).
+      // M troca para o modo "tela" (W sempre para cima). Controle e toque continuam pela tela, como em twin-stick.
+      let f = 0, r = 0; if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1; if (keys.KeyD || keys.ArrowRight) r += 1; if (keys.KeyA || keys.ArrowLeft) r -= 1;
+      if (moveRel === 'aim' && mode === 'mouse') {
+        if (aimDist > 1.1 || moveBasis === null) moveBasis = aimAng;
+        const fx = Math.sin(moveBasis), fz = Math.cos(moveBasis); mv.x += fx * f - fz * r; mv.z += fz * f + fx * r;
+      } else { mv.z -= f; mv.x += r; }
+    }
     if (readPad(mv)) firing = true;
     if (joy.L) { mv.x += joy.L.dx; mv.z += joy.L.dy; }
     const sprint = keys.ShiftLeft || keys.ShiftRight || padSprint || (joy.L && Math.hypot(joy.L.dx, joy.L.dy) > .97);
@@ -821,7 +885,7 @@ function frame(now) {
     const px = pred.x + vOff.x, pz = pred.z + vOff.z;
     if (mode === 'mouse') {
       aimPlane.constant = -((pred.y || 0) + 1.2); floorPlane.constant = -(pred.y || 0); ndc.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
-      if (ray.ray.intersectPlane(aimPlane, hit3)) aimAng = Math.atan2(hit3.x - px, hit3.z - pz);
+      if (ray.ray.intersectPlane(aimPlane, hit3)) { aimAng = Math.atan2(hit3.x - px, hit3.z - pz); aimDist = Math.hypot(hit3.x - px, hit3.z - pz); }
       if (ray.ray.intersectPlane(floorPlane, hit3)) { aimPt.x = hit3.x; aimPt.z = hit3.z; aimPt.ok = true; }
       if (mouse.down) firing = true;
     }
@@ -858,7 +922,9 @@ function frame(now) {
       if (pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
     }
     if (mine) { view.x = mine.x; view.z = mine.z; }
+    updateVis(rdt, mine);
     for (const c of charMap.values()) animChar(c, dt);
+    applyVis(); updateFeet(rdt);
     if (mine && alive && pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
     if (mine) { recoil = Math.max(0, recoil - dt * 1.6); mine.recoil = recoil; }
     updateFx(dt);

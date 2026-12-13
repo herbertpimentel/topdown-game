@@ -31,8 +31,9 @@ export const WIDS = [...ORDER, 'enemy', 'ally'];
 // Obstáculos têm base (y0) e topo (h). Personagens têm altura (y): o que está abaixo do degrau não bloqueia, e topos viram chão.
 export const STEP = .45, BODY = 1.55;
 export const passable = o => o.open || o.t === 'stairs' || o.dead;
-export const seeThrough = o => o.t === 'fence'; // cerca de alambrado: bloqueia a passagem, mas não tiros nem visão
-const NOVAULT = { door: 1, wall: 1, rail: 1, fence: 1, bldg: 1, bus: 1, lamp: 1, pillar: 1 };
+// vidro bloqueia a passagem mas deixa ver; a bala quebra (o tiro acerta o vidro, ver shotBlock)
+export const seeThrough = o => o.t === 'fence' || o.t === 'window'; // cerca de alambrado: bloqueia a passagem, mas não tiros nem visão
+const NOVAULT = { door: 1, wall: 1, cwall: 1, window: 1, rail: 1, fence: 1, bldg: 1, bus: 1, lamp: 1, pillar: 1 };
 export const blocksAt = (o, y) => !passable(o) && (o.y0 || 0) < y + BODY && o.h > y + STEP;
 // topo da superfície do obstáculo em (x,z); escadas sobem ao longo do eixo
 export function topAt(o, x, z) {
@@ -98,7 +99,7 @@ export function move(c, mx, mz, sp, dt, obs) {
 }
 
 /* ---------- movimento do jogador (mesma regra no cliente e no servidor) ---------- */
-export const SPEED = 4.3, ROLL_T = .34, ROLL_SPEED = 11, ROLL_CD = .7, CROUCH = .5, ACC = 15, DEC = 11, SPRINT = 1.6, ROLL_COST = .22;
+export const SPEED = 4.3, ROLL_T = .34, ROLL_SPEED = 11, ROLL_CD = .7, CROUCH = .5, ACC = 30, DEC = 26, SPRINT = 1.6, ROLL_COST = .22;
 export const VAULT_T = .42, SLIDE_T = .62, SLIDE_SPEED = 9.5, SLIDE_CD = 1;
 // procura algo escalável à frente (caixote, barreira, carro, borda de mezanino) e devolve o ponto de pouso
 export function findVault(p, dx, dz, obs) {
@@ -169,7 +170,7 @@ export const covered = c => !!c.crouch && !(c.peek > 0) && !(c.roll > 0);
 // a bala sai na altura do peito de A e vai até o peito de B; obstáculo só bloqueia se a bala cruza a altura dele.
 // Obstáculo baixo no mesmo nível: quem está de pé atira e é atingido por cima; agachado atrás, fica protegido.
 export function shotBlock(o, t, ax, az, ay, bh, target) {
-  if (passable(o) || seeThrough(o)) return false;
+  if (passable(o) || o.t === 'fence') return false;
   if (bh < (o.y0 || 0) || bh > o.h) return false;
   if (isLow(o, ay)) {
     if (t < 1.1 && boxDist(o, ax, az) < 1.1) return false;
@@ -187,14 +188,45 @@ export function grenadeVel(sx, sz, tx, tz) { const sy = 1.4, d = Math.hypot(tx -
 export const GMAX = 13;
 
 /* ---------- geração do mundo (determinística pela seed) ---------- */
-export const HP = { crate: 90, shelf: 220, barrier: 260, cooler: 160, car: 320, barrel: 30, door: 140, pump: 120 };
+/* ---------- materiais e objetos ---------- */
+// Cada material reage diferente a cada tipo de dano: bala, explosão, golpe/chute e fogo.
+// solid = indestrutível (bordas do mapa, prédios, chão de mezanino).
+export const MATS = {
+  wood: { bullet: 1, blast: 1.3, melee: 1.2, fire: 1 },
+  concrete: { bullet: .16, blast: 1, melee: .06, fire: 0 },
+  brick: { bullet: .28, blast: 1.15, melee: .1, fire: 0 },
+  metal: { bullet: .45, blast: .9, melee: .25, fire: .6 },
+  sheet: { bullet: .9, blast: 1.2, melee: .6, fire: .6 },   // chapa fina: tambor, lixeira, banco
+  glass: { bullet: 5, blast: 5, melee: 4, fire: 1 },
+  chain: { bullet: 0, blast: .8, melee: .35, fire: 0 },     // alambrado: bala atravessa
+  solid: {}
+};
+// material e vida padrão de cada tipo de objeto (os prefabs podem trocar)
+export const OBJ = {
+  crate: ['wood', 90], shelf: ['metal', 220], cooler: ['metal', 160], barrier: ['concrete', 240], car: ['metal', 320], barrel: ['sheet', 18],
+  door: ['wood', 140], pump: ['metal', 120], pillar: ['concrete', 420], wall: ['brick', 260], cwall: ['concrete', 420], window: ['glass', 12],
+  fence: ['chain', 120], dump: ['sheet', 160], seat: ['sheet', 50], lamp: ['metal', 160], bus: ['metal', 700], container: ['metal', 1400],
+  rail: ['metal', 90], cache: ['solid'], bldg: ['solid'], plat: ['solid'], stairs: ['solid'], wreck: ['solid'], porch: ['solid']
+};
+export const HP = Object.fromEntries(Object.entries(OBJ).filter(([, v]) => v[1]).map(([k, v]) => [k, v[1]]));
+// aplica material/vida padrão num obstáculo novo
+export function objDefaults(o) { const d = OBJ[o.t] || ['solid']; if (!o.m) o.m = d[0]; if (o.hp === undefined) o.hp = o.m === 'solid' || !d[1] ? Infinity : d[1]; return o; }
+export const dmgMul = (o, kind = 'bullet') => (MATS[o.m] || MATS.solid)[kind] ?? 0;
+// parede longa vira segmentos (cada pedaço quebra sozinho)
+export function segments(x, z, w, d, len = 2) {
+  const along = w >= d, L = along ? w : d, n = Math.max(1, Math.round(L / len)), s = L / n, out = [];
+  for (let i = 0; i < n; i++) { const c = -L / 2 + s * (i + .5); out.push(along ? [x + c, z, s, d] : [x, z + c, w, s]); }
+  return out;
+}
 export function genWorld(seed) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a), coin = () => R0() < .5;
   const obs = [], caches = [], pickups = [], enemies = [], neutrals = [], carpets = [];
   let oid = 1, pid = 1;
-  const add = (x, z, w, d, h, t, ex) => { const o = { id: oid++, x, z, w, d, h, t, hp: HP[t] ?? Infinity, vs: (R0() * 1e9) | 0, y0: 0, ...ex }; obs.push(o); return o; };
-  const wall = (x, z, w, d) => add(x, z, w, d, 3, 'wall');
-  wall(0, -D / 2 - .5, W + 2, 1); wall(0, D / 2 + .5, W + 2, 1); wall(-W / 2 - .5, 0, 1, D); wall(W / 2 + .5, 0, 1, D);
+  const add = (x, z, w, d, h, t, ex) => { const o = objDefaults({ id: oid++, x, z, w, d, h, t, vs: (R0() * 1e9) | 0, y0: 0, ...ex }); obs.push(o); return o; };
+  // paredes internas viram segmentos de tijolo que quebram; as bordas são indestrutíveis
+  const wall = (x, z, w, d, h = 3) => { let first; for (const [sx, sz, sw, sd] of segments(x, z, w, d)) { const o = add(sx, sz, sw, sd, h, 'wall'); first = first || o; } return first; };
+  const edge = (x, z, w, d) => add(x, z, w, d, 3, 'wall', { m: 'solid', hp: Infinity });
+  edge(0, -D / 2 - .5, W + 2, 1); edge(0, D / 2 + .5, W + 2, 1); edge(-W / 2 - .5, 0, 1, D); edge(W / 2 + .5, 0, 1, D);
   const doors = [];
   for (const z of [40, 0, -40]) {
     const gx = Math.round(R(-11, 11)), hw = 2.2, lw = gx - hw + 18, rw = 18 - (gx + hw);
@@ -235,8 +267,8 @@ export function genWorld(seed) {
   add(15.5, 50, 2.2, 1.8, MZ + 1.6, 'crate', { y0: MZ }); add(13.2, 56, 1.4, 1.4, MZ + 1, 'crate', { y0: MZ });
   // sala com porta
   const rx0 = -18, rx1 = -8.5, rz0 = 48, rz1 = 58;
-  wall((rx0 + rx1) / 2, rz1, rx1 - rx0, .3).h = 2.8; wall((rx0 + rx1) / 2, rz0, rx1 - rx0, .3).h = 2.8;
-  wall(rx1, (rz0 + 52) / 2, .3, 52 - rz0).h = 2.8; wall(rx1, (54.2 + rz1) / 2, .3, rz1 - 54.2).h = 2.8;
+  wall((rx0 + rx1) / 2, rz1, rx1 - rx0, .3, 2.8); wall((rx0 + rx1) / 2, rz0, rx1 - rx0, .3, 2.8);
+  wall(rx1, (rz0 + 52) / 2, .3, 52 - rz0, 2.8); wall(rx1, (54.2 + rz1) / 2, .3, rz1 - 54.2, 2.8);
   add(rx1, 53.1, .2, 2.2, 2.6, 'door', { open: false, hinge: -1 });
   add(-14, 53, 2.4, 1.2, .9, 'barrier'); // mesa
   // degraus de caixotes: um baixo, uma pilha dupla e um caixote alto
