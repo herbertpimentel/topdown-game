@@ -106,58 +106,71 @@ function crumbleSynth(m, dist, pan) {
 }
 
 /* ---------- sons gravados (CC0, ver public/assets/audio/CREDITS.md) ---------- */
-// Se um arquivo ainda não carregou, cai no som sintetizado acima.
-const AU = '/assets/audio/';
+// Cada arma usa sempre a mesma gravação (com variações do mesmo disparo) e tem versão de longe.
+const AU = '/assets/audio/', Z = (n, k) => Array.from({ length: k }, (_, i) => `z/${n}_${i}.ogg`);
 const FILES = {
-  pistol: ['guns/shot_pistol_9mm_ppq', 'guns/shot_pistol_1911'], smg: ['guns/shot_smg_m45', 'guns/shot_smg_ppsh'], rifle: ['guns/shot_rifle_ar15', 'guns/shot_rifle_sks'],
-  shotgun: ['guns/shot_shotgun_pump_nova', 'guns/shot_shotgun_pump_model12'], sniper: ['guns/shot_rifle_bolt_tikka', 'guns/shot_rifle_bolt_mosin'], lmg: ['guns/shot_rifle_ak47', 'guns/shot_rifle_300blk_savage'],
-  enemy: ['guns/shot_rifle_ak47', 'guns/shot_rifle_sks'], ally: ['guns/shot_rifle_ar15', 'guns/shot_smg_m45'], rpg: ['guns/rpg_launch'], distant: ['guns/shot_rifle_ar15_distant'],
-  pump: ['guns/shotgun_pump_cock'], reloadRifle: ['guns/reload_rifle_assault', 'guns/reload_gun'], reloadPistol: ['guns/mag_clip_load_1', 'guns/mag_clip_load_2'], dry: ['guns/dry_fire'],
-  casing: ['impacts/impactMetal_light_000', 'impacts/impactMetal_light_001', 'impacts/impactMetal_light_002', 'impacts/impactMetal_light_003', 'impacts/impactMetal_light_004'],
-  shell: ['impacts/impactGeneric_light_000', 'impacts/impactGeneric_light_001', 'impacts/impactGeneric_light_002'],
-  wood: ['impacts/impactWood_light_000', 'impacts/impactWood_light_001', 'impacts/impactWood_light_002', 'impacts/impactPlank_medium_000', 'impacts/impactPlank_medium_001'],
-  stone: ['impacts/impactMining_000', 'impacts/impactMining_001', 'impacts/impactMining_002'],
-  metal: ['impacts/impactMetal_medium_000', 'impacts/impactMetal_medium_001', 'impacts/impactMetal_medium_002'],
-  sheet: ['impacts/impactTin_medium_000', 'impacts/impactTin_medium_001', 'impacts/impactTin_medium_002', 'impacts/impactPlate_light_000'],
-  glass: ['impacts/impactGlass_light_000', 'impacts/impactGlass_light_001', 'impacts/impactGlass_light_002'],
-  chain: ['impacts/impactPlate_light_000', 'impacts/impactPlate_light_001', 'impacts/impactPlate_light_002'],
-  flesh: ['impacts/impactSoft_medium_000', 'impacts/impactSoft_medium_001', 'impacts/impactSoft_medium_002'], punch: ['impacts/impactPunch_medium_000', 'impacts/impactPunch_medium_001'],
-  boomS: ['world/explosion_small'], boomL: ['world/explosion_huge_1'], breakGlass: ['world/glass_break'], breakStone: ['world/concrete_break'], breakWood: ['world/wood_break']
+  pistol: Z('shot_pistol', 3), pistol_far: Z('shot_pistol_far', 2), smg: Z('shot_smg', 3), smg_far: Z('shot_smg_far', 2),
+  rifle: Z('shot_rifle', 3), rifle_far: Z('shot_rifle_far', 2), shotgun: Z('shot_shotgun', 4), shotgun_far: Z('shot_shotgun_far', 2),
+  sniper: Z('shot_sniper', 3), sniper_far: Z('shot_sniper_far', 2), lmg: Z('shot_mg', 3), lmg_far: Z('shot_mg_far', 2),
+  enemy: Z('shot_ak', 3), enemy_far: Z('shot_ak_far', 2), ally: Z('shot_rifle', 3), ally_far: Z('shot_rifle_far', 2), rpg: ['world/rpg_launch.ogg'],
+  pump: Z('cycle_pump', 1), bolt: Z('cycle_bolt', 1), dry: Z('dry', 1), shellIn: Z('shell_in', 2),
+  rl_pistol: [...Z('reload_pistol_out', 1), ...Z('reload_pistol_in', 1), ...Z('reload_pistol_bolt', 1)],
+  rl_rifle: [...Z('reload_rifle_out', 1), ...Z('reload_rifle_in', 1), ...Z('reload_rifle_bolt', 1)],
+  rl_smg: [...Z('reload_smg_out', 1), ...Z('reload_smg_in', 1), ...Z('reload_smg_bolt', 1)],
+  rl_ak: [...Z('reload_ak_out', 1), ...Z('reload_ak_in', 1), ...Z('reload_ak_bolt', 1)],
+  casing: Z('casing', 4), shell: Z('hull', 2),
+  wood: Z('impact_wood', 4), stone: Z('impact_dirt', 3), metal: Z('impact_metal', 4), glass: Z('impact_glass', 3), flesh: Z('impact_flesh', 6), helmet: Z('helmet', 2),
+  punch: Z('land', 2), whoosh: Z('whoosh', 2),
+  boom: Z('boom', 1), boomFar: Z('boom_far', 1), boomBig: Z('boom_big', 1), boomBigFar: Z('boom_big_far', 1),
+  breakGlass: ['world/glass_break.ogg'], breakStone: ['world/concrete_break.ogg'], breakWood: ['world/wood_break.ogg']
 };
 const BUF = {};
 function loadSamples() {
-  const all = new Set(Object.values(FILES).flat());
-  for (const f of all) fetch(AU + f + '.ogg').then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => A.decodeAudioData(b)).then(d => { BUF[f] = d; }).catch(() => { });
+  for (const f of new Set(Object.values(FILES).flat())) fetch(AU + f).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => A.decodeAudioData(b)).then(d => { BUF[f] = d; }).catch(() => { });
 }
 const lastPick = {};
-function pickBuf(k) { const L = (FILES[k] || []).filter(f => BUF[f]); if (!L.length) return null; let i = Math.random() * L.length | 0; if (L.length > 1 && L[i] === lastPick[k]) i = (i + 1) % L.length; lastPick[k] = L[i]; return BUF[L[i]]; }
-function play(k, vol, dist, pan, { rate = 1, wet = .6, at = 0, fall = 60 } = {}) {
-  const b = pickBuf(k); if (!b) return false; const v = vol * Math.max(0, 1 - dist / fall); if (v < .015) return true;
-  const s = A.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; s.connect(bus(v, dist, pan, wet)); s.start(A.currentTime + at); return true;
+function pickBuf(k, i) { const L = FILES[k] || []; if (i !== undefined) return BUF[L[i]] || null; const ok = L.filter(f => BUF[f]); if (!ok.length) return null; let j = Math.random() * ok.length | 0; if (ok.length > 1 && ok[j] === lastPick[k]) j = (j + 1) % ok.length; lastPick[k] = ok[j]; return BUF[ok[j]]; }
+// saída seca (sem eco artificial): as gravações já têm o ambiente
+function dry(v, dist, pan) {
+  const g = A.createGain(); g.gain.value = v; const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(1500, 20000 / (1 + dist * .12));
+  const p = A.createStereoPanner ? A.createStereoPanner() : null; if (p) p.pan.value = Math.max(-.7, Math.min(.7, pan)); g.connect(lp); (p ? lp.connect(p) : lp).connect(out); return g;
 }
-const RIFLE = { rifle: 1, lmg: 1, sniper: 1, enemy: 1, ally: 1, shotgun: 1, smg: 1 };
+function play(k, vol, dist, pan, { rate = 1, at = 0, fall = 60, i, cut } = {}) {
+  const b = pickBuf(k, i); if (!b) return false; const v = vol * Math.max(0, 1 - dist / fall); if (v < .01) return true;
+  const s = A.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; const o = dry(v, dist, pan), t = A.currentTime + at;
+  if (cut) { const g = A.createGain(); g.gain.setValueAtTime(1, t + cut * .6); g.gain.linearRampToValueAtTime(0, t + cut); s.connect(g).connect(o); s.start(t); s.stop(t + cut + .02); } else { s.connect(o); s.start(t); }
+  return true;
+}
+const GVOL = { pistol: .75, smg: .6, rifle: .75, shotgun: .95, sniper: 1, lmg: .8, enemy: .6, ally: .55, rpg: .9 };
+const lastShot = {};
 export function gunSfx(w, dist = 0, pan = 0) {
-  if (!A) return; const k = FILES[w] ? w : 'enemy', rate = R(.96, 1.04);
-  const big = w === 'sniper' || w === 'shotgun' ? 1.1 : w === 'smg' ? .75 : w === 'pistol' ? .8 : .9;
-  if (!play(k, big, dist, pan, { rate, wet: .5, fall: 75 })) return gunSynth(w, dist, pan);
-  if (dist > 22 && RIFLE[w]) play('distant', .5 * Math.min(1, (dist - 22) / 20), 0, pan, { rate, wet: 1, fall: 120 });   // estampido longe
-  if (w === 'shotgun') play('pump', .7, dist, pan, { at: .38, wet: .2, fall: 25 });
-  if (w === 'sniper') play('reloadPistol', .45, dist, pan, { at: .5, rate: .8, wet: .2, fall: 20 });                        // ferrolho
-  if (w === 'rpg') play('boomS', .3, dist, pan, { rate: 1.6, wet: .4 });
+  if (!A) return; const k = FILES[w] ? w : 'enemy', v = GVOL[k] || .7, now = A.currentTime;
+  // rajada rápida: corta a cauda do disparo anterior para não embolar
+  const auto = k === 'smg' || k === 'lmg' || k === 'rifle' || k === 'enemy' || k === 'ally', gap = now - (lastShot[k] || 0); lastShot[k] = now;
+  const cut = auto && gap < .2 ? .35 : undefined, far = Math.min(1, Math.max(0, (dist - 14) / 22));
+  let ok = play(k, v * (1 - far * .7), dist, pan, { rate: R(.98, 1.02), fall: 80, cut });
+  if (FILES[k + '_far'] && far > 0) play(k + '_far', v * far, 0, pan, { fall: 140, cut });
+  if (!ok) return gunSynth(w, dist, pan);
+  if (k === 'shotgun') play('pump', .7, dist, pan, { at: .32, fall: 25 });
+  if (k === 'sniper') play('bolt', .7, dist, pan, { at: .45, fall: 25 });
 }
-export function casingSfx(shell, vol, dist, pan) { if (!A) return; if (!play(shell ? 'shell' : 'casing', (shell ? .35 : .22) * vol, dist, pan, { rate: shell ? R(1.1, 1.4) : R(2.1, 2.9), wet: .15, fall: 18 })) casingSynth(shell, vol, dist, pan); }
-const IMP = { wood: 'wood', brick: 'stone', concrete: 'stone', solid: 'stone', metal: 'metal', sheet: 'sheet', glass: 'glass', chain: 'chain' };
-export function impactSfx(m, dist, pan) {
-  if (!A) return; const k = IMP[m] || 'stone';
-  if (!play(k, k === 'stone' ? .55 : .45, dist, pan, { rate: R(.9, 1.15) * (k === 'stone' ? 1.25 : 1), wet: .4, fall: 40 })) return impactSynth(m, dist, pan);
-  if ((k === 'metal' || k === 'stone') && Math.random() < .18) { const o = bus(.6 * Math.max(0, 1 - dist / 40), dist, pan, .5); ricochet(o, A.currentTime); }
+// cápsula caindo: um tilintar curto e baixo, com um quique mais fraco logo depois; some com a distância
+export function casingSfx(shell, vol, dist, pan) {
+  if (!A || dist > 14) return; const v = (shell ? .3 : .2) * vol, k = shell ? 'shell' : 'casing', r = R(.94, 1.1);
+  if (!play(k, v, dist, pan, { rate: r, fall: 10 })) return casingSynth(shell, vol * .5, dist, pan);
+  play(k, v * .35, dist, pan, { rate: r * R(1.02, 1.1), at: R(.07, .12), fall: 10 });
 }
-export function fleshSfx(dist, pan) { if (!A) return; if (!play('flesh', .7, dist, pan, { rate: R(.8, 1), wet: .2, fall: 35 })) fleshSynth(dist, pan); }
-export function meleeSfx(hit, dist, pan) { if (!A) return; play(hit ? 'punch' : 'wood', hit ? .8 : .5, dist, pan, { rate: R(.85, 1.05), wet: .2, fall: 30 }); }
-export function crumbleSfx(m, dist, pan) {
-  if (!A) return; const k = m === 'glass' ? 'breakGlass' : m === 'wood' ? 'breakWood' : m === 'metal' || m === 'sheet' ? 'metal' : 'breakStone';
-  if (!play(k, 1, dist, pan, { rate: k === 'metal' ? .55 : R(.9, 1.05), wet: 1, fall: 55 })) crumbleSynth(m, dist, pan);
+const IMP = { wood: 'wood', brick: 'stone', concrete: 'stone', solid: 'stone', metal: 'metal', sheet: 'metal', glass: 'glass', chain: 'metal' };
+export function impactSfx(m, dist, pan) { if (!A) return; const k = IMP[m] || 'stone'; if (!play(k, .5, dist, pan, { rate: R(.95, 1.05), fall: 35 })) impactSynth(m, dist, pan); }
+export function fleshSfx(dist, pan) { if (!A) return; if (!play('flesh', .6, dist, pan, { fall: 35 })) fleshSynth(dist, pan); }
+export function meleeSfx(hit, dist, pan) { if (!A) return; play('whoosh', .5, dist, pan, { fall: 25 }); if (hit) play(hit === 2 ? 'wood' : 'punch', .7, dist, pan, { at: .05, fall: 30 }); }
+export function crumbleSfx(m, dist, pan) { if (!A) return; const k = m === 'glass' ? 'breakGlass' : m === 'wood' ? 'breakWood' : m === 'metal' || m === 'sheet' ? 'metal' : 'breakStone'; if (!play(k, .9, dist, pan, { rate: k === 'metal' ? .7 : 1, fall: 55 })) crumbleSynth(m, dist, pan); }
+export function explosionSfx(dist, big = 1) { if (!A) return false; const far = dist > 28, k = big > 1.2 ? (far ? 'boomBigFar' : 'boomBig') : (far ? 'boomFar' : 'boom'); return play(k, Math.min(1.2, .95 * big), far ? 0 : dist * .5, 0, { fall: 140 }); }
+// recarga: tira o pente, põe, puxa o ferrolho, espalhado pelo tempo de recarga
+export function reloadSfx(w = 'rifle', dur = 1.6) {
+  if (!A) return; const k = w === 'pistol' ? 'rl_pistol' : w === 'smg' ? 'rl_smg' : w === 'lmg' ? 'rl_ak' : 'rl_rifle';
+  if (w === 'shotgun') { for (let i = 0; i < 3; i++) play('shellIn', .6, 0, 0, { at: .15 + i * dur / 3.5 }); play('pump', .7, 0, 0, { at: dur * .9 }); return; }
+  if (w === 'sniper') { play('bolt', .6, 0, 0, { at: .1 }); play('rl_rifle', .6, 0, 0, { i: 1, at: dur * .5 }); play('bolt', .6, 0, 0, { at: dur * .85 }); return; }
+  if (!play(k, .6, 0, 0, { i: 0, at: .05 })) return reloadSynth(0, 0); play(k, .6, 0, 0, { i: 1, at: dur * .5 }); play(k, .6, 0, 0, { i: 2, at: dur * .82 });
 }
-export function explosionSfx(dist, big = 1) { if (!A) return false; return play(big > 1.2 ? 'boomL' : 'boomS', Math.min(1.3, .9 * big), dist, R(-.2, .2), { rate: R(.92, 1.05), wet: 1.3, fall: 90 }); }
-export function reloadSfx(w = 'rifle', dist = 0, pan = 0) { if (!A) return; if (!play(w === 'pistol' ? 'reloadPistol' : 'reloadRifle', .6, dist, pan, { wet: .2, fall: 20 })) reloadSynth(dist, pan); }
-export function dryFire() { if (!A) return; if (!play('dry', .7, 0, 0, { wet: .1 })) drySynth(); }
+export function dryFire() { if (!A) return; if (!play('dry', .7, 0, 0)) drySynth(); }

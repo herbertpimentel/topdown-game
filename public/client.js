@@ -48,8 +48,8 @@ function splatTex(rgb, a, drops) {
 }
 const decalMat = t => new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .25, polygonOffset: true, polygonOffsetFactor: -2 });
 const bloodMats = [0, 1, 2, 3].map(() => decalMat(splatTex('105,6,6', .92, 14)));
-const grimeMats = [0, 1, 2].map(() => { const m = decalMat(splatTex('35,32,30', .28, 22)); m.roughness = .9; return m; });
-const puddleMats = [0, 1, 2].map(() => { const m = new THREE.MeshStandardMaterial({ map: splatTex('18,22,30', .7, 18), transparent: true, depthWrite: false, roughness: .04, metalness: .3, polygonOffset: true, polygonOffsetFactor: -2 }); return m; });
+const grimeMats = [0, 1, 2].map(() => { const m = decalMat(splatTex('35,32,30', .12, 22)); m.roughness = .9; return m; });
+const puddleMats = [0, 1, 2].map(() => { const m = new THREE.MeshStandardMaterial({ map: splatTex('40,46,56', .32, 18), transparent: true, depthWrite: false, roughness: .04, metalness: .3, polygonOffset: true, polygonOffsetFactor: -2 }); return m; });
 const scorchMats = [0, 1].map(() => { const m = decalMat(splatTex('14,12,11', .85, 26)); m.roughness = 1; return m; });
 const rubbleMats = [0, 1].map(() => { const m = decalMat(splatTex('120,112,100', .8, 34)); m.roughness = 1; return m; });
 const glassChip = new THREE.MeshPhongMaterial({ color: 0xdff4ff, shininess: 120, specular: 0xffffff, transparent: true, opacity: .8 });
@@ -198,7 +198,19 @@ function cube(x, y, z, w, h, d, c, o, list) { const m = new THREE.Mesh(geoBox, m
 function flat(x, z, w, d, m, y) { const p = new THREE.Mesh(planeGeo, m); p.scale.set(w, d, 1); p.rotation.x = -PI / 2; p.position.set(x, y, z); p.receiveShadow = true; return wAdd(p); }
 /* ---------- cidade com kits 3D ---------- */
 function kitPlace(src, x, y, z, k, ry, L) {
-  if (!src) return null; const m = src.clone(true); m.scale.setScalar(k); m.rotation.y = ry || 0; m.position.set(x, y - src.userData.min.y * k, z); wAdd(m); if (L) L.push(m); return m;
+  // centraliza pelo bbox (x/z) e apoia a base no chão; k pode ser escalar ou [kx, ky, kz]
+  if (!src) return null; const m = src.clone(true), K = Array.isArray(k) ? k : [k, k, k], S = src.userData.size, mn = src.userData.min; ry = ry || 0;
+  m.scale.set(K[0], K[1], K[2]); m.rotation.y = ry;
+  const cx = (mn.x + S.x / 2) * K[0], cz = (mn.z + S.z / 2) * K[2], c = Math.cos(ry), s = Math.sin(ry);
+  m.position.set(x - (cx * c + cz * s), y - mn.y * K[1], z - (-cx * s + cz * c)); wAdd(m); if (L) L.push(m); return m;
+}
+// encaixa o modelo numa caixa w×h×d (já girada): base no chão, centro no meio
+const KA = n => ASSETS.kit[n];
+function kitFit(src, x, y, z, w, h, d, ry, L, keep) {
+  if (!src) return null; const S = src.userData.size, q = Math.abs(Math.sin(ry || 0)) > .5, W = q ? d : w, D = q ? w : d;
+  let kx = W / S.x, kz = D / S.z, ky = h ? h / S.y : Math.min(kx, kz);
+  if (keep) { const u = Math.min(kx, kz); kx = kz = u; if (!h) ky = u; }
+  return kitPlace(src, x, y, z, [kx, ky, kz], ry, L);
 }
 // quarteirão: preenche a área do prédio com prédios do kit (alturas variadas); bordas finas do mapa crescem para fora
 function skyline(o, L, r0) {
@@ -266,6 +278,7 @@ function buildDeco(D) {
     const neon = k === 'neon' ? D.c || '#ff4a7a' : null, m = new THREE.Mesh(planeGeo, k === 'neon' ? new THREE.MeshBasicMaterial({ map: signTex(D.t || 'ABERTO', neon, 'none'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) : new THREE.MeshToonMaterial({ map: signTex(D.t || 'LOJA', null, D.c), gradientMap: GRAD }));
     m.scale.set(w, w / 4, 1); m.position.set(x, y || 3, z); m.rotation.set(-.35, a, 0, 'YXZ'); wAdd(m); if (neon) blinkers.push(m);
   }
+  else if (k === 'bench' && ASSETS.kit['urban/detail-bench']) kitFit(ASSETS.kit['urban/detail-bench'], x, y, z, 1.7, .9, .8, a + PI);
   else if (k === 'bench') { const [bx, bz] = rotXZ(0, 0); const g = new THREE.Group(); g.position.set(bx, y, bz); g.rotation.y = a; wAdd(g); for (const [px, py, pz, sw, sh, sd, c] of [[0, .45, 0, 1.6, .08, .45, '#8a5a32'], [0, .75, -.2, 1.6, .3, .06, '#8a5a32'], [-.7, .22, 0, .08, .45, .4, '#2a2a2e'], [.7, .22, 0, .08, .45, .4, '#2a2a2e']]) { const m = new THREE.Mesh(geoBox, mat(c)); m.scale.set(sw, sh, sd); m.position.set(px, py, pz); m.castShadow = true; g.add(m); } }
   else if (k === 'hydrant') { const m = new THREE.Mesh(cylGeo, mat('#d0302a')); m.scale.set(.5, .7, .5); m.position.set(x, y + .35, z); m.castShadow = true; wAdd(m); const t = new THREE.Mesh(gGeo, mat('#d0302a')); t.scale.setScalar(1.3); t.position.set(x, y + .72, z); wAdd(t); }
   else if (k === 'trash_can') { const m = new THREE.Mesh(cylGeo, mat('#3a6a4a')); m.scale.set(.9, .95, .9); m.position.set(x, y + .47, z); m.castShadow = true; wAdd(m); }
@@ -275,14 +288,12 @@ function buildObs(a) {
   const [id, x, z, w, d, h, t, vs, y0 = 0, ax = 0, dir = 0, open = 0, hinge = 0, m = 'solid'] = a, r0 = rng(vs), RR = (lo, hi) => lo + r0() * (hi - lo), pk = arr => arr[r0() * arr.length | 0], L = [];
   const o = { id, x, z, w, d, h, t, y0, ax, dir, open: !!open, hinge, m, meshes: L };
   const hh = h - y0, cy = y0 + hh / 2;
-  if (t === 'wall' && m === 'solid') { cube(x, cy, z, w, hh, d, '#c9b79c', null, L); cube(x, h + .03, z, w + .04, .08, d + .04, '#8c7a63', null, L); cube(x, .15, z, w + .02, .3, d + .02, '#7d6c58', null, L); }
+  if (t === 'wall' && m === 'solid') { if (!kitFit(KA('urban/wall-a'), x, y0, z, w, hh, d, w >= d ? 0 : PI / 2, L)) cube(x, cy, z, w, hh, d, '#c9b79c', null, L); }
   else if (t === 'wall') {
     // tijolo: fiadas alternadas em dois tons, rodapé e capa de concreto
-    const hz = w >= d, len = hz ? w : d, th = hz ? d : w, rows = Math.max(3, Math.round(hh / .5)), rh = hh / rows;
-    for (let r = 0; r < rows; r++) { const c = r % 2 ? '#b8644a' : '#a95a42', yy = y0 + rh * (r + .5); cube(x, yy, z, hz ? len : th, rh - .03, hz ? th : len, c, null, L); }
-    cube(x, h + .04, z, (hz ? len : th) + .04, .08, (hz ? th : len) + .04, '#c8c0b0', null, L);
+    const hz = w >= d; if (!kitFit(KA('urban/wall-a'), x, y0, z, w, hh, d, hz ? 0 : PI / 2, L)) cube(x, cy, z, w, hh, d, '#a95a42', null, L);
   }
-  else if (t === 'cwall') { cube(x, cy, z, w, hh, d, '#bdb7ac', null, L); cube(x, y0 + .2, z, w + .02, .4, d + .02, '#8f8a80', null, L); cube(x, h + .04, z, w + .04, .08, d + .04, '#8f8a80', null, L); }
+  else if (t === 'cwall') { if (!kitFit(KA('urban/wall-a-painted'), x, y0, z, w, hh, d, w >= d ? 0 : PI / 2, L)) cube(x, cy, z, w, hh, d, '#bdb7ac', null, L); }
   else if (t === 'window') {
     // vitrine: moldura de alumínio, vidro azulado translúcido e um parapeito baixo
     const hz = w >= d, len = hz ? w : d;
@@ -291,24 +302,22 @@ function buildObs(a) {
     const g = new THREE.Mesh(geoBox, glassMat); g.scale.set(hz ? len - .1 : .04, h - .6, hz ? .04 : len - .1); g.position.set(x, (h + .5) / 2, z); wAdd(g); L.push(g);
   }
   else if (t === 'crate') {
-    // caixote de madeira com ripas; altura e tamanho variam
+    // caixotes do Survival Kit (Kenney) empilhados até a altura do obstáculo
     const n = Math.max(1, Math.round(hh / 1)), sh = hh / n;
-    for (let k = 0; k < n; k++) {
-      const yy = y0 + sh * k, ww = w * (k ? RR(.86, .96) : 1), dd = d * (k ? RR(.86, .96) : 1), c = pk(['#b8854a', '#a8763f', '#c4925a']);
-      const m = cube(x + (k ? RR(-.08, .08) : 0), yy + sh / 2, z + (k ? RR(-.08, .08) : 0), ww, sh - .02, dd, c, null, L); if (k) m.rotation.y = RR(-.08, .08);
-      for (const sx of [-1, 1]) { cube(x + sx * (ww / 2 - .06), yy + sh / 2, z, .1, sh * .96, dd + .02, '#7a5230', null, L); cube(x, yy + sh / 2, z + sx * (dd / 2 - .06), ww + .02, sh * .96, .1, '#7a5230', null, L); }
-      cube(x, yy + sh - .02, z, ww * .98, .04, .12, '#7a5230', null, L);
-    }
+    for (let k = 0; k < n; k++) { const ww = w * (k ? RR(.86, .96) : 1), dd = d * (k ? RR(.86, .96) : 1); kitFit(KA(Math.max(ww, dd) > Math.min(ww, dd) * 1.5 ? 'survival/box-large' : 'survival/box'), x + (k ? RR(-.08, .08) : 0), y0 + sh * k, z + (k ? RR(-.08, .08) : 0), ww, sh, dd, (ww > dd * 1.5 ? PI / 2 : 0) + (k ? RR(-.08, .08) : 0), L); }
   } else if (t === 'shelf') {
-    cube(x, .8, z, w, 1.6, d, '#4a5560', null, L); const along = w > d, len = along ? w : d, n = Math.floor(len / .36);
-    for (let i = 0; i < n; i++) for (const s of [-1, 1]) { if (r0() < .22) continue; const of = -len / 2 + .2 + i * .36, hh2 = RR(.12, .34), c = pk(PC); along ? cube(x + of, 1.6 + hh2 / 2, z + s * d / 4, .28, hh2, d / 2.5, c, null, L) : cube(x + s * w / 4, 1.6 + hh2 / 2, z + of, w / 2.5, hh2, .28, c, null, L); }
+    // gôndolas do Mini Shop (Kenney), dos dois lados
+    const along = w > d, len = along ? w : d, th = along ? d : w, n = Math.max(1, Math.round(len / 1.2)), sl = len / n;
+    for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { const of = -len / 2 + sl * (i + .5), px = along ? x + of : x + sd * th / 4, pz = along ? z + sd * th / 4 : z + of; kitFit(KA(pk(['shop/shelf-boxes', 'shop/shelf-bags'])), px, 0, pz, along ? sl : th / 2, hh, along ? th / 2 : sl, (along ? (sd > 0 ? 0 : PI) : (sd > 0 ? PI / 2 : -PI / 2)), L); }
   } else if (t === 'pillar') { cube(x, cy, z, w, hh, d, '#d8cbb3', null, L); cube(x, 1.2, z, w + .04, .25, d + .04, '#d9822b', null, L); }
   else if (t === 'barrier' && w > 2.5 && d > 2.5) {
     // canteiro: borda de pedra e terra
     cube(x, hh / 2, z, w, hh, d, '#9a948a', null, L); cube(x, hh + .01, z, w - .4, .04, d - .4, '#3a2e24', null, L);
   }
+  else if (t === 'barrier' && m === 'wood') { cube(x, hh / 2, z, w, hh, d, '#8a5a32', null, L); cube(x, hh + .02, z, w + .06, .05, d + .06, '#d8cbb3', null, L); kitPlace(KA('shop/cash-register'), x + (w > d ? w / 2 - .6 : 0), hh + .04, z + (w > d ? 0 : d / 2 - .6), .9, w > d ? 0 : PI / 2, L); }
+  else if (t === 'barrier' && KA('urban/detail-barrier-strong-type-a')) { const hz = w > d, len = hz ? w : d, n = Math.max(1, Math.round(len / 1.5)); for (let i = 0; i < n; i++) { const of = -len / 2 + (i + .5) * len / n; kitFit(KA(pk(['urban/detail-barrier-strong-type-a', 'urban/detail-barrier-strong-type-b'])), hz ? x + of : x, 0, hz ? z : z + of, hz ? len / n : w, hh, hz ? d : len / n, hz ? 0 : PI / 2, L); } }
   else if (t === 'barrier') { const hz = w > d, len = hz ? w : d, n = Math.ceil(len / 1.1); for (let i = 0; i < n; i++) { const of = -len / 2 + (i + .5) * len / n, sw = hz ? len / n - .04 : w, sd = hz ? d : len / n - .04; cube(hz ? x + of : x, hh / 2 - .02, hz ? z : z + of, sw, hh - .05, sd, '#d6d0c4', null, L); cube(hz ? x + of : x, hh - .03, hz ? z : z + of, sw * .98, .07, sd * .98, '#e0482f', null, L); } }
-  else if (t === 'cooler') { cube(x, 1, z, w, 2, d, '#3a77c8', null, L); cube(x, 2.01, z, w * .9, .02, d * .85, '#6fb2ff', { emissive: '#3f86ff', emissiveIntensity: .5 }, L); }
+  else if (t === 'cooler') { const hz = w > d; if (!kitFit(KA('shop/freezers-standing'), x, 0, z, w, hh, d, hz ? 0 : (x < 0 ? PI / 2 : -PI / 2), L)) cube(x, 1, z, w, 2, d, '#3a77c8', null, L); }
   else if (t === 'car' || t === 'wreck') {
     const src = ASSETS.kit[pk(KIT.cars)], m = src.clone(true), b = new THREE.Box3().setFromObject(src), sz = b.getSize(new THREE.Vector3()), hz = w > d;
     const len = hz ? w : d, wid = hz ? d : w, k = Math.min(len / sz.z, wid / sz.x) * 1.02; m.scale.setScalar(k); m.rotation.y = hz ? PI / 2 : 0; if (r0() < .5) m.rotation.y += PI;
@@ -316,9 +325,9 @@ function buildObs(a) {
     if (t === 'wreck') m.traverse(q => { if (q.isMesh) q.material = mat('#2a2522'); });
   }
   else if (t === 'container') { const c = pk(['#c0533a', '#3a78a8', '#6f8a3e']); cube(x, 1.3, z, w, 2.6, d, c, null, L); const hz = w > d, len = hz ? w : d; for (let i = 1; i < 6; i++) { const of = -len / 2 + i * len / 6; hz ? cube(x + of, 2.62, z, .08, .04, d * .96, '#2a2a2a', null, L) : cube(x, 2.62, z + of, w * .96, .04, .08, '#2a2a2a', null, L); } }
-  else if (t === 'barrel') { const m = new THREE.Mesh(cylGeo, mat('#d23a24')); m.position.set(x, .5, z); m.castShadow = m.receiveShadow = true; wAdd(m); L.push(m); cube(x, 1.01, z, .4, .02, .12, '#ffd23a', null, L); }
+  else if (t === 'barrel') { if (!kitFit(KA('survival/barrel'), x, 0, z, w, hh, d, RR(0, TAU), L)) { const m = new THREE.Mesh(cylGeo, mat('#d23a24')); m.position.set(x, .5, z); wAdd(m); L.push(m); } }
   else if (t === 'cache') {
-    cube(x, .32, z, 1, .64, .7, '#5f7a3a', null, L); o.lid = cube(x, .68, z, 1.04, .08, .74, '#4c6630', null, L);
+    o.lid = kitFit(KA('survival/box-large'), x, 0, z, 1, .7, .7, PI / 2, L) || cube(x, .35, z, 1, .7, .7, '#5f7a3a', null, L);
     o.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x7dffae, transparent: true, opacity: .5, depthWrite: false })); o.ring.rotation.x = -PI / 2; o.ring.scale.setScalar(1.5); o.ring.position.set(x, .03, z); wAdd(o.ring);
   }
   else if (t === 'plat') {
@@ -347,9 +356,9 @@ function buildObs(a) {
     piv.position.set(hz ? x + hinge * len / 2 : x, 0, hz ? z : z + hinge * len / 2); wAdd(piv);
     const add = (px, py, pz, sw, sh, sd, c) => { const m = new THREE.Mesh(geoBox, mat(c)); m.scale.set(sw, sh, sd); m.position.set(px, py, pz); m.castShadow = m.receiveShadow = true; piv.add(m); return m; };
     const off = -hinge * len / 2, th = hz ? d : w;
-    add(hz ? off : 0, hh / 2, hz ? 0 : off, hz ? len - .04 : th, hh, hz ? th : len - .04, pk(['#b5432f', '#3f6f9a', '#7c5a3a']));
-    add(hz ? off * 1.75 : 0, 1.1, hz ? 0 : off * 1.75, hz ? .08 : th + .08, .08, hz ? th + .08 : .08, '#e8d48a');
-    add(hz ? off : 0, hh * .72, hz ? 0 : off, hz ? len * .5 : th + .01, hh * .25, hz ? th + .01 : len * .5, '#a8d4e8');
+    const dm = KA(pk(['urban/door-type-a', 'urban/door-type-b']));
+    if (dm) { const pm = kitFit(dm, hz ? off : 0, 0, hz ? 0 : off, hz ? len - .04 : Math.max(th, .12), hh, hz ? Math.max(th, .12) : len - .04, hz ? 0 : PI / 2); world.remove(pm); piv.add(pm); }
+    else add(hz ? off : 0, hh / 2, hz ? 0 : off, hz ? len - .04 : th, hh, hz ? th : len - .04, '#7c5a3a');
     o.piv = piv; o.ang = open ? 1 : 0; o.axis = hz ? 1 : -1; L.push(piv);
   }
   else if (t === 'bldg') skyline(o, L, r0);
@@ -363,7 +372,7 @@ function buildObs(a) {
     cube(x, h, z, hz ? w : .06, .06, hz ? .06 : d, '#8a8f94', null, L);
   }
   else if (t === 'pump') { cube(x, .08, z, w + .5, .16, d + .5, '#c9c2b6', null, L); cube(x, .8, z, w, 1.5, d, '#d8382a', null, L); cube(x, 1.2, z + d / 2 + .01, w * .7, .35, .03, '#1f2a36', { emissive: '#3a9a6a', emissiveIntensity: .6 }, L); cube(x, 1.58, z, w * 1.05, .1, d * 1.05, '#f2f2f2', null, L); }
-  else if (t === 'dump') { cube(x, hh / 2, z, w, hh, d, '#2f6a45', null, L); cube(x, hh + .04, z, w * 1.02, .08, d * 1.02, '#24543a', null, L); }
+  else if (t === 'dump') { if (!kitFit(KA('urban/detail-dumpster-closed'), x, 0, z, w, hh, d, w >= d ? 0 : PI / 2, L)) cube(x, hh / 2, z, w, hh, d, '#2f6a45', null, L); }
   else if (t === 'seat') { cube(x, .25, z, w, .5, d, '#2f4f7a', null, L); cube(x, .7, z + (z > -20 ? -d / 2 + .08 : d / 2 - .08), w, .5, .12, '#2f4f7a', null, L); }
   else if (t === 'bus') { cube(x, hh / 2 + .15, z, w, hh - .3, d, '#e8b830', null, L); cube(x, 1.9, z, w + .02, .7, d + .02, '#2a3542', null, L); cube(x, .12, z, w, .24, d, '#3a3a3a', null, L); }
   else if (t === 'lamp') { streetLamp(o, L, r0); }
@@ -383,10 +392,10 @@ function initWorld(d) {
   for (const f of d.flats || []) flat(f.x, f.z, f.w, f.d, mat(f.c), .006);
   lampLights.forEach(l => scene.remove(l)); lampLights = []; lampGlows = []; lampSpots = []; blinkers = [];
   for (let i = 0; i < 8; i++) { const pl = new THREE.PointLight(0xffc27a, 0, 14, 1.3); scene.add(pl); lampLights.push(pl); }
-  if (city) for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(planeGeo, pick(puddleMats)); const s = R(1.5, 4.5); m.scale.set(s, s * R(.5, 1), 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .01, R(-79, 79)); m.renderOrder = 1; wAdd(m); }
+  if (city) for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(planeGeo, pick(puddleMats)); const s = R(1.5, 4.5); m.scale.set(s, s * R(.5, 1), 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .01, R(-79, 79)); m.renderOrder = 1; wAdd(m); }
   maxSector = 0; sector = 0; setTimeout(() => toast(LEVEL === 'cidade' ? 'Objetivo: chegar à delegacia' : 'Galpão de testes'), 600);
   flat(EXIT.x, EXIT.z, 4, 4, exitMat, .02); exitLight.position.set(EXIT.x, 2.5, EXIT.z); exitLight.intensity = 3;
-  for (let i = 0; i < 70; i++) { const m = new THREE.Mesh(planeGeo, pick(grimeMats)); const s = R(1.2, 3.5); m.scale.set(s, s, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .008, R(-79, 79)); m.receiveShadow = true; wAdd(m); }
+  for (let i = 0; i < 35; i++) { const m = new THREE.Mesh(planeGeo, pick(grimeMats)); const s = R(1.2, 3.5); m.scale.set(s, s, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .008, R(-79, 79)); m.receiveShadow = true; wAdd(m); }
   for (const o of d.obs) buildObs(o);
   for (const D of d.decos || []) buildDeco(D);
   for (const [id, open] of d.caches) if (open) openCacheFx(id, true);
@@ -406,7 +415,10 @@ const KIT = {
   com: [...'abcdefghijklmn'].map(k => 'commercial/building-' + k).concat(['commercial/building-skyscraper-a', 'commercial/building-skyscraper-b', 'commercial/building-skyscraper-c']),
   ind: [...'abcdfhkmpq'].map(k => 'industrial/building-' + k),
   cars: ['police', 'taxi', 'sedan', 'suv', 'van', 'delivery', 'hatchback-sports', 'sedan-sports', 'suv-luxury', 'truck', 'garbage-truck', 'ambulance'].map(k => 'parked/' + k),
-  props: ['roads/light-curved', 'roads/light-square', 'roads/construction-cone', 'roads/construction-barrier', 'roads/construction-light', 'suburban/tree-large', 'suburban/tree-small', 'nature/tree_oak', 'nature/tree_default', 'nature/tree_detailed', 'nature/plant_bushLarge', 'nature/plant_bush', 'nature/plant_bushDetailed', 'suburban/planter', 'suburban/fence-1x4']
+  props: ['roads/light-curved', 'roads/light-square', 'roads/construction-cone', 'roads/construction-barrier', 'roads/construction-light', 'suburban/tree-large', 'suburban/tree-small', 'nature/tree_oak', 'nature/tree_default', 'nature/tree_detailed', 'nature/plant_bushLarge', 'nature/plant_bush', 'nature/plant_bushDetailed', 'suburban/planter', 'suburban/fence-1x4',
+    'urban/wall-a', 'urban/wall-b', 'urban/wall-a-painted', 'urban/wall-a-low', 'urban/door-type-a', 'urban/door-type-b', 'urban/detail-dumpster-closed', 'urban/detail-barrier-strong-type-a', 'urban/detail-barrier-strong-type-b', 'urban/detail-bench', 'urban/pallet', 'urban/truck-grey', 'urban/truck-green',
+    'shop/shelf-boxes', 'shop/shelf-bags', 'shop/freezers-standing', 'shop/cash-register', 'shop/display-cans',
+    'survival/box', 'survival/box-large', 'survival/box-large-open', 'survival/barrel', 'survival/chest', 'survival/fence', 'survival/metal-panel']
 };
 const ASSETS = { guns: {}, cars: {}, kit: {} }; let assetsReady = false;
 const toonCache = new Map();
@@ -570,7 +582,7 @@ function destroyFx(id, dx, dz) {
   else { puff(o.x, .8, o.z, 10, C.dust0, C.dust1, .8, 2.6, 1.4, .55, 2.2); crumbleSfx(o.m, dist, pv(o.x)); }
   shake = Math.min(1, shake + .12);
 }
-function openCacheFx(id, silent) { const o = obsMap.get(id); if (!o || !o.lid) return; o.lid.position.y = .9; o.lid.rotation.z = .9; o.ring.visible = false; o.open = true; if (!silent) puff(o.x, .7, o.z, 4, C.dust0, C.dust1, .3, 1, .7, .4, .8); }
+function openCacheFx(id, silent) { const o = obsMap.get(id); if (!o || !o.lid) return; const op = ASSETS.kit['survival/box-large-open']; if (op && o.lid.parent) { const L = o.meshes, n = kitFit(op, o.x, 0, o.z, 1, .78, .7, PI / 2, L); o.lid.parent.remove(o.lid); L.splice(L.indexOf(o.lid), 1); o.lid = n; } else { o.lid.position.y = .9; o.lid.rotation.z = .9; } o.ring.visible = false; o.open = true; if (!silent) puff(o.x, .7, o.z, 4, C.dust0, C.dust1, .3, 1, .7, .4, .8); }
 function addPickup(id, kind, x, z, y = 0) {
   const g = new THREE.Group(); const col = WD[kind] ? 0xffd36b : { ammo: 0xb7dc7a, med: 0xff7a7a, scrap: 0x9fc8e8, grenade: 0xc8e07a }[kind];
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .6, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.y = .03; g.add(ring);
@@ -630,7 +642,7 @@ sock.on('s', s => {
   teamKills = s.k;
   for (const e of s.e) handleEvent(e);
   const m = s.me; const prevMe = me; me = m;
-  if (m && prevMe && m[10] >= 0 && prevMe[10] < 0) { const w = m[9][m[8]] || m[9][0]; reloadSfx(ORDER[w[0]]); }
+  if (m && prevMe && m[10] >= 0 && prevMe[10] < 0) { const w = m[9][m[8]] || m[9][0]; reloadSfx(ORDER[w[0]], WD[ORDER[w[0]]].rl); }
   // reconciliação do próprio movimento
   if (m && !m[13]) {
     const ox = pred.x + vOff.x, oz = pred.z + vOff.z;
@@ -905,7 +917,7 @@ function updateFx(dt) {
     const fl = p.fl || 0, fy = fl + (p.k === 'casing' ? .025 : p.k === 'blood' ? .02 : Math.min(m.scale.x, m.scale.y, m.scale.z) / 2);
     if (m.position.y < fy) {
       if (p.k === 'blood') { if (Math.random() < .35) { FY = fl; decal(m.position.x, m.position.z, R(.12, .3)); FY = 0; } world.remove(m); parts.splice(i, 1); continue; }
-      if (p.k === 'casing' && p.vy < -1.2 && casN < 14) { casN++; casingSfx(p.shell, Math.min(1, -p.vy / 6), dv(m.position.x, m.position.z), pv(m.position.x)); }
+      if (p.k === 'casing' && !p.snd && casN < 8) { p.snd = 1; casN++; casingSfx(p.shell, Math.min(1, -p.vy / 6), dv(m.position.x, m.position.z), pv(m.position.x)); }
       m.position.y = fy; p.vy = -p.vy * .32; p.vx *= .55; p.vz *= .55; p.sx *= .5; p.sz *= .5;
       if (Math.abs(p.vy) < .9 && Math.hypot(p.vx, p.vz) < .6) { m.rotation.x = 0; m.rotation.z = 0; m.position.y = fl + (p.k === 'casing' ? .02 : m.scale.y / 2); parts.splice(i, 1); rested.push(p); if (rested.length > (isTouch ? 350 : 650)) { const q = rested.shift(); world.remove(q.m); } }
     }

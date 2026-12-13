@@ -23,3 +23,4 @@ Sons: todos CC0, ver `public/assets/audio/CREDITS.md`.
 
 ## Testes de ambiente
 Durante o jogo: `[` e `]` mudam a hora do dia, `L` troca o clima (limpo, neblina, chuva, tempestade), `K` alterna a fase (cidade à noite / galpão de testes). A fase inicial vem de `LEVEL` (padrão `cidade`). Com `DEV=1` no servidor, `act {k:'tp',x,z,y}` teleporta (só para testes).
+- Kenney Retro Urban Kit, Mini Shop e Survival Kit (CC0, kenney.nl): paredes, portas, caçambas, barreiras, bancos, gôndolas, freezers, caixa registradora, caixotes e barris. Licenças em public/assets/kenney/{urban,shop,survival}/License.txt.
