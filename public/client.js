@@ -407,7 +407,9 @@ function initWorld(d) {
 }
 
 /* ---------- personagens: bonecos cartunescos montados por peças (avatar.js); armas e carros Kenney (CC0) ---------- */
-const GUN = { pistol: 'a', smg: 'j', rifle: 'r', shotgun: 'l', sniper: 'e', lmg: 'p', rpg: 'h', enemy: 'n', ally: 'd' };
+// armas: Weapon Pack da Kenney (CC0), low-poly de armas reais
+const GUN = { pistol: 'pistol', smg: 'uzi', rifle: 'machinegun', shotgun: 'shotgun', sniper: 'sniper', lmg: 'machinegunLauncher', rpg: 'rocketlauncher', enemy: 'uziLong', ally: 'machinegun' };
+const GUN_FLIP = window.GUN_FLIP ?? 0, GUN_DY = .55;
 const GUN_LEN = { pistol: .42, smg: .55, rifle: .8, shotgun: .75, sniper: 1.05, lmg: .95, rpg: 1, enemy: .75, ally: .75 };
 const CARS = [];
 // kits de cidade da Kenney (CC0): prédios, carros, postes, obras, árvores
@@ -434,8 +436,8 @@ function toonify(root) {
 async function loadAssets() {
   const loader = new GLTFLoader(), load = u => loader.loadAsync(u);
   await Promise.all([
-    ...Object.entries(GUN).map(async ([w, b]) => { const g = await load(`/assets/kenney/blasters/blaster-${b}.glb`); ASSETS.guns[w] = toonify(g.scene); }),
-    load('/assets/kenney/blasters/grenade-b.glb').then(g => { ASSETS.grenade = toonify(g.scene); }),
+    ...Object.entries(GUN).map(async ([w, b]) => { const g = await load(`/assets/kenney/weapons/${b}.glb`), sc = toonify(g.scene), grp = new THREE.Group(); if (GUN_FLIP) sc.rotation.y = PI; const bb = new THREE.Box3().setFromObject(sc); sc.position.y = -bb.min.y - (bb.max.y - bb.min.y) * GUN_DY; grp.add(sc); ASSETS.guns[w] = grp; }),
+    load('/assets/kenney/weapons/grenade.glb').then(g => { const sc = toonify(g.scene), k = .28 / new THREE.Box3().setFromObject(sc).getSize(new THREE.Vector3()).y; sc.scale.setScalar(k / .9); const gg = new THREE.Group(); gg.add(sc); ASSETS.grenade = gg; }),
     ...Object.values(KIT).flat().map(async v => { const g = await load(`/assets/kenney/${v}.glb`); toonify(g.scene); const b = new THREE.Box3().setFromObject(g.scene); g.scene.userData.size = b.getSize(new THREE.Vector3()); g.scene.userData.min = b.min.clone(); ASSETS.kit[v] = g.scene; })
   ]);
   for (const [w, g] of Object.entries(ASSETS.guns)) { const b = new THREE.Box3().setFromObject(g); g.userData.s = GUN_LEN[w] / (b.max.z - b.min.z); g.userData.z0 = b.min.z * g.userData.s; }
