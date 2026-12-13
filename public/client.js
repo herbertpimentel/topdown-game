@@ -1,7 +1,7 @@
 // Cliente: renderiza o que o servidor manda, prevê o próprio movimento e toca os efeitos a partir de eventos.
 import * as THREE from 'three';
 import { buildAvatar, poseAvatar, deadPose, specFor } from './avatar.js';
-import { initSfx, gunSfx, casingSfx, impactSfx, fleshSfx, whizSfx, crumbleSfx, reloadSfx, dryFire } from './sfx.js';
+import { initSfx, gunSfx, casingSfx, impactSfx, fleshSfx, whizSfx, crumbleSfx, reloadSfx, dryFire, explosionSfx, meleeSfx } from './sfx.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { io } from '/socket.io/socket.io.esm.min.js';
 import { WD, WIDS, ORDER, GR, G, ZONES, PI, TAU, rng, los, stepPlayer, angDiff, isLow, boxDist, grenadeVel, GMAX, groundAt, topAt, passable, findVault } from '/shared/core.js';
@@ -510,7 +510,7 @@ function sound(sd, dist) {
   const g = AC.createGain(); g.gain.value = vol * .5; s.connect(f).connect(g).connect(AC.destination); s.start(); s.stop(AC.currentTime + .6);
 }
 function boom(dist, big = 1) {
-  if (!AC) return; const vol = Math.min(1.3, Math.max(0, 1 - dist / 60) * big); if (vol < .03) return; const t = AC.currentTime;
+  if (!AC) return; if (explosionSfx(dist, big)) { if (dist < 25) { const t = AC.currentTime, o = AC.createOscillator(), og = AC.createGain(); o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(25, t + .5); og.gain.setValueAtTime(.6 * Math.max(0, 1 - dist / 25) * big, t); og.gain.exponentialRampToValueAtTime(.001, t + .6); o.connect(og).connect(AC.destination); o.start(); o.stop(t + .65); } return; } const vol = Math.min(1.3, Math.max(0, 1 - dist / 60) * big); if (vol < .03) return; const t = AC.currentTime;
   const s = AC.createBufferSource(); s.buffer = noise; s.playbackRate.value = .28; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; const g = AC.createGain(); g.gain.value = vol * 1.1; s.connect(f).connect(g).connect(AC.destination); s.start();
   const o = AC.createOscillator(), og = AC.createGain(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(28, t + .5); og.gain.setValueAtTime(vol * .9, t); og.gain.exponentialRampToValueAtTime(.001, t + .6); o.connect(og).connect(AC.destination); o.start(); o.stop(t + .65);
 }
@@ -545,7 +545,7 @@ sock.on('s', s => {
   teamKills = s.k;
   for (const e of s.e) handleEvent(e);
   const m = s.me; const prevMe = me; me = m;
-  if (m && prevMe && m[10] >= 0 && prevMe[10] < 0) reloadSfx();
+  if (m && prevMe && m[10] >= 0 && prevMe[10] < 0) { const w = m[9][m[8]] || m[9][0]; reloadSfx(ORDER[w[0]]); }
   // reconciliação do próprio movimento
   if (m && !m[13]) {
     const ox = pred.x + vOff.x, oz = pred.z + vOff.z;
@@ -602,7 +602,7 @@ function handleEvent(e) {
   }
   else if (k === 'ml') {
     const c = charMap.get(e[1]); if (!c) return; playOnce(c, e[2] ? 'attack-kick-right' : 'attack-melee-right');
-    const d = Math.hypot(c.x - view.x, c.z - view.z); sound(e[3] ? [.6, 700, .5] : [.2, 3000, 1.6], d);
+    const d = Math.hypot(c.x - view.x, c.z - view.z); meleeSfx(!!e[3], d, pv(c.x));
     if (e[3] && e[1] === myChar) { shake = Math.min(1, shake + .2); hitstop = Math.max(hitstop, .05); }
     if (e[3] === 2) { FY = c.y || 0; puff(c.x + Math.sin(c.ang) * .9, FY + 1, c.z + Math.cos(c.ang) * .9, 4, C.dust0, C.dust1, .3, 1, .6, .45, 1); }
   }
@@ -624,7 +624,7 @@ function handleEvent(e) {
 
 /* ---------- entrada ---------- */
 const keys = {}, mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false }; let mode = isTouch ? 'touch' : 'mouse', aimAng = PI, rollReq = false; const aimPt = { x: 0, z: 70, ok: false };
-let moveRel = 'aim', moveBasis = null, aimDist = 9; try { moveRel = localStorage.getItem('gtd-move') || 'aim'; } catch (e) { }
+let moveRel = 'screen', moveBasis = null, aimDist = 9, faceAng = 0; try { moveRel = localStorage.getItem('gtd-move2') || 'screen'; } catch (e) { }
 const act = a => { if (joined && me && !me[13]) sock.emit('act', a); };
 const reload = () => act({ k: 'rl' }), swap = i => act({ k: 'sw', i }), interact = () => act({ k: 'it' });
 // granada: segurar mira (arco + área de explosão), soltar lança
@@ -654,7 +654,7 @@ addEventListener('keydown', e => {
   // teste de ambiente: [ e ] mudam a hora, L troca o clima
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') act({ k: 'env', h: envState.hour + (e.code === 'BracketRight' ? 1.5 : -1.5) });
   if (e.code === 'KeyK') act({ k: 'lvl' });
-  if (e.code === 'KeyM') { moveRel = moveRel === 'aim' ? 'screen' : 'aim'; try { localStorage.setItem('gtd-move', moveRel); } catch (er) { } toast(moveRel === 'aim' ? 'Movimento: relativo à mira (W vai para onde você mira)' : 'Movimento: relativo à tela (W sempre para cima)'); }
+  if (e.code === 'KeyM') { moveRel = moveRel === 'aim' ? 'screen' : 'aim'; try { localStorage.setItem('gtd-move2', moveRel); } catch (er) { } toast(moveRel === 'aim' ? 'Movimento alternativo: W vai para onde você mira' : 'Movimento padrão: W para cima, mouse mira'); }
   if (e.code === 'KeyL') { const ks = Object.keys(WEATHER); act({ k: 'env', w: ks[(ks.indexOf(envState.weather) + 1) % ks.length] }); }
   const d = +e.key; if (d >= 1 && d <= 7) swap(d - 1);
 });
@@ -901,7 +901,10 @@ function frame(now) {
     const alive = me && !me[13];
     if (gAim) firing = false;
     if (sprint && crouch && Math.hypot(mv.x, mv.z) > .3) { crouch = false; $('bCr').classList.remove('on'); }
-    const inp = { s: ++seq, dt: rdt, mx: mv.x, mz: mv.z, a: aimAng, f: firing && alive, r: rollReq && alive, c: crouch && alive, sp: !!sprint && alive, sl: slideReq && alive };
+    // padrão de twin-stick: o corpo olha para a mira; correndo (sem atirar), vira para onde está indo
+    const runFace = sprint && Math.hypot(mv.x, mv.z) > .3 && !firing && !gAim && pred.sta > 0 && !pred.ex;
+    faceAng = runFace ? faceAng + Math.max(-rdt * 14, Math.min(rdt * 14, angDiff(Math.atan2(mv.x, mv.z), faceAng))) : aimAng;
+    const inp = { s: ++seq, dt: rdt, mx: mv.x, mz: mv.z, a: faceAng, f: firing && alive, r: rollReq && alive, c: crouch && alive, sp: !!sprint && alive, sl: slideReq && alive };
     rollReq = false; fireTap = false; slideReq = false;
     if (alive) { stepPlayer(pred, inp, rdt, obsList); if (pred.sprint) stress += rdt * 5; pending.push(inp); if (pending.length > 120) pending.shift(); }
     sock.emit('in', inp);
@@ -925,7 +928,7 @@ function frame(now) {
     interpChars(now / 1000 + timeOff - .1);
     const mine = charMap.get(myChar);
     if (mine && alive) {
-      mine.x = pred.x + vOff.x; mine.z = pred.z + vOff.z; mine.ang = aimAng; const peek = now - lastShot < 500, cov = crouch && !peek && obsList.some(o => isLow(o, pred.y || 0) && boxDist(o, pred.x, pred.z) < .9);
+      mine.x = pred.x + vOff.x; mine.z = pred.z + vOff.z; mine.ang = faceAng; const peek = now - lastShot < 500, cov = crouch && !peek && obsList.some(o => isLow(o, pred.y || 0) && boxDist(o, pred.x, pred.z) < .9);
       mine.flags = (pred.roll > 0 ? 2 : 0) | ((crouch || pred.slide > 0) && !(pred.roll > 0) ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0);
       mine.y = pred.y || 0; mine.floorY = groundAt(mine.x, mine.z, mine.y, obsList); if (firing && !gAim && me && me[10] < 0) mine.shotT = .15;
       if (pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
@@ -945,7 +948,9 @@ function frame(now) {
     let mi = 0; for (const el of nameEls.values()) { const c = charMap.get(el.cid); if (!c || c.dead || mi >= 3) continue; const L = mates[mi++], a = c.ang; L.intensity = 1.6; L.position.set(c.x + Math.sin(a) * .6, 2.3, c.z + Math.cos(a) * .6); L.target.position.set(c.x + Math.sin(a) * 10, 0, c.z + Math.cos(a) * 10); }
     for (; mi < 3; mi++) mates[mi].intensity = 0;
     const port = camera.aspect < 1, H = (port ? 21 : 15) * (window.__dbgZoom || 1), look = window.__dbgZoom ? 0 : port ? 2 : 3;
-    camLook.lerp(v3.set(view.x + s * look, vy * .6, view.z + co * look), Math.min(1, rdt * 4)); camKick.multiplyScalar(Math.exp(-rdt * 12));
+    // câmera adianta na direção do cursor (quanto mais longe o cursor, mais ela mostra à frente), como nos shooters de mira livre
+    let lx = s * look, lz = co * look; if (mode === 'mouse' && aimPt.ok && !window.__dbgZoom) { lx = Math.max(-5, Math.min(5, (aimPt.x - view.x) * .28)); lz = Math.max(-4, Math.min(4.5, (aimPt.z - view.z) * .28)); }
+    camLook.lerp(v3.set(view.x + lx, vy * .6, view.z + lz), Math.min(1, rdt * 4)); camKick.multiplyScalar(Math.exp(-rdt * 12));
     shake = Math.max(0, shake - rdt * 2.2); const sh = shake * shake * .9;
     camera.position.set(camLook.x + camKick.x + R(-1, 1) * sh, camLook.y + H, camLook.z + H * .82 + camKick.z + R(-1, 1) * sh); camera.lookAt(camLook.x + camKick.x * .5, camLook.y, camLook.z + camKick.z * .5);
     worldAnim(rdt, mine); updateEnv(rdt, view.x, view.z);
