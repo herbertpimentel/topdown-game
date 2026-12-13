@@ -33,7 +33,7 @@ export const STEP = .45, BODY = 1.55;
 export const passable = o => o.open || o.t === 'stairs' || o.dead;
 // vidro bloqueia a passagem mas deixa ver; a bala quebra (o tiro acerta o vidro, ver shotBlock)
 export const seeThrough = o => o.t === 'fence' || o.t === 'window'; // cerca de alambrado: bloqueia a passagem, mas não tiros nem visão
-const NOVAULT = { door: 1, wall: 1, cwall: 1, window: 1, rail: 1, fence: 1, bldg: 1, bus: 1, lamp: 1, pillar: 1 };
+const NOVAULT = { tree: 1, door: 1, wall: 1, cwall: 1, window: 1, rail: 1, fence: 1, bldg: 1, bus: 1, lamp: 1, pillar: 1 };
 export const blocksAt = (o, y) => !passable(o) && (o.y0 || 0) < y + BODY && o.h > y + STEP;
 // topo da superfície do obstáculo em (x,z); escadas sobem ao longo do eixo
 export function topAt(o, x, z) {
@@ -206,7 +206,7 @@ export const OBJ = {
   crate: ['wood', 90], shelf: ['metal', 220], cooler: ['metal', 160], barrier: ['concrete', 240], car: ['metal', 320], barrel: ['sheet', 18],
   door: ['wood', 140], pump: ['metal', 120], pillar: ['concrete', 420], wall: ['brick', 260], cwall: ['concrete', 420], window: ['glass', 12],
   fence: ['chain', 120], dump: ['sheet', 160], seat: ['sheet', 50], lamp: ['metal', 160], bus: ['metal', 700], container: ['metal', 1400],
-  rail: ['metal', 90], cache: ['solid'], bldg: ['solid'], plat: ['solid'], stairs: ['solid'], wreck: ['solid'], porch: ['solid']
+  rail: ['metal', 90], tree: ['wood', 260], roadblock: ['sheet', 70], awning: ['solid'], cache: ['solid'], bldg: ['solid'], plat: ['solid'], stairs: ['solid'], wreck: ['solid'], porch: ['solid']
 };
 export const HP = Object.fromEntries(Object.entries(OBJ).filter(([, v]) => v[1]).map(([k, v]) => [k, v[1]]));
 // aplica material/vida padrão num obstáculo novo

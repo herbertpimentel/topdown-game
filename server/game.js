@@ -41,7 +41,7 @@ export class Game {
   initFor(p) {
     const col = c => c.pid ? (this.players.get(c.pid)?.col ?? 0) : 0;
     return {
-      you: p.id, char: p.char.id, exit: this.world.exit, carpets: this.world.carpets, env: this.env, level: this.level, zones: this.world.zones || ZONES.map(z => z.n), flats: this.world.flats || [], lamps: this.world.lamps || [], floor: this.world.floor || 'tiles',
+      you: p.id, char: p.char.id, exit: this.world.exit, carpets: this.world.carpets, env: this.env, level: this.level, zones: this.world.zones || ZONES.map(z => z.n), flats: this.world.flats || [], decos: this.world.decos || [], lamps: this.world.lamps || [], floor: this.world.floor || 'tiles',
       obs: this.obs.map(obsArr),
       pickups: [...this.pickups.values()].map(k => [k.id, k.kind, k.x, k.z, k.y || 0]),
       caches: this.caches.map(c => [c.id, c.open ? 1 : 0]),

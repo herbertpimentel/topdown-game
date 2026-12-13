@@ -18,7 +18,8 @@ npm start   # http://localhost:3000
 O `Dockerfile` gera a imagem; o servidor usa a variável `PORT`. Healthcheck: `/health`.
 
 ## Créditos
-Modelos provisórios da Kenney (www.kenney.nl), licença CC0: Blocky Characters, Blaster Kit e Car Kit (`public/assets/kenney`).
+Modelos da Kenney (www.kenney.nl), licença CC0, em `public/assets/kenney`: Blaster Kit, Car Kit, City Kit Commercial, City Kit Industrial, City Kit Roads, City Kit Suburban, Nature Kit e os carros estacionados (cada pasta tem o `License.txt`). Os personagens são próprios (`public/avatar.js`).
+Sons: todos CC0, ver `public/assets/audio/CREDITS.md`.
 
 ## Testes de ambiente
 Durante o jogo: `[` e `]` mudam a hora do dia, `L` troca o clima (limpo, neblina, chuva, tempestade), `K` alterna a fase (cidade à noite / galpão de testes). A fase inicial vem de `LEVEL` (padrão `cidade`). Com `DEV=1` no servidor, `act {k:'tp',x,z,y}` teleporta (só para testes).

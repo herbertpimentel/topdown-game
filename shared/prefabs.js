@@ -38,6 +38,11 @@ def('platform', 'Estrutura', { t: 'plat', w: 4, d: 5, h: 3, y0: 2.7 });
 def('rail', 'Estrutura', { t: 'rail', w: 4, d: .2, h: 1, y0: 0 });
 def('porch', 'Estrutura', { t: 'porch', w: 8, d: 2.5, h: .4 });
 def('cache', 'Itens', { t: 'cache', w: 1, d: .7, h: .7, cache: 1 });
+def('tree', 'Rua', { t: 'tree', w: .7, d: .7, h: 4.5 });
+def('roadblock', 'Rua', { t: 'roadblock', w: 2.2, d: .45, h: 1 });
+/* ---------- decoração (sem colisão): só visual ---------- */
+for (const k of ['cone', 'work_light', 'bush', 'manhole', 'paper', 'sidewalk', 'awning', 'sign', 'neon', 'planter_box', 'bench', 'hydrant', 'trash_can'])
+  def(k, 'Decoração', { ent: 'deco', k });
 /* ---------- entidades ---------- */
 def('infected', 'Personagens', { ent: 'inf' });     // opções: n (quantos), r (espalhamento)
 def('gunman', 'Personagens', { ent: 'gun' });       // opções: ang (para onde olha)
@@ -96,7 +101,7 @@ export const bx = (x0, x1, z0, z1, ex = {}) => [(x0 + x1) / 2, (z0 + z1) / 2, { 
 
 export function buildLevel(L, seed = 1) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a);
-  const W = { obs: [], caches: [], pickups: [], enemies: [], neutrals: [], flats: [], lamps: [], fires: [], carpets: [] };
+  const W = { decos: [], obs: [], caches: [], pickups: [], enemies: [], neutrals: [], flats: [], lamps: [], fires: [], carpets: [] };
   let oid = 1, pid = 1;
   const place = (name, x, z, o = {}, T = { x: 0, z: 0, r: 0, y: 0 }) => {
     const p = P[name]; if (!p) throw new Error('prefab desconhecido: ' + name);
@@ -108,6 +113,7 @@ export function buildLevel(L, seed = 1) {
       else if (p.ent === 'civ') W.neutrals.push({ x: wx, z: wz });
       else if (p.ent === 'pk') W.pickups.push({ id: pid++, kind: o.k, x: wx, z: wz });
       else if (p.ent === 'fire') W.fires.push({ x: wx, z: wz, s: o.s || .8, free: 1 });
+      else if (p.ent === 'deco') { let [dw, dd] = [o.w, o.d]; if (r & 1) [dw, dd] = [dd, dw]; W.decos.push({ k: p.k, x: wx, z: wz, y: base, w: dw, d: dd, a: (o.ang || 0) - r * Math.PI / 2, t: o.t ?? o.text, c: o.c, s: o.s }); }
       else if (p.ent === 'flat') { const [fw, fd] = r & 1 ? [o.d, o.w] : [o.w, o.d]; W.flats.push({ x: wx, z: wz, w: fw, d: fd, c: o.c || '#444' }); }
       return;
     }
@@ -127,6 +133,6 @@ export function buildLevel(L, seed = 1) {
   for (const [n, x, z, o] of L.place) place(n, x, z, o || {});
   return {
     seed, level: L.id, obs: W.obs, doors: [], exit: L.exit, caches: W.caches, pickups: W.pickups, enemies: W.enemies, neutrals: W.neutrals, carpets: W.carpets,
-    flats: W.flats, lamps: W.lamps, fires: W.fires, zones: L.zones, start: L.start, floor: L.floor, env: L.env, nextObs: oid, nextPk: pid
+    flats: W.flats, decos: W.decos, lamps: W.lamps, fires: W.fires, zones: L.zones, start: L.start, floor: L.floor, env: L.env, nextObs: oid, nextPk: pid
   };
 }
