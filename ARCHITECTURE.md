@@ -89,7 +89,23 @@ net/Protocol.js          formato compacto da rede (init e snapshots)
 
 ## public/ (cliente)
 
-`client.js` (renderização, entrada, rede, HUD e efeitos), `avatar.js` (personagem montado por peças, base do editor de personagem) e `sfx.js` (áudio). A divisão do cliente em módulos é a próxima etapa.
+O cliente fica em `public/js/`, um módulo por assunto. `main.js` é o ponto de entrada (laço de quadros e tela de entrada).
+
+```
+core/        util.js (DOM, aleatório), state.js (estado compartilhado S: mundo atual, listas, jogador local)
+render/      renderer, texturas, luzes, partículas na GPU, ambiente (hora e clima), materiais
+assets/      biblioteca de modelos (kits Kenney, armas), carregamento e conversão para toon
+world/       worldView (monta o mundo do init), propViews (visual de cada prop), decoViews,
+             kit (encaixe de modelos pela caixa), worldAnim (portas, transparência), visibility (visão e pegadas)
+characters/  avatar.js (personagem por peças), characterView (arma na mão, animação), interpolation
+fx/          effects (impacto por material, explosão, destruição), fxUpdate (partículas, cápsulas que somem)
+audio/       sfx.js (sons gravados: uma gravação por arma, variação só de pitch e volume), audio.js
+net/         net.js (Socket.IO, snapshots, predição e eventos do servidor)
+input/       input.js (teclado, mouse, toque, gamepad), grenadeArc.js
+ui/          hud.js
+```
+
+Os módulos trocam funções e constantes por `import`/`export`. O que vários módulos precisam alterar (o grupo do mundo, mapas de personagens e props, o snapshot atual, o estado do HUD) fica no objeto `S` de `core/state.js`.
 
 ## Testes
 

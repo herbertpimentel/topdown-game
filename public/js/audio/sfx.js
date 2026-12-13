@@ -148,8 +148,10 @@ export function gunSfx(w, dist = 0, pan = 0) {
   // rajada rápida: corta a cauda do disparo anterior para não embolar
   const auto = k === 'smg' || k === 'lmg' || k === 'rifle' || k === 'enemy' || k === 'ally', gap = now - (lastShot[k] || 0); lastShot[k] = now;
   const cut = auto && gap < .2 ? .35 : undefined, far = Math.min(1, Math.max(0, (dist - 14) / 22));
-  let ok = play(k, v * (1 - far * .7), dist, pan, { rate: R(.98, 1.02), fall: 80, cut });
-  if (FILES[k + '_far'] && far > 0) play(k + '_far', v * far, 0, pan, { fall: 140, cut });
+  // sempre a MESMA gravação da arma; cada disparo varia só um pouco de pitch e volume
+  const rate = R(.95, 1.05), vv = v * R(.88, 1);
+  let ok = play(k, vv * (1 - far * .7), dist, pan, { rate, fall: 80, cut, i: 0 });
+  if (FILES[k + '_far'] && far > 0) play(k + '_far', vv * far, 0, pan, { rate, fall: 140, cut, i: 0 });
   if (!ok) return gunSynth(w, dist, pan);
   if (k === 'shotgun') play('pump', .7, dist, pan, { at: .32, fall: 25 });
   if (k === 'sniper') play('bolt', .7, dist, pan, { at: .45, fall: 25 });

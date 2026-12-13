@@ -8,7 +8,7 @@
 // Vitrine dos personagens montados por peças: base para o futuro editor de personagem.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildAvatar, poseAvatar, specFor } from '/avatar.js';
+import { buildAvatar, poseAvatar, specFor } from '/js/characters/avatar.js';
 const R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio)); R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; document.body.appendChild(R.domElement);
 const S = new THREE.Scene(); S.background = new THREE.Color('#2a2622');
 const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, .1, 100);
