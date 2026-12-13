@@ -31,6 +31,8 @@ export const WIDS = [...ORDER, 'enemy', 'ally'];
 // Obstáculos têm base (y0) e topo (h). Personagens têm altura (y): o que está abaixo do degrau não bloqueia, e topos viram chão.
 export const STEP = .45, BODY = 1.55;
 export const passable = o => o.open || o.t === 'stairs' || o.dead;
+export const seeThrough = o => o.t === 'fence'; // cerca de alambrado: bloqueia a passagem, mas não tiros nem visão
+const NOVAULT = { door: 1, wall: 1, rail: 1, fence: 1, bldg: 1, bus: 1, lamp: 1, pillar: 1 };
 export const blocksAt = (o, y) => !passable(o) && (o.y0 || 0) < y + BODY && o.h > y + STEP;
 // topo da superfície do obstáculo em (x,z); escadas sobem ao longo do eixo
 export function topAt(o, x, z) {
@@ -84,7 +86,7 @@ export function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 export function los(ax, az, bx, bz, obs, ay = 0, by = ay) {
   const d = Math.hypot(bx - ax, bz - az); if (d < .01) return true;
   const dx = (bx - ax) / d, dz = (bz - az) / d, h0 = ay + 1.3, h1 = by + 1.3;
-  for (const o of obs) { if (passable(o)) continue; const t = rayBox(ax, az, dx, dz, o); if (t >= d) continue; const bh = h0 + (h1 - h0) * t / d; if (bh >= (o.y0 || 0) && bh <= o.h) return false; }
+  for (const o of obs) { if (passable(o) || seeThrough(o)) continue; const t = rayBox(ax, az, dx, dz, o); if (t >= d) continue; const bh = h0 + (h1 - h0) * t / d; if (bh >= (o.y0 || 0) && bh <= o.h) return false; }
   return true;
 }
 export const boxDist = (o, x, z) => Math.hypot(Math.max(Math.abs(x - o.x) - o.w / 2, 0), Math.max(Math.abs(z - o.z) - o.d / 2, 0));
@@ -104,7 +106,7 @@ export function findVault(p, dx, dz, obs) {
   for (const dist of [.5, .75, 1]) {
     const px = p.x + dx * dist, pz = p.z + dz * dist;
     for (const o of obs) {
-      if (passable(o) || o.t === 'door' || o.t === 'wall' || o.t === 'rail') continue;
+      if (passable(o) || NOVAULT[o.t]) continue;
       if (Math.abs(px - o.x) > o.w / 2 || Math.abs(pz - o.z) > o.d / 2) continue;
       const top = topAt(o, px, pz); if (top <= y + STEP || top > y + 1.95 || (o.y0 || 0) > y + .5) continue;
       let lx = p.x + dx * (dist + .45), lz = p.z + dz * (dist + .45);
@@ -161,13 +163,13 @@ export function stepPlayer(p, inp, dt, obs) {
 
 /* ---------- cobertura ---------- */
 // Obstáculos baixos: quem está de pé atira e é atingido por cima deles; agachado atrás, fica protegido.
-export const isLow = (o, y = 0) => o.t !== 'wall' && o.t !== 'door' && o.h - y <= 1.7 && o.h > y && (o.y0 || 0) <= y + .1;
+export const isLow = (o, y = 0) => !NOVAULT[o.t] && o.h - y <= 1.7 && o.h > y && (o.y0 || 0) <= y + .1;
 export const covered = c => !!c.crouch && !(c.peek > 0) && !(c.roll > 0);
 // a linha de tiro de A até B está livre? (mesma regra do servidor para balas e visão)
 // a bala sai na altura do peito de A e vai até o peito de B; obstáculo só bloqueia se a bala cruza a altura dele.
 // Obstáculo baixo no mesmo nível: quem está de pé atira e é atingido por cima; agachado atrás, fica protegido.
 export function shotBlock(o, t, ax, az, ay, bh, target) {
-  if (passable(o)) return false;
+  if (passable(o) || seeThrough(o)) return false;
   if (bh < (o.y0 || 0) || bh > o.h) return false;
   if (isLow(o, ay)) {
     if (t < 1.1 && boxDist(o, ax, az) < 1.1) return false;
@@ -185,7 +187,7 @@ export function grenadeVel(sx, sz, tx, tz) { const sy = 1.4, d = Math.hypot(tx -
 export const GMAX = 13;
 
 /* ---------- geração do mundo (determinística pela seed) ---------- */
-export const HP = { crate: 90, shelf: 220, barrier: 260, cooler: 160, car: 320, barrel: 30, door: 140 };
+export const HP = { crate: 90, shelf: 220, barrier: 260, cooler: 160, car: 320, barrel: 30, door: 140, pump: 120 };
 export function genWorld(seed) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a), coin = () => R0() < .5;
   const obs = [], caches = [], pickups = [], enemies = [], neutrals = [], carpets = [];

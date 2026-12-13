@@ -1,4 +1,5 @@
 // Simulação autoritária: o servidor decide movimento, tiros, dano, IA, explosões, destruição e fogo.
+import { genCity } from '../shared/city.js';
 import { WD, WIDS, ORDER, GR, G, START, ZONES, PI, TAU, genWorld, collide, rayBox, rayCircle, los, boxDist, angDiff, turn, move, stepPlayer, isLow, covered, shotClear, shotBlock, grenadeVel, GMAX, groundAt, vstep, passable } from '../shared/core.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -11,18 +12,20 @@ const MAX_PLAYERS = 8;
 const obsArr = o => [o.id, r2(o.x), r2(o.z), r2(o.w), r2(o.d), r2(o.h), o.t, o.vs, r2(o.y0 || 0), o.ax || 0, o.dir || 0, o.open ? 1 : 0, o.hinge || 0];
 
 export class Game {
-  constructor(io) { this.io = io; this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.reset(); }
+  constructor(io) { this.io = io; this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.level = process.env.LEVEL || 'cidade'; this.reset(); }
 
   /* ---------- ciclo de partida ---------- */
   reset() {
-    const w = this.world = genWorld(Math.random() * 1e9 | 0);
+    const seed = Math.random() * 1e9 | 0, w = this.world = this.level === 'cidade' ? genCity(seed) : genWorld(seed);
+    w.start = w.start || START; if (w.env) this.env = [...w.env];
     this.obs = w.obs.map(o => ({ ...o })); this.nextObs = w.nextObs; this.nextPk = w.nextPk;
     this.chars = []; this.cid = 1;
     this.pickups = new Map(w.pickups.map(p => [p.id, { ...p }]));
     this.caches = w.caches.map(c => ({ ...c, open: false }));
     this.grenades = []; this.rockets = []; this.fires = []; this.delayed = []; this.ev = [];
     this.gid = 1; this.fid = 1; this.flankN = 0; this.t = 0; this.state = 'play'; this.endT = 0; this.kills = 0;
-    for (const e of w.enemies) { const c = this.mkChar('e', e.x, e.z, e.hp, 'enemy'); c.ang = e.ang; c.ai.idle = true; c.y = e.y || 0; c.skin = Math.random() < .5 ? 0 : 1; }
+    for (const e of w.enemies) { const c = this.mkChar('e', e.x, e.z, e.hp, 'enemy'); c.ang = e.ang; c.ai.idle = true; c.y = e.y || 0; c.skin = e.inf ? 2 : Math.random() < .5 ? 0 : 1; c.inf = !!e.inf; if (c.inf) c.spd = R(1.9, 2.7); }
+    for (const f of w.fires || []) this.addFire(f.x, f.z, 1e9, f.s);
     for (const n of w.neutrals) { const c = this.mkChar('n', n.x, n.z, 80, 'civ'); c.ang = R(0, TAU); }
     for (const p of this.players.values()) { p.scrap = 0; this.spawnPlayer(p); }
     for (const p of this.players.values()) p.sock.emit('init', this.initFor(p));
@@ -31,14 +34,14 @@ export class Game {
     const c = { id: this.cid++, team, kind, x, z, y: 0, vy: 0, ang: 0, hp, max: hp, dead: false, r: .42, cd: 0, mag: 24, rl: 0, bark: 0, roll: 0, rollCd: 0, ai: { lx: x, lz: z } };
     this.chars.push(c); return c;
   }
-  spawnPlayer(p, x = START.x + R(-2, 2), z = START.z + R(-1, 1)) {
-    const c = this.mkChar('p', x, z, 100, 'player'); c.pid = p.id; c.ang = PI;
+  spawnPlayer(p, x = this.world.start.x + R(-2, 2), z = this.world.start.z + R(-1, 1), y = 0) {
+    const c = this.mkChar('p', x, z, 100, 'player'); c.pid = p.id; c.ang = PI; c.y = y;
     Object.assign(p, { char: c, inv: [{ id: 'pistol', mag: 12, res: Infinity }, { id: 'smg', mag: 32, res: 96 }], cur: 0, reloadT: 0, gren: 3, grenCd: 0, inputs: [], firing: false, respawn: 0, regenT: 0, aim: PI });
   }
   initFor(p) {
     const col = c => c.pid ? (this.players.get(c.pid)?.col ?? 0) : 0;
     return {
-      you: p.id, char: p.char.id, exit: this.world.exit, carpets: this.world.carpets, env: this.env,
+      you: p.id, char: p.char.id, exit: this.world.exit, carpets: this.world.carpets, env: this.env, level: this.level, zones: this.world.zones || ZONES.map(z => z.n), flats: this.world.flats || [], lamps: this.world.lamps || [], floor: this.world.floor || 'tiles',
       obs: this.obs.map(obsArr),
       pickups: [...this.pickups.values()].map(k => [k.id, k.kind, k.x, k.z, k.y || 0]),
       caches: this.caches.map(c => [c.id, c.open ? 1 : 0]),
@@ -56,7 +59,7 @@ export class Game {
     this.players.set(p.id, p);
     // entra perto de alguém vivo, se houver
     const mate = [...this.players.values()].find(q => q !== p && q.char && !q.char.dead);
-    this.spawnPlayer(p, mate ? mate.char.x + R(-1.5, 1.5) : undefined, mate ? mate.char.z + R(-1.5, 1.5) : undefined);
+    this.spawnPlayer(p, mate ? mate.char.x + R(-.6, .6) : undefined, mate ? mate.char.z + R(-.6, .6) : undefined, mate ? mate.char.y || 0 : 0);
     sock.emit('init', this.initFor(p));
     this.io.emit('roster', this.roster());
     this.toastAll(`${p.name} entrou`, p);
@@ -81,6 +84,7 @@ export class Game {
   }
   action(p, a) {
     if (a && a.k === 'env') { this.setEnv(a.h, a.w); return; }
+    if (a && a.k === 'lvl') { const L = ['galpao', 'cidade']; this.level = L.includes(a.l) ? a.l : L[(L.indexOf(this.level) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
     if (a && a.k === 'tp' && process.env.DEV && p.char) { p.char.x = +a.x; p.char.z = +a.z; p.char.y = +a.y || 0; return; }
     if (!a || this.state !== 'play' || !p.char || p.char.dead) return;
     if (a.k === 'rl') this.reload(p);
@@ -136,7 +140,7 @@ export class Game {
     }
     if (c.team === 'p') this.noise(c.x, c.z, wd.noise || 16);
   }
-  noise(x, z, r) { for (const e of this.chars) if (e.team === 'e' && !e.dead && e.ai.idle && Math.hypot(e.x - x, e.z - z) < r) this.alertE(e); }
+  noise(x, z, r) { for (const e of this.chars) if (e.team === 'e' && !e.dead && e.ai.idle && Math.hypot(e.x - x, e.z - z) < r * (e.inf ? 1.35 : 1)) this.alertE(e); }
   hurt(c, dmg, dx, dz, src, hx, hz, knock = .05, force = 2.5) {
     if (c.dead || (c.kind === 'player' && c.roll > 0)) return;
     c.hp -= dmg; if (c.team === 'e') this.alertE(c);
@@ -186,6 +190,7 @@ export class Game {
     this.ev.push(['d', o.id, r2(dx), r2(dz)]); this.noise(o.x, o.z, 14);
     for (const f of this.fires) if (f.o === o) { f.o = null; f.t = o.t === 'car' ? 0 : Math.min(f.t, 4); }
     if (o.t === 'barrel') this.delayed.push({ t: .06, f: () => this.explode(o.x, o.z, 4.2, 120, null, 1.1) });
+    if (o.t === 'pump') this.delayed.push({ t: .08, f: () => { this.explode(o.x, o.z, 5.5, 150, null, 1.5); this.addFire(o.x, o.z, 14, 1.3); } });
     if (o.t === 'car') this.delayed.push({
       t: .05, f: () => {
         this.explode(o.x, o.z, 5.5, 150, null, 1.5);
@@ -290,6 +295,7 @@ export class Game {
     const ai = e.ai; e.bark -= dt; if (ai.sup > 0) ai.sup -= dt;
     if (e.rl > 0) { e.rl -= dt; if (e.rl <= 0) e.mag = 24; }
     if (ai.stun > 0) { ai.stun -= dt; e.crouch = false; return [0, 0]; }
+    if (e.inf) return this.aiInfected(e, dt);
     if (ai.idle) return this.aiIdle(e, dt);
     // alvo: o mais próximo visível; senão, o mais próximo conhecido
     ai.losT = (ai.losT || 0) - dt;
@@ -373,6 +379,33 @@ export class Game {
     if (ai.str === undefined) ai.str = Math.random() < .5 ? -1 : 1; ai.strT = (ai.strT || 0) - dt; if (ai.strT <= 0) { ai.str *= -1; ai.strT = R(1, 2.5); }
     mx += -dz * ai.str * .6; mz += dx * ai.str * .6; shoot(.05); grenade();
     return [mx, mz, 2.6];
+  }
+  // infectado: vaga devagar, ouve barulho de longe, persegue e ataca de perto; força portas fechadas
+  aiInfected(e, dt) {
+    const ai = e.ai; e.crouch = false; ai.atk = (ai.atk || 0) - dt;
+    if (ai.idle) {
+      const r = this.aiIdle(e, dt); ai.wan = (ai.wan || R(1, 4)) - dt;
+      if (ai.wan <= 0) { ai.wan = R(2, 6); ai.wa = Math.random() < .5 ? null : R(0, TAU); }
+      if (ai.wa != null && !(ai.sus > .3)) { e.ang = turn(e.ang, ai.wa, dt * 2); return [Math.sin(e.ang) * .35, Math.cos(e.ang) * .35, 1.2]; }
+      return r;
+    }
+    ai.losT = (ai.losT || 0) - dt;
+    if (ai.losT <= 0 || !ai.tg || ai.tg.dead) { ai.losT = .3; let bd = 1e9; ai.tg = null; for (const c of this.chars) { if (c.team !== 'p' || c.dead) continue; const d = Math.hypot(c.x - e.x, c.z - e.z) + Math.abs((c.y || 0) - e.y) * 3; if (d < bd) { bd = d; ai.tg = c; } } }
+    const tg = ai.tg; if (!tg) return [0, 0];
+    const dx = tg.x - e.x, dz = tg.z - e.z, d = Math.hypot(dx, dz) || 1;
+    if (d < 1.25 && Math.abs((tg.y || 0) - e.y) < 1) {
+      e.ang = turn(e.ang, Math.atan2(dx, dz), dt * 8);
+      if (ai.atk <= 0) { ai.atk = R(.9, 1.3); e.act = 1; e.actT = .45; this.ev.push(['ml', e.id, 0, 1]); this.hurt(tg, R(10, 16), dx / d, dz / d, e, tg.x, tg.z, .25, 2); }
+      return [0, 0];
+    }
+    let mx = dx / d, mz = dz / d;
+    ai.chk = (ai.chk || 0) + dt;
+    if (ai.chk > .5) { if (Math.hypot(e.x - (ai.lx ?? e.x), e.z - (ai.lz ?? e.z)) < .25 && !(ai.detour > 0)) { const s = Math.random() < .5 ? -1 : 1; ai.ddx = -mz * s; ai.ddz = mx * s; ai.detour = R(.6, 1.4); } ai.lx = e.x; ai.lz = e.z; ai.chk = 0; }
+    if (ai.detour > 0) { ai.detour -= dt; mx = ai.ddx; mz = ai.ddz; }
+    // porta fechada no caminho: esmurra até ceder
+    for (const o of this.obs) if (o.t === 'door' && !o.open && boxDist(o, e.x + mx * .6, e.z + mz * .6) < .45) { ai.bang = (ai.bang || 0) - dt; if (ai.bang <= 0) { ai.bang = 1; e.act = 1; e.actT = .45; this.ev.push(['ml', e.id, 0, 2]); this.damageObs(o, 22); if (o.hp < 40) this.toggleDoor(o, true, true); } return [0, 0]; }
+    e.ang = turn(e.ang, Math.atan2(mx, mz), dt * 5);
+    return [mx, mz, e.spd || 2.3];
   }
   aiIdle(e, dt) {
     // percepção: cone de visão na frente, só curta distância por trás; agachado é visto de bem mais perto
@@ -511,7 +544,7 @@ export class Game {
   respawn(p) {
     const mate = [...this.players.values()].find(q => q !== p && !q.char.dead);
     const old = p.char; const sc = p.scrap, kl = p.kills;
-    this.spawnPlayer(p, mate ? mate.char.x + R(-1.5, 1.5) : undefined, mate ? mate.char.z + R(-1.5, 1.5) : undefined);
+    this.spawnPlayer(p, mate ? mate.char.x + R(-.6, .6) : undefined, mate ? mate.char.z + R(-.6, .6) : undefined, mate ? mate.char.y || 0 : 0);
     p.scrap = sc; p.kills = kl; old.pid = p.id;
     p.sock.emit('you', p.char.id); this.io.emit('roster', this.roster());
   }
@@ -556,7 +589,7 @@ export class Game {
       if (c.dead && !(c.fly && Math.abs(c.fly.vx) + Math.abs(c.fly.vz) > .02)) continue;
       const flags = (c.dead ? 1 : 0) | (c.roll > 0 ? 2 : 0) | (c.vault ? 64 : 0) | (c.slide > 0 ? 128 : 0) | (c.sprint ? 256 : 0) | (c.ai.idle ? 4 : 0) | (c.rl > 0 ? 8 : 0) | (covered(c) ? 16 : 0) | (c.crouch ? 32 : 0);
       const p = c.pid ? this.players.get(c.pid) : null;
-      const wid = p ? WIDS.indexOf(p.inv[p.cur].id) : c.team === 'e' ? 7 : 8;
+      const wid = p ? WIDS.indexOf(p.inv[p.cur].id) : c.inf ? -1 : c.team === 'e' ? 7 : c.kind === 'civ' ? -1 : 8;
       cs.push([c.id, r2(c.x), r2(c.z), r2(c.ang), Math.max(0, Math.round(c.hp / c.max * 100)), flags, KIND[c.kind], p ? p.col : (c.skin || 0), wid, r2(c.y || 0), c.act || 0]);
     }
     const shared = { t: r2(this.t), c: cs, g: this.grenades.map(g => [g.id, r2(g.x), r2(g.y), r2(g.z)]), r: this.rockets.map(r => [r.id, r2(r.x), r2(r.z), r2(Math.atan2(r.dx, r.dz))]), e: this.ev, k: this.kills };

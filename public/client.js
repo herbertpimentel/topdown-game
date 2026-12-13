@@ -30,6 +30,13 @@ function floorTex() {
   for (let k = 0; k < 9000; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .05})`; g.fillRect(Math.random() * s, Math.random() * s, 2, 2); }
   const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
+function asphaltTex() {
+  const s = 512, c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d');
+  g.fillStyle = '#3b3a3c'; g.fillRect(0, 0, s, s);
+  for (let k = 0; k < 26000; k++) { const v = 40 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v + 4},.5)`; g.fillRect(Math.random() * s, Math.random() * s, 2, 2); }
+  for (let k = 0; k < 8; k++) { g.strokeStyle = 'rgba(15,15,16,.5)'; g.lineWidth = 1.5; g.beginPath(); let x = Math.random() * s, y = Math.random() * s; g.moveTo(x, y); for (let i = 0; i < 6; i++) { x += (Math.random() - .5) * 90; y += (Math.random() - .5) * 90; g.lineTo(x, y); } g.stroke(); }
+  const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.repeat.set(60 / 8, 184 / 8); tx.anisotropy = 8; return tx;
+}
 function splatTex(rgb, a, drops) {
   const s = 128, c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d');
   const blob = (x, y, r, al) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rgb},${al})`); gr.addColorStop(.65, `rgba(${rgb},${al * .85})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
@@ -88,14 +95,14 @@ const C = { fire0: [1, .85, .45], fire1: [.75, .18, .02], white: [1, .95, .8], s
 /* ---------- ambiente: hora do dia e clima ---------- */
 // Presets por hora; entre eles tudo é interpolado, então dá para girar o relógio ou mudar o clima em tempo real.
 const ENV_KEYS = [
-  { h: 0, sky: '#34427a', gnd: '#141018', hemi: .5, sun: '#9fb4ff', sunI: .7, dir: [.5, 1.4, .6], bg: '#0b0d16', fog: '#10131f', fogN: 20, fogF: 55, exp: 1.2, torch: 9 },
-  { h: 4.5, sky: '#34427a', gnd: '#141018', hemi: .5, sun: '#9fb4ff', sunI: .7, dir: [.5, 1.4, .6], bg: '#0b0d16', fog: '#10131f', fogN: 20, fogF: 55, exp: 1.2, torch: 9 },
+  { h: 0, sky: '#4c5c94', gnd: '#1c1822', hemi: .9, sun: '#a4b8ff', sunI: 1.15, dir: [.5, 1.4, .6], bg: '#0e1120', fog: '#141a2a', fogN: 24, fogF: 62, exp: 1.3, torch: 9 },
+  { h: 4.5, sky: '#4c5c94', gnd: '#1c1822', hemi: .9, sun: '#a4b8ff', sunI: 1.15, dir: [.5, 1.4, .6], bg: '#0e1120', fog: '#141a2a', fogN: 24, fogF: 62, exp: 1.3, torch: 9 },
   { h: 6.5, sky: '#e8b9c8', gnd: '#5a4a52', hemi: 1, sun: '#ffb89a', sunI: 2.1, dir: [1, .55, -.35], bg: '#6b5a70', fog: '#8a7080', fogN: 32, fogF: 80, exp: 1.08, torch: 1 },
   { h: 12, sky: '#d4e6ff', gnd: '#7c6c5a', hemi: 1.35, sun: '#fff3dc', sunI: 3.1, dir: [-.35, 1.7, -.45], bg: '#a6c0dc', fog: '#bccbd8', fogN: 45, fogF: 100, exp: 1.08, torch: 0 },
   { h: 17.5, sky: '#c9b3e8', gnd: '#6a4a36', hemi: 1.25, sun: '#ffb36b', sunI: 3.1, dir: [-1, 1.05, -.55], bg: '#3a2a22', fog: '#4a3428', fogN: 38, fogF: 75, exp: 1.15, torch: 2.2 },
   { h: 19.5, sky: '#6a4f8a', gnd: '#2a1c22', hemi: .75, sun: '#ff7a4a', sunI: 1.3, dir: [-1, .45, -.3], bg: '#1e1420', fog: '#2a1c26', fogN: 28, fogF: 65, exp: 1.18, torch: 6 },
-  { h: 21, sky: '#34427a', gnd: '#141018', hemi: .5, sun: '#9fb4ff', sunI: .7, dir: [.5, 1.4, .6], bg: '#0b0d16', fog: '#10131f', fogN: 20, fogF: 55, exp: 1.2, torch: 9 },
-  { h: 24, sky: '#34427a', gnd: '#141018', hemi: .5, sun: '#9fb4ff', sunI: .7, dir: [.5, 1.4, .6], bg: '#0b0d16', fog: '#10131f', fogN: 20, fogF: 55, exp: 1.2, torch: 9 }
+  { h: 21, sky: '#4c5c94', gnd: '#1c1822', hemi: .9, sun: '#a4b8ff', sunI: 1.15, dir: [.5, 1.4, .6], bg: '#0e1120', fog: '#141a2a', fogN: 24, fogF: 62, exp: 1.3, torch: 9 },
+  { h: 24, sky: '#4c5c94', gnd: '#1c1822', hemi: .9, sun: '#a4b8ff', sunI: 1.15, dir: [.5, 1.4, .6], bg: '#0e1120', fog: '#141a2a', fogN: 24, fogF: 62, exp: 1.3, torch: 9 }
 ];
 const WEATHER = {
   clear: { n: 'Céu limpo', fog: 1, sun: 1, hemi: 1, rain: 0, tint: null },
@@ -134,6 +141,7 @@ function updateEnv(dt, cx, cz) {
   scene.background.copy(envCur.bg); scene.fog.color.copy(envCur.fog); scene.fog.near = envCur.fogN; scene.fog.far = envCur.fogF; renderer.toneMappingExposure = envCur.exp;
   spot.intensity = envCur.torch; const wantSh = envCur.torch > 4; if (spot.castShadow !== wantSh) { spot.castShadow = wantSh; spot.shadow.mapSize.set(1024, 1024); }
   for (const m of mates) if (m.intensity > 0) m.intensity = envCur.torch * .55;
+  const li = Math.max(0, envCur.torch - 1.5) * 1.6; for (const l of lampLights) l.intensity = li * (.94 + Math.random() * .06);
   const rn = envCur.rain || 0; rain.visible = rn > .02; rain.material.opacity = .4 * Math.min(1, rn);
   if (rain.visible) {
     const n = Math.floor(RAIN_N * Math.min(1, rn)); rainGeo.setDrawRange(0, n * 2);
@@ -163,9 +171,12 @@ const CRC = ['#a9814f', '#bf955f', '#8d6c45', '#d7d0c2', '#cfc6b4'], PC = ['#c23
 const blobGeo = new THREE.CircleGeometry(.42, 20), blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .3, depthWrite: false });
 const ringGeo = new THREE.RingGeometry(.52, .62, 28), gGeo = new THREE.SphereGeometry(.13, 10, 8), rGeo = new THREE.BoxGeometry(.13, .13, .55), trGeo = new THREE.BoxGeometry(.035, .035, 1);
 const floorT = floorTex(); floorT.repeat.set(60 / 4, 184 / 4);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 184), new THREE.MeshToonMaterial({ map: floorT, gradientMap: GRAD }));
+const tileM = new THREE.MeshToonMaterial({ map: floorT, gradientMap: GRAD }), asphaltM = new THREE.MeshToonMaterial({ map: asphaltTex(), gradientMap: GRAD });
+let ZN = ZONES.map(z => z.n), LEVEL = 'galpao', lampLights = [];
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 184), tileM);
 floor.rotation.x = -PI / 2; floor.receiveShadow = true; scene.add(floor);
 const carpetM = new THREE.MeshToonMaterial({ color: 0x9c3a2a, gradientMap: GRAD }), paintM = new THREE.MeshToonMaterial({ color: 0xf0c23a, gradientMap: GRAD });
+const fenceMat = new THREE.MeshBasicMaterial({ color: 0xb8c0c8, transparent: true, opacity: .22, depthWrite: false });
 const exitMat = new THREE.MeshBasicMaterial({ color: 0x58ff9a, transparent: true, opacity: .35, depthWrite: false });
 
 /* ---------- estado do mundo no cliente ---------- */
@@ -239,6 +250,30 @@ function buildObs(a) {
     add(hz ? off : 0, hh * .72, hz ? 0 : off, hz ? len * .5 : th + .01, hh * .25, hz ? th + .01 : len * .5, '#a8d4e8');
     o.piv = piv; o.ang = open ? 1 : 0; o.axis = hz ? 1 : -1; L.push(piv);
   }
+  else if (t === 'bldg') {
+    // prédio: bloco alto com faixa de janelas e telhado com casa de máquinas
+    const c = pk(['#7d6a5c', '#6a7480', '#8a7a62', '#5f6b5a', '#86605a']);
+    cube(x, hh / 2, z, w, hh, d, c, null, L); cube(x, h + .1, z, w + .1, .2, d + .1, '#3c3632', null, L);
+    if (w > 2 && d > 2) { cube(x + RR(-w / 4, w / 4), h + .7, z + RR(-d / 4, d / 4), Math.min(3, w * .3), 1.2, Math.min(3, d * .3), '#4a4440', null, L); }
+    for (let fy = 1.6; fy < hh - .8; fy += 2.2) {
+      const win = (fx, fz, ww, dd) => { const lit = r0() < .18; cube(fx, fy, fz, ww, .9, dd, lit ? '#ffd88a' : '#2a3038', lit ? { emissive: '#ffb04a', emissiveIntensity: .8 } : null, L); };
+      if (w > 1.5) for (let i = -w / 2 + 1.2; i < w / 2 - .8; i += 2.2) { win(x + i, z + d / 2 + .01, 1.1, .04); win(x + i, z - d / 2 - .01, 1.1, .04); }
+      if (d > 1.5) for (let i = -d / 2 + 1.2; i < d / 2 - .8; i += 2.2) { win(x + w / 2 + .01, z + i, .04, 1.1); win(x - w / 2 - .01, z + i, .04, 1.1); }
+    }
+  }
+  else if (t === 'fence') {
+    // alambrado: postes e tela translúcida
+    const hz = w > d, len = hz ? w : d, n = Math.max(1, Math.round(len / 2));
+    for (let i = 0; i <= n; i++) { const of = -len / 2 + i * len / n; cube(hz ? x + of : x, h / 2, hz ? z : z + of, .08, h, .08, '#8a8f94', null, L); }
+    const m = new THREE.Mesh(geoBox, fenceMat); m.scale.set(hz ? w : .03, h * .92, hz ? .03 : d); m.position.set(x, h * .5, z); wAdd(m); L.push(m);
+    cube(x, h, z, hz ? w : .06, .06, hz ? .06 : d, '#8a8f94', null, L);
+  }
+  else if (t === 'pump') { cube(x, .08, z, w + .5, .16, d + .5, '#c9c2b6', null, L); cube(x, .8, z, w, 1.5, d, '#d8382a', null, L); cube(x, 1.2, z + d / 2 + .01, w * .7, .35, .03, '#1f2a36', { emissive: '#3a9a6a', emissiveIntensity: .6 }, L); cube(x, 1.58, z, w * 1.05, .1, d * 1.05, '#f2f2f2', null, L); }
+  else if (t === 'dump') { cube(x, hh / 2, z, w, hh, d, '#2f6a45', null, L); cube(x, hh + .04, z, w * 1.02, .08, d * 1.02, '#24543a', null, L); }
+  else if (t === 'seat') { cube(x, .25, z, w, .5, d, '#2f4f7a', null, L); cube(x, .7, z + (z > -20 ? -d / 2 + .08 : d / 2 - .08), w, .5, .12, '#2f4f7a', null, L); }
+  else if (t === 'bus') { cube(x, hh / 2 + .15, z, w, hh - .3, d, '#e8b830', null, L); cube(x, 1.9, z, w + .02, .7, d + .02, '#2a3542', null, L); cube(x, .12, z, w, .24, d, '#3a3a3a', null, L); }
+  else if (t === 'lamp') { cube(x, h / 2, z, .14, h, .14, '#3a3d42', null, L); cube(x, h, z, .5, .12, .3, '#3a3d42', null, L); o.bulb = cube(x, h - .08, z, .36, .06, .2, '#fff2c8', { emissive: '#ffcf7a', emissiveIntensity: 1.2 }, L); }
+  else if (t === 'porch') { cube(x, h / 2, z, w, h, d, '#b8b0a2', null, L); }
   obsMap.set(id, o); obsList.push(o); return o;
 }
 function initWorld(d) {
@@ -248,7 +283,12 @@ function initWorld(d) {
   parts = []; rested = []; decals = []; grows = []; rings = []; tracers = []; snaps = []; pending = []; FX.clear(); SM.clear();
   EXIT = d.exit; myId = d.you; myChar = d.char; me = null;
   for (const c of d.carpets) flat(c.x, c.z, c.w, c.d, carpetM, .004);
-  for (let i = 0; i < 8; i++) { flat(-12, -4 - i * 4.4, 6, .12, paintM, .004); flat(12, -4 - i * 4.4, 6, .12, paintM, .004); }
+  const city = d.floor === 'asphalt'; floor.material = city ? asphaltM : tileM; ZN = d.zones || ZONES.map(z => z.n); LEVEL = d.level || 'galpao';
+  if (!city) for (let i = 0; i < 8; i++) { flat(-12, -4 - i * 4.4, 6, .12, paintM, .004); flat(12, -4 - i * 4.4, 6, .12, paintM, .004); }
+  for (const f of d.flats || []) flat(f.x, f.z, f.w, f.d, mat(f.c), .006);
+  lampLights.forEach(l => scene.remove(l)); lampLights = [];
+  for (const l of (d.lamps || []).slice(0, 10)) { const pl = new THREE.PointLight(0xffc27a, 0, 13, 1.4); pl.position.set(l.x, 3.9, l.z); scene.add(pl); lampLights.push(pl); }
+  maxSector = 0; sector = 0; setTimeout(() => toast(LEVEL === 'cidade' ? 'Objetivo: chegar à delegacia' : 'Galpão de testes'), 600);
   flat(EXIT.x, EXIT.z, 4, 4, exitMat, .02); exitLight.position.set(EXIT.x, 2.5, EXIT.z); exitLight.intensity = 3;
   for (let i = 0; i < 70; i++) { const m = new THREE.Mesh(planeGeo, pick(grimeMats)); const s = R(1.2, 3.5); m.scale.set(s, s, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .008, R(-79, 79)); m.receiveShadow = true; wAdd(m); }
   for (const o of d.obs) buildObs(o);
@@ -261,7 +301,7 @@ function initWorld(d) {
 }
 
 /* ---------- personagens (modelos Kenney, CC0) ---------- */
-const CH_PLAYER = ['m', 'a', 'b', 'f', 'k', 'p', 'e', 'c'], CH_ENEMY = ['r', 'q'], CH_CIV = ['i', 'n', 'j'];
+const CH_PLAYER = ['m', 'a', 'b', 'f', 'k', 'p', 'e', 'c'], CH_ENEMY = ['r', 'q', 'l'], CH_CIV = ['i', 'n', 'j'];
 const GUN = { pistol: 'a', smg: 'j', rifle: 'r', shotgun: 'l', sniper: 'e', lmg: 'p', rpg: 'h', enemy: 'n', ally: 'd' };
 const GUN_LEN = { pistol: .42, smg: .55, rifle: .8, shotgun: .75, sniper: 1.05, lmg: .95, rpg: 1, enemy: .75, ally: .75 };
 const CARS = ['sedan', 'suv', 'van', 'police', 'taxi', 'delivery'];
@@ -293,7 +333,7 @@ async function loadAssets() {
   for (const [w, g] of Object.entries(ASSETS.guns)) { const b = new THREE.Box3().setFromObject(g); g.userData.s = GUN_LEN[w] / (b.max.z - b.min.z); }
   assetsReady = true;
 }
-function charKey(kind, col, id) { return kind === 0 ? CH_PLAYER[col % 8] : kind === 1 ? CH_ENEMY[col % 2] : CH_CIV[id % 3]; }
+function charKey(kind, col, id) { return kind === 0 ? CH_PLAYER[col % 8] : kind === 1 ? CH_ENEMY[col % 3] : CH_CIV[id % 3]; }
 function makeChar(id, kind, col) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const model = ASSETS.chars[charKey(kind, col, id)].scene.clone(true); model.scale.setScalar(CH_SCALE); g.add(model);
@@ -592,6 +632,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') grenadeCancel();
   // teste de ambiente: [ e ] mudam a hora, L troca o clima
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') act({ k: 'env', h: envState.hour + (e.code === 'BracketRight' ? 1.5 : -1.5) });
+  if (e.code === 'KeyK') act({ k: 'lvl' });
   if (e.code === 'KeyL') { const ks = Object.keys(WEATHER); act({ k: 'env', w: ks[(ks.indexOf(envState.weather) + 1) % ks.length] }); }
   const d = +e.key; if (d >= 1 && d <= 7) swap(d - 1);
 });
@@ -821,7 +862,7 @@ function frame(now) {
     if (mine && alive && pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
     if (mine) { recoil = Math.max(0, recoil - dt * 1.6); mine.recoil = recoil; }
     updateFx(dt);
-    const zi = ZONES.findIndex(Z => view.z <= Z.z0 && view.z > Z.z1); if (zi >= 0 && zi !== sector) { sector = zi; if (zi > maxSector) { maxSector = zi; toast(`Setor ${zi + 1} · ${ZONES[zi].n}`); } }
+    const zi = ZONES.findIndex(Z => view.z <= Z.z0 && view.z > Z.z1); if (zi >= 0 && zi !== sector) { sector = zi; if (zi > maxSector) { maxSector = zi; toast(`Setor ${zi + 1} · ${ZN[zi] || ZONES[zi].n}`); } }
     // luzes e câmera
     const s = Math.sin(aimAng), co = Math.cos(aimAng);
     const vy = mine ? mine.y || 0 : 0; spot.position.set(view.x + s * .6, vy + 2.3, view.z + co * .6); spot.target.position.set(view.x + s * 12, 0, view.z + co * 12); aura.position.set(view.x, vy + 2.2, view.z);
