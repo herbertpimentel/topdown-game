@@ -18,7 +18,7 @@ npm start   # http://localhost:3000
 O `Dockerfile` gera a imagem; o servidor usa a variável `PORT`. Healthcheck: `/health`.
 
 ## Créditos
-Modelos da Kenney (www.kenney.nl), licença CC0, em `public/assets/kenney`: Blaster Kit, Car Kit, City Kit Commercial, City Kit Industrial, City Kit Roads, City Kit Suburban, Nature Kit e os carros estacionados (cada pasta tem o `License.txt`). Os personagens são próprios (`public/avatar.js`).
+Modelos da Kenney (www.kenney.nl), licença CC0, em `public/assets/kenney`: Car Kit, Weapon Pack, Retro Urban Kit, Mini Shop, Survival Kit, Building Kit, Furniture Kit, Factory Kit, City Kit Commercial, City Kit Industrial, City Kit Roads, City Kit Suburban, Nature Kit e os carros estacionados (cada pasta tem o `License.txt`). Os personagens são próprios (`public/avatar.js`).
 Sons: todos CC0, ver `public/assets/audio/CREDITS.md`.
 
 ## Testes de ambiente

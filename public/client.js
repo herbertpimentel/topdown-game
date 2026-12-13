@@ -205,7 +205,16 @@ function kitPlace(src, x, y, z, k, ry, L) {
   m.position.set(x - (cx * c + cz * s), y - mn.y * K[1], z - (-cx * s + cz * c)); wAdd(m); if (L) L.push(m); return m;
 }
 // encaixa o modelo numa caixa w×h×d (já girada): base no chão, centro no meio
-const KA = n => ASSETS.kit[n];
+const KA = n => ASSETS.kit[n], STAIR_R = window.STAIR_R ?? 0;
+// repete um modelo ao longo do lado comprido da caixa (paredes, cercas, gôndolas)
+function tileRow(names, x, y, z, w, h, d, unit, L, rx = 0, rz = PI / 2) {
+  const hz = w >= d, len = hz ? w : d, n = Math.max(1, Math.round(len / unit)), nm = [].concat(names);
+  for (let i = 0; i < n; i++) { const of = -len / 2 + (i + .5) * len / n; kitFit(KA(nm[(Math.random() * nm.length) | 0]), hz ? x + of : x, y, hz ? z : z + of, hz ? len / n : w, h, hz ? d : len / n, hz ? rx : rz, L); }
+}
+function tileGrid(name, x, y, z, w, h, d, unit, L) {
+  const nx = Math.max(1, Math.round(w / unit)), nz = Math.max(1, Math.round(d / unit));
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) kitFit(KA(name), x - w / 2 + (i + .5) * w / nx, y, z - d / 2 + (j + .5) * d / nz, w / nx, h, d / nz, 0, L);
+}
 function kitFit(src, x, y, z, w, h, d, ry, L, keep) {
   if (!src) return null; const S = src.userData.size, q = Math.abs(Math.sin(ry || 0)) > .5, W = q ? d : w, D = q ? w : d;
   let kx = W / S.x, kz = D / S.z, ky = h ? h / S.y : Math.min(kx, kz);
@@ -262,26 +271,15 @@ function buildDeco(D) {
   else if (k === 'planter_box') { const src = ASSETS.kit['suburban/planter']; kitPlace(src, x, y, z, (D.s || 1) * 1.6 / src.userData.size.x, a); }
   else if (k === 'manhole') { const m = new THREE.Mesh(new THREE.CircleGeometry(.55, 24), new THREE.MeshToonMaterial({ map: manholeTex, gradientMap: GRAD })); m.rotation.x = -PI / 2; m.position.set(x, y + .012, z); m.receiveShadow = true; wAdd(m); }
   else if (k === 'paper') { for (let i = 0; i < (D.s || 3); i++) { const m = new THREE.Mesh(planeGeo, mat('#e8e2d4')); m.scale.set(.32, .42, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(x + R(-1.5, 1.5), y + .015, z + R(-1.5, 1.5)); m.receiveShadow = true; wAdd(m); } }
-  else if (k === 'sidewalk') {
-    // calçada elevada com ladrilhos e meio-fio
-    const t = walkTex.clone(); t.needsUpdate = true; t.repeat.set(w / 1.6, d / 1.6); const top = new THREE.Mesh(geoBox, new THREE.MeshToonMaterial({ map: t, gradientMap: GRAD })); top.scale.set(w, .14, d); top.position.set(x, y + .07, z); top.receiveShadow = true; wAdd(top);
-    const hz = w >= d; for (const sd of [-1, 1]) { if (D.c === 'one' && sd < 0) continue; const m = cube(hz ? x : x + sd * (w / 2 - .09), y + .09, hz ? z + sd * (d / 2 - .09) : z, hz ? w : .18, .18, hz ? .18 : d, '#d8c060'); m.castShadow = false; }
-  }
-  else if (k === 'awning') {
-    // toldo listrado inclinado (frente = +z local)
-    const g = new THREE.Group(); g.position.set(x, y || 2.7, z); g.rotation.y = a; wAdd(g);
-    const t = stripeTex(D.c || '#c8352a', '#f2ede0').clone(); t.needsUpdate = true; t.repeat.set(w / 2, 1);
-    const top = new THREE.Mesh(geoBox, new THREE.MeshToonMaterial({ map: t, gradientMap: GRAD })); top.scale.set(w, .06, d); top.rotation.x = .42; top.position.set(0, -Math.sin(.42) * d / 2, d / 2 * Math.cos(.42)); top.castShadow = true; g.add(top);
-    const fr = new THREE.Mesh(geoBox, new THREE.MeshToonMaterial({ map: t, gradientMap: GRAD })); fr.scale.set(w, .35, .04); fr.position.set(0, -Math.sin(.42) * d - .17, d * Math.cos(.42)); g.add(fr);
-  }
+  else if (k === 'sidewalk') { tileGrid('roads/tile-high', x, y, z, w, .16, d, 2); }
+  else if (k === 'awning') { const hz = Math.abs(Math.cos(a)) > .5, n = Math.max(1, Math.round(w / 2.4)); for (let i = 0; i < n; i++) { const of = -w / 2 + (i + .5) * w / n, px = x + of * Math.cos(a), pz = z - of * Math.sin(a); kitFit(ASSETS.kit['commercial/detail-awning-wide'], px, (y || 2.7) - .8, pz, hz ? w / n : d, 1, hz ? d : w / n, a); } }
   else if (k === 'sign' || k === 'neon') {
     const neon = k === 'neon' ? D.c || '#ff4a7a' : null, m = new THREE.Mesh(planeGeo, k === 'neon' ? new THREE.MeshBasicMaterial({ map: signTex(D.t || 'ABERTO', neon, 'none'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) : new THREE.MeshToonMaterial({ map: signTex(D.t || 'LOJA', null, D.c), gradientMap: GRAD }));
     m.scale.set(w, w / 4, 1); m.position.set(x, y || 3, z); m.rotation.set(-.35, a, 0, 'YXZ'); wAdd(m); if (neon) blinkers.push(m);
   }
   else if (k === 'bench' && ASSETS.kit['urban/detail-bench']) kitFit(ASSETS.kit['urban/detail-bench'], x, y, z, 1.7, .9, .8, a + PI);
   else if (k === 'bench') { const [bx, bz] = rotXZ(0, 0); const g = new THREE.Group(); g.position.set(bx, y, bz); g.rotation.y = a; wAdd(g); for (const [px, py, pz, sw, sh, sd, c] of [[0, .45, 0, 1.6, .08, .45, '#8a5a32'], [0, .75, -.2, 1.6, .3, .06, '#8a5a32'], [-.7, .22, 0, .08, .45, .4, '#2a2a2e'], [.7, .22, 0, .08, .45, .4, '#2a2a2e']]) { const m = new THREE.Mesh(geoBox, mat(c)); m.scale.set(sw, sh, sd); m.position.set(px, py, pz); m.castShadow = true; g.add(m); } }
-  else if (k === 'hydrant') { const m = new THREE.Mesh(cylGeo, mat('#d0302a')); m.scale.set(.5, .7, .5); m.position.set(x, y + .35, z); m.castShadow = true; wAdd(m); const t = new THREE.Mesh(gGeo, mat('#d0302a')); t.scale.setScalar(1.3); t.position.set(x, y + .72, z); wAdd(t); }
-  else if (k === 'trash_can') { const m = new THREE.Mesh(cylGeo, mat('#3a6a4a')); m.scale.set(.9, .95, .9); m.position.set(x, y + .47, z); m.castShadow = true; wAdd(m); }
+  else if (k === 'hydrant' || k === 'trash_can') kitFit(ASSETS.kit['furniture/trashcan'], x, y, z, .6, .95, .6, a);
 }
 let blinkers = [];
 function buildObs(a) {
@@ -294,13 +292,7 @@ function buildObs(a) {
     const hz = w >= d; if (!kitFit(KA('urban/wall-a'), x, y0, z, w, hh, d, hz ? 0 : PI / 2, L)) cube(x, cy, z, w, hh, d, '#a95a42', null, L);
   }
   else if (t === 'cwall') { if (!kitFit(KA('urban/wall-a-painted'), x, y0, z, w, hh, d, w >= d ? 0 : PI / 2, L)) cube(x, cy, z, w, hh, d, '#bdb7ac', null, L); }
-  else if (t === 'window') {
-    // vitrine: moldura de alumínio, vidro azulado translúcido e um parapeito baixo
-    const hz = w >= d, len = hz ? w : d;
-    cube(x, .25, z, w + .02, .5, d + .02, '#7a7f86', null, L); cube(x, h - .05, z, w + .02, .1, d + .02, '#7a7f86', null, L);
-    for (const s of [-1, 1]) cube(hz ? x + s * (len / 2 - .04) : x, (h + .5) / 2, hz ? z : z + s * (len / 2 - .04), hz ? .08 : d + .02, h - .5, hz ? d + .02 : .08, '#7a7f86', null, L);
-    const g = new THREE.Mesh(geoBox, glassMat); g.scale.set(hz ? len - .1 : .04, h - .6, hz ? .04 : len - .1); g.position.set(x, (h + .5) / 2, z); wAdd(g); L.push(g);
-  }
+  else if (t === 'window') { tileRow('shop/wall-window', x, 0, z, w, h, Math.max(d, .3), 2, L); }
   else if (t === 'crate') {
     // caixotes do Survival Kit (Kenney) empilhados até a altura do obstáculo
     const n = Math.max(1, Math.round(hh / 1)), sh = hh / n;
@@ -309,12 +301,9 @@ function buildObs(a) {
     // gôndolas do Mini Shop (Kenney), dos dois lados
     const along = w > d, len = along ? w : d, th = along ? d : w, n = Math.max(1, Math.round(len / 1.2)), sl = len / n;
     for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { const of = -len / 2 + sl * (i + .5), px = along ? x + of : x + sd * th / 4, pz = along ? z + sd * th / 4 : z + of; kitFit(KA(pk(['shop/shelf-boxes', 'shop/shelf-bags'])), px, 0, pz, along ? sl : th / 2, hh, along ? th / 2 : sl, (along ? (sd > 0 ? 0 : PI) : (sd > 0 ? PI / 2 : -PI / 2)), L); }
-  } else if (t === 'pillar') { cube(x, cy, z, w, hh, d, '#d8cbb3', null, L); cube(x, 1.2, z, w + .04, .25, d + .04, '#d9822b', null, L); }
-  else if (t === 'barrier' && w > 2.5 && d > 2.5) {
-    // canteiro: borda de pedra e terra
-    cube(x, hh / 2, z, w, hh, d, '#9a948a', null, L); cube(x, hh + .01, z, w - .4, .04, d - .4, '#3a2e24', null, L);
-  }
-  else if (t === 'barrier' && m === 'wood') { cube(x, hh / 2, z, w, hh, d, '#8a5a32', null, L); cube(x, hh + .02, z, w + .06, .05, d + .06, '#d8cbb3', null, L); kitPlace(KA('shop/cash-register'), x + (w > d ? w / 2 - .6 : 0), hh + .04, z + (w > d ? 0 : d / 2 - .6), .9, w > d ? 0 : PI / 2, L); }
+  } else if (t === 'pillar') { if (!kitFit(KA('building/column-wide'), x, y0, z, w, hh, d, 0, L)) cube(x, cy, z, w, hh, d, '#d8cbb3', null, L); }
+  else if (t === 'barrier' && w > 2.5 && d > 2.5) { kitFit(KA('suburban/planter'), x, 0, z, w, Math.min(hh, .8), d, 0, L); }
+  else if (t === 'barrier' && m === 'wood') { const hz = w > d; tileRow('furniture/kitchenCabinet', x, 0, z, w, hh, d, .9, L, z > 0 ? PI : 0, x > 0 ? -PI / 2 : PI / 2); kitPlace(KA('shop/cash-register'), x + (hz ? w / 2 - .6 : 0), hh, z + (hz ? 0 : d / 2 - .6), .9, hz ? 0 : PI / 2, L); }
   else if (t === 'barrier' && KA('urban/detail-barrier-strong-type-a')) { const hz = w > d, len = hz ? w : d, n = Math.max(1, Math.round(len / 1.5)); for (let i = 0; i < n; i++) { const of = -len / 2 + (i + .5) * len / n; kitFit(KA(pk(['urban/detail-barrier-strong-type-a', 'urban/detail-barrier-strong-type-b'])), hz ? x + of : x, 0, hz ? z : z + of, hz ? len / n : w, hh, hz ? d : len / n, hz ? 0 : PI / 2, L); } }
   else if (t === 'barrier') { const hz = w > d, len = hz ? w : d, n = Math.ceil(len / 1.1); for (let i = 0; i < n; i++) { const of = -len / 2 + (i + .5) * len / n, sw = hz ? len / n - .04 : w, sd = hz ? d : len / n - .04; cube(hz ? x + of : x, hh / 2 - .02, hz ? z : z + of, sw, hh - .05, sd, '#d6d0c4', null, L); cube(hz ? x + of : x, hh - .03, hz ? z : z + of, sw * .98, .07, sd * .98, '#e0482f', null, L); } }
   else if (t === 'cooler') { const hz = w > d; if (!kitFit(KA('shop/freezers-standing'), x, 0, z, w, hh, d, hz ? 0 : (x < 0 ? PI / 2 : -PI / 2), L)) cube(x, 1, z, w, 2, d, '#3a77c8', null, L); }
@@ -324,32 +313,15 @@ function buildObs(a) {
     m.position.set(x, -b.min.y * k, z); wAdd(m); L.push(m);
     if (t === 'wreck') m.traverse(q => { if (q.isMesh) q.material = mat('#2a2522'); });
   }
-  else if (t === 'container') { const c = pk(['#c0533a', '#3a78a8', '#6f8a3e']); cube(x, 1.3, z, w, 2.6, d, c, null, L); const hz = w > d, len = hz ? w : d; for (let i = 1; i < 6; i++) { const of = -len / 2 + i * len / 6; hz ? cube(x + of, 2.62, z, .08, .04, d * .96, '#2a2a2a', null, L) : cube(x, 2.62, z + of, w * .96, .04, .08, '#2a2a2a', null, L); } }
+  else if (t === 'container') { kitFit(KA(pk(['industrial/shipping-container-a', 'industrial/shipping-container-b', 'industrial/shipping-container-c'])), x, 0, z, w, hh, d, w > d ? PI / 2 : 0, L); }
   else if (t === 'barrel') { if (!kitFit(KA('survival/barrel'), x, 0, z, w, hh, d, RR(0, TAU), L)) { const m = new THREE.Mesh(cylGeo, mat('#d23a24')); m.position.set(x, .5, z); wAdd(m); L.push(m); } }
   else if (t === 'cache') {
     o.lid = kitFit(KA('survival/box-large'), x, 0, z, 1, .7, .7, PI / 2, L) || cube(x, .35, z, 1, .7, .7, '#5f7a3a', null, L);
     o.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x7dffae, transparent: true, opacity: .5, depthWrite: false })); o.ring.rotation.x = -PI / 2; o.ring.scale.setScalar(1.5); o.ring.position.set(x, .03, z); wAdd(o.ring);
   }
-  else if (t === 'plat') {
-    // mezanino: laje com piso de chapa, viga de borda; o material é próprio para poder ficar translúcido quando você está embaixo
-    o.fade = new THREE.MeshToonMaterial({ color: '#8f8a80', gradientMap: GRAD, transparent: true, opacity: 1 });
-    const m = new THREE.Mesh(geoBox, o.fade); m.scale.set(w, hh, d); m.position.set(x, cy, z); m.castShadow = m.receiveShadow = true; wAdd(m); L.push(m);
-    for (let i = 0; i < Math.floor(d / 1.2); i++) { const s = new THREE.Mesh(geoBox, o.fade); s.scale.set(w * .98, .02, .05); s.position.set(x, h + .01, z - d / 2 + .6 + i * 1.2); s.receiveShadow = true; wAdd(s); L.push(s); }
-    const beam = new THREE.Mesh(geoBox, o.fade2 = new THREE.MeshToonMaterial({ color: '#d9822b', gradientMap: GRAD, transparent: true })); beam.scale.set(w + .05, .12, d + .05); beam.position.set(x, y0 + .06, z); wAdd(beam); L.push(beam);
-  }
-  else if (t === 'rail') {
-    const hz = w > d, len = hz ? w : d, n = Math.max(2, Math.round(len / 1.4));
-    cube(x, h - .04, z, hz ? w : .08, .08, hz ? .08 : d, '#e3b23c', null, L); cube(x, y0 + .5, z, hz ? w : .05, .05, hz ? .05 : d, '#e3b23c', null, L);
-    for (let i = 0; i <= n; i++) { const of = -len / 2 + i * len / n; cube(hz ? x + of : x, y0 + .5, hz ? z : z + of, .07, 1, .07, '#e3b23c', null, L); }
-  }
-  else if (t === 'stairs') {
-    const along = ax === 'z', len = along ? d : w, n = Math.max(3, Math.round(h / .25)), sl = len / n;
-    for (let i = 0; i < n; i++) {
-      const top = h * (i + 1) / n, off = (i + .5) * sl, pos = dir > 0 ? -len / 2 + off : len / 2 - off;
-      along ? cube(x, top / 2, z + pos, w, top, sl + .01, i % 2 ? '#9a948a' : '#a49e93', null, L) : cube(x + pos, top / 2, z, sl + .01, top, d, i % 2 ? '#9a948a' : '#a49e93', null, L);
-    }
-    const hz = !along; for (const s of [-1, 1]) cube(hz ? x : x + s * (w / 2 - .03), h / 2 + .6, hz ? z + s * (d / 2 - .03) : z, hz ? w : .06, .06, hz ? .06 : d, '#e3b23c', null, L).rotation[hz ? 'z' : 'x'] = Math.atan2(h, len) * (dir > 0 ? (hz ? 1 : -1) : (hz ? -1 : 1));
-  }
+  else if (t === 'plat') { tileGrid('building/floor', x, y0, z, w, hh, d, 2, L); }
+  else if (t === 'rail') { tileRow('roads/construction-fence', x, y0, z, w, h - y0, d, 1.4, L, PI / 2, 0); }
+  else if (t === 'stairs') { const along = ax === 'z'; kitFit(KA('building/stairs-closed'), x, 0, z, w, h, d, along ? (dir > 0 ? STAIR_R : STAIR_R + PI) : (dir > 0 ? STAIR_R + PI / 2 : STAIR_R - PI / 2), L); }
   else if (t === 'door') {
     // porta com dobradiça numa ponta; o painel gira 90° ao abrir
     const hz = w > d, len = hz ? w : d, piv = new THREE.Group();
@@ -364,20 +336,14 @@ function buildObs(a) {
   else if (t === 'bldg') skyline(o, L, r0);
   else if (t === 'tree') { const src = ASSETS.kit[pk(['nature/tree_oak', 'nature/tree_default', 'nature/tree_detailed', 'suburban/tree-large'])]; kitPlace(src, x, 0, z, 4.6 / src.userData.size.y, RR(0, TAU), L); }
   else if (t === 'roadblock') { const hz = w > d; kitPlace(ASSETS.kit['roads/construction-barrier'], x, 0, z, 8.3, hz ? PI / 2 : 0, L); }
-  else if (t === 'fence') {
-    // alambrado: postes e tela translúcida
-    const hz = w > d, len = hz ? w : d, n = Math.max(1, Math.round(len / 2));
-    for (let i = 0; i <= n; i++) { const of = -len / 2 + i * len / n; cube(hz ? x + of : x, h / 2, hz ? z : z + of, .08, h, .08, '#8a8f94', null, L); }
-    const m = new THREE.Mesh(geoBox, fenceMat); m.scale.set(hz ? w : .03, h * .92, hz ? .03 : d); m.position.set(x, h * .5, z); wAdd(m); L.push(m);
-    cube(x, h, z, hz ? w : .06, .06, hz ? .06 : d, '#8a8f94', null, L);
-  }
-  else if (t === 'pump') { cube(x, .08, z, w + .5, .16, d + .5, '#c9c2b6', null, L); cube(x, .8, z, w, 1.5, d, '#d8382a', null, L); cube(x, 1.2, z + d / 2 + .01, w * .7, .35, .03, '#1f2a36', { emissive: '#3a9a6a', emissiveIntensity: .6 }, L); cube(x, 1.58, z, w * 1.05, .1, d * 1.05, '#f2f2f2', null, L); }
+  else if (t === 'fence') { tileRow('roads/construction-fence', x, 0, z, w, h, Math.max(Math.min(w, d), .15), 2, L, PI / 2, 0); }
+  else if (t === 'pump') { for (const s of [-1, 1]) kitFit(KA('survival/barrel'), x + s * w / 4, 0, z, w / 2, 1, w / 2, RR(0, TAU), L); }
   else if (t === 'dump') { if (!kitFit(KA('urban/detail-dumpster-closed'), x, 0, z, w, hh, d, w >= d ? 0 : PI / 2, L)) cube(x, hh / 2, z, w, hh, d, '#2f6a45', null, L); }
-  else if (t === 'seat') { cube(x, .25, z, w, .5, d, '#2f4f7a', null, L); cube(x, .7, z + (z > -20 ? -d / 2 + .08 : d / 2 - .08), w, .5, .12, '#2f4f7a', null, L); }
-  else if (t === 'bus') { cube(x, hh / 2 + .15, z, w, hh - .3, d, '#e8b830', null, L); cube(x, 1.9, z, w + .02, .7, d + .02, '#2a3542', null, L); cube(x, .12, z, w, .24, d, '#3a3a3a', null, L); }
+  else if (t === 'seat') { kitFit(KA('furniture/chair'), x, 0, z, w, hh, d, z > -20 ? 0 : PI, L); }
+  else if (t === 'bus') { tileRow('urban/wall-b', x, 0, z, w, hh, d, 2, L); }
   else if (t === 'lamp') { streetLamp(o, L, r0); }
-  else if (t === 'lamp_old') { cube(x, h / 2, z, .14, h, .14, '#3a3d42', null, L); cube(x, h, z, .5, .12, .3, '#3a3d42', null, L); o.bulb = cube(x, h - .08, z, .36, .06, .2, '#fff2c8', { emissive: '#ffcf7a', emissiveIntensity: 1.2 }, L); }
-  else if (t === 'porch') { cube(x, h / 2, z, w, h, d, '#b8b0a2', null, L); }
+  else if (t === 'lamp_old') { kitFit(KA('urban/detail-light-single'), x, 0, z, .3, h, .8, 0, L); }
+  else if (t === 'porch') { tileGrid('roads/tile-high', x, 0, z, w, h, d, 2, L); }
   obsMap.set(id, o); obsList.push(o); return o;
 }
 function initWorld(d) {
@@ -420,7 +386,8 @@ const KIT = {
   props: ['roads/light-curved', 'roads/light-square', 'roads/construction-cone', 'roads/construction-barrier', 'roads/construction-light', 'suburban/tree-large', 'suburban/tree-small', 'nature/tree_oak', 'nature/tree_default', 'nature/tree_detailed', 'nature/plant_bushLarge', 'nature/plant_bush', 'nature/plant_bushDetailed', 'suburban/planter', 'suburban/fence-1x4',
     'urban/wall-a', 'urban/wall-b', 'urban/wall-a-painted', 'urban/wall-a-low', 'urban/door-type-a', 'urban/door-type-b', 'urban/detail-dumpster-closed', 'urban/detail-barrier-strong-type-a', 'urban/detail-barrier-strong-type-b', 'urban/detail-bench', 'urban/pallet', 'urban/truck-grey', 'urban/truck-green',
     'shop/shelf-boxes', 'shop/shelf-bags', 'shop/freezers-standing', 'shop/cash-register', 'shop/display-cans',
-    'survival/box', 'survival/box-large', 'survival/box-large-open', 'survival/barrel', 'survival/chest', 'survival/fence', 'survival/metal-panel']
+    'survival/box', 'survival/box-large', 'survival/box-large-open', 'survival/barrel', 'survival/chest', 'survival/fence',
+    'building/column-wide', 'building/stairs-closed', 'building/floor', 'furniture/chair', 'furniture/kitchenCabinet', 'furniture/trashcan', 'roads/construction-fence', 'roads/tile-high', 'industrial/shipping-container-a', 'industrial/shipping-container-b', 'industrial/shipping-container-c', 'shop/wall-window', 'commercial/detail-awning-wide', 'urban/detail-light-single']
 };
 const ASSETS = { guns: {}, cars: {}, kit: {} }; let assetsReady = false;
 const toonCache = new Map();
@@ -428,7 +395,7 @@ function toonify(root) {
   root.traverse(o => {
     if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
     const m = o.material; let t = toonCache.get(m.uuid);
-    if (!t) { t = new THREE.MeshToonMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, gradientMap: GRAD }); toonCache.set(m.uuid, t); }
+    if (!t) { t = new THREE.MeshToonMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, gradientMap: GRAD, transparent: m.transparent || m.opacity < 1, opacity: m.opacity, side: m.side, depthWrite: !(m.transparent || m.opacity < 1) }); toonCache.set(m.uuid, t); }
     o.material = t;
   });
   return root;
