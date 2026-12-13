@@ -1,5 +1,5 @@
 // Simulação autoritária: o servidor decide movimento, tiros, dano, IA, explosões, destruição e fogo.
-import { WD, WIDS, ORDER, GR, G, START, ZONES, PI, TAU, genWorld, collide, rayBox, rayCircle, los, boxDist, angDiff, turn, move, stepPlayer } from '../shared/core.js';
+import { WD, WIDS, ORDER, GR, G, START, ZONES, PI, TAU, genWorld, collide, rayBox, rayCircle, los, boxDist, angDiff, turn, move, stepPlayer, isLow, covered, shotClear, grenadeVel, GMAX } from '../shared/core.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.random() * a.length | 0];
@@ -20,7 +20,7 @@ export class Game {
     this.pickups = new Map(w.pickups.map(p => [p.id, { ...p }]));
     this.caches = w.caches.map(c => ({ ...c, open: false }));
     this.grenades = []; this.rockets = []; this.fires = []; this.delayed = []; this.ev = [];
-    this.gid = 1; this.fid = 1; this.t = 0; this.state = 'play'; this.endT = 0; this.kills = 0;
+    this.gid = 1; this.fid = 1; this.flankN = 0; this.t = 0; this.state = 'play'; this.endT = 0; this.kills = 0;
     for (const e of w.enemies) { const c = this.mkChar('e', e.x, e.z, e.hp, 'enemy'); c.ang = e.ang; c.ai.idle = true; }
     for (const n of w.neutrals) { const c = this.mkChar('n', n.x, n.z, 80, 'civ'); c.ang = R(0, TAU); }
     for (const p of this.players.values()) { p.scrap = 0; this.spawnPlayer(p); }
@@ -67,11 +67,12 @@ export class Game {
     for (const c of this.chars) if (c.owner === p.id) c.owner = 0;
     this.io.emit('roster', this.roster());
     this.toastAll(`${p.name} saiu`);
+    if (!this.players.size) this.reset(); // servidor vazio: próxima pessoa começa numa partida nova
   }
   toastAll(t, except) { for (const q of this.players.values()) if (q !== except) q.sock.emit('toast', t); }
   input(p, a) {
     if (!a || typeof a !== 'object' || p.inputs.length > 40) return;
-    p.inputs.push({ s: a.s | 0, dt: Math.min(.1, Math.max(0, +a.dt || 0)), mx: clamp1(a.mx), mz: clamp1(a.mz), a: Number.isFinite(+a.a) ? +a.a : 0, f: !!a.f, r: !!a.r });
+    p.inputs.push({ s: a.s | 0, dt: Math.min(.1, Math.max(0, +a.dt || 0)), mx: clamp1(a.mx), mz: clamp1(a.mz), a: Number.isFinite(+a.a) ? +a.a : 0, f: !!a.f, r: !!a.r, c: !!a.c, sp: !!a.sp });
   }
   action(p, a) {
     if (!a || this.state !== 'play' || !p.char || p.char.dead) return;
@@ -79,7 +80,7 @@ export class Game {
     else if (a.k === 'sw') { const n = p.inv.length; if (n < 2) return; p.cur = Number.isInteger(a.i) && a.i >= 0 && a.i < n ? a.i : (p.cur + 1) % n; p.reloadT = 0; }
     else if (a.k === 'gr') {
       if (p.gren <= 0 || p.grenCd > 0) return; p.gren--; p.grenCd = .5;
-      const c = p.char; let dx = (+a.x || 0) - c.x, dz = (+a.z || 0) - c.z; const d = Math.hypot(dx, dz) || 1, k = Math.min(13, Math.max(2, d)) / d;
+      const c = p.char; let dx = (+a.x || 0) - c.x, dz = (+a.z || 0) - c.z; const d = Math.hypot(dx, dz) || 1, k = Math.min(GMAX, Math.max(1.5, d)) / d;
       c.ang = Math.atan2(dx, dz); this.throwGrenade(c, c.x + dx * k, c.z + dz * k);
     }
     else if (a.k === 'it') this.interact(p);
@@ -88,20 +89,29 @@ export class Game {
 
   /* ---------- combate ---------- */
   cast(ox, oz, dx, dz, max, sh, skip) {
-    let t = max, hc = null, ho = null;
-    for (const o of this.obs) { const tt = rayBox(ox, oz, dx, dz, o); if (tt < t) { t = tt; ho = o; } }
+    let t = max, hc = null;
     for (const c of this.chars) {
       if (c.dead || c === sh || c.team === sh.team || c.team === 'n' || (skip && skip.has(c))) continue;
-      const tt = rayCircle(ox, oz, dx, dz, c.x, c.z, c.r); if (tt < t) { t = tt; hc = c; ho = null; }
+      const tt = rayCircle(ox, oz, dx, dz, c.x, c.z, c.r); if (tt < t) { t = tt; hc = c; }
     }
-    return { t, c: hc, o: ho };
+    let to = t, ho = null;
+    for (const o of this.obs) {
+      const tt = rayBox(ox, oz, dx, dz, o); if (tt >= to) continue;
+      if (isLow(o)) {
+        if (tt < 1.1 && boxDist(o, ox, oz) < 1.1) continue;           // atirando por cima da própria cobertura
+        if (hc && !(covered(hc) && boxDist(o, hc.x, hc.z) < 1.4)) continue; // alvo de pé: a bala passa por cima
+      }
+      to = tt; ho = o;
+    }
+    return ho ? { t: to, c: null, o: ho } : { t, c: hc, o: null };
   }
-  fire(c, wd, wid) {
+  fire(c, wd, wid, extra = 0) {
+    c.peek = .5;
     const a = c.ang, s = Math.sin(a), co = Math.cos(a), gl = wd.len || .75, mx = c.x + .1 * co + (.2 + gl) * s, mz = c.z - .1 * s + (.2 + gl) * co;
     this.ev.push(['f', c.id, WIDS.indexOf(wid), r2(mx), r2(mz), r2(a)]);
     if (wd.rocket) { this.rockets.push({ id: this.gid++, x: mx, z: mz, dx: s, dz: co, v: 8, src: c, t: 2.5 }); }
     else for (let i = 0; i < wd.pel; i++) {
-      const aa = a + (Math.random() - .5) * 2 * wd.sp, dx = Math.sin(aa), dz = Math.cos(aa);
+      const aa = a + (Math.random() - .5) * 2 * (wd.sp + extra), dx = Math.sin(aa), dz = Math.cos(aa);
       let ox = c.x, oz = c.z, left = wd.pierce || 1, trav = 0, ex = ox, ez = oz, hit = 0; const skip = new Set();
       for (; ;) {
         const h = this.cast(ox, oz, dx, dz, 42 - trav, c, skip); ex = ox + dx * h.t; ez = oz + dz * h.t;
@@ -110,6 +120,13 @@ export class Game {
         break;
       }
       this.ev.push(['s', r2(mx), r2(mz), r2(ex), r2(ez), wd.tr || 1, hit, r2(dx), r2(dz)]);
+      // supressão: balas passando perto deixam o inimigo acuado
+      const L = Math.hypot(ex - mx, ez - mz);
+      for (const e of this.chars) {
+        if (e.dead || e.team === c.team || e.team !== 'e') continue;
+        const t = (e.x - mx) * dx + (e.z - mz) * dz; if (t < 0 || t > L) continue;
+        if (Math.abs((e.x - mx) * dz - (e.z - mz) * dx) < 1.6) { if (e.ai.idle) this.alertE(e); e.ai.sup = 1.4; }
+      }
     }
     if (c.team === 'p') this.noise(c.x, c.z, wd.noise || 16);
   }
@@ -140,7 +157,8 @@ export class Game {
     if (c.kind === 'player') { const p = this.players.get(c.pid); if (p) { p.respawn = 8; this.toastAll(`${p.name} caiu`, p); } }
   }
   alertE(e) {
-    if (!e.ai.idle) return; e.ai.idle = false; this.ev.push(['a', e.id]);
+    if (!e.ai.idle) return; e.ai.idle = false; this.ev.push(['a', e.id]); e.ai.st = 'seek';
+    e.ai.role = this.flankN++ % 3 === 2 ? 'flank' : 'cover';
     for (const o of this.chars) if (o.team === 'e' && !o.dead && o.ai.idle && Math.hypot(o.x - e.x, o.z - e.z) < 10) this.alertE(o);
   }
   bark(c, t, cd = 4) { if (c.bark > 0) return; c.bark = cd; this.ev.push(['b', c.id, t]); }
@@ -172,8 +190,8 @@ export class Game {
     });
   }
   throwGrenade(c, tx, tz) {
-    const sx = c.x + Math.sin(c.ang) * .4, sz = c.z + Math.cos(c.ang) * .4, sy = 1.4, d = Math.hypot(tx - sx, tz - sz), T = .35 + d * .05;
-    this.grenades.push({ id: this.gid++, x: sx, y: sy, z: sz, vx: (tx - sx) / T, vz: (tz - sz) / T, vy: (.13 - sy + .5 * G * T * T) / T, t: 1.9, src: c });
+    const sx = c.x + Math.sin(c.ang) * .4, sz = c.z + Math.cos(c.ang) * .4, v = grenadeVel(sx, sz, tx, tz);
+    this.grenades.push({ id: this.gid++, x: sx, y: v.sy, z: sz, vx: v.vx, vz: v.vz, vy: v.vy, t: 1.9, src: c });
     this.ev.push(['g', c.id]);
     if (c.team === 'e') for (const a of this.chars) if (a.kind === 'ally' && !a.dead && Math.hypot(a.x - tx, a.z - tz) < 7) { a.bark = 0; this.bark(a, 'Granada!', 2); }
   }
@@ -211,6 +229,10 @@ export class Game {
   }
   interact(p) {
     const c = p.char;
+    for (const e of this.chars) if (e.team === 'e' && !e.dead && e.ai.idle && Math.hypot(e.x - c.x, e.z - c.z) < 2.1) {
+      const dx = (e.x - c.x) || .01, dz = e.z - c.z, d = Math.hypot(dx, dz); c.ang = Math.atan2(dx, dz);
+      this.ev.push(['tk', c.id, e.id]); this.kill(e, dx / d, dz / d, c, 1.2); return; // abate silencioso: não faz barulho
+    }
     for (const n of this.chars) if (n.team === 'n' && !n.dead && Math.hypot(n.x - c.x, n.z - c.z) < 2.4) {
       n.team = 'p'; n.kind = 'ally'; n.owner = p.id; n.bark = 0; this.bark(n, 'Tô contigo!', 0); p.sock.emit('toast', 'Aliado recrutado'); return;
     }
@@ -226,39 +248,147 @@ export class Game {
   }
 
   /* ---------- IA ---------- */
+  // Inimigo: parado até perceber (visão em cone + suspeita), depois procura abrigo, espia e atira,
+  // um em cada três tenta flanquear; balas passando perto deixam o inimigo acuado.
   aiEnemy(e, dt) {
-    const ai = e.ai;
-    if (ai.idle) {
-      ai.scan = (ai.scan || R(0, .3)) - dt;
-      if (ai.scan <= 0) { ai.scan = .3; for (const c of this.chars) if (c.team === 'p' && !c.dead) { const d = Math.hypot(c.x - e.x, c.z - e.z); if (d < 14 && los(e.x, e.z, c.x, c.z, this.obs)) { this.alertE(e); break; } } }
-      ai.look = (ai.look || 0) - dt; if (ai.look <= 0) { ai.look = R(1.5, 4); ai.la = R(0, TAU); }
-      e.ang = turn(e.ang, ai.la ?? e.ang, dt * 1.5); return [0, 0];
-    }
-    let tg = null, bd = 1e9;
-    for (const c of this.chars) if (c.team === 'p' && !c.dead) { const d = Math.hypot(c.x - e.x, c.z - e.z); if (d < bd) { bd = d; tg = c; } }
-    if (!tg) return [0, 0];
-    const dx = (tg.x - e.x) / bd, dz = (tg.z - e.z) / bd, ta = Math.atan2(dx, dz);
-    ai.losT = (ai.losT || 0) - dt; if (ai.losT <= 0 || ai.tg !== tg) { ai.los = los(e.x, e.z, tg.x, tg.z, this.obs); ai.losT = .2; ai.tg = tg; }
-    let mx = 0, mz = 0;
-    for (const g of this.grenades) { const d = Math.hypot(g.x - e.x, g.z - e.z); if (g.src.team !== 'e' && d < GR + .5) { mx = (e.x - g.x) / (d || 1); mz = (e.z - g.z) / (d || 1); e.ang = turn(e.ang, Math.atan2(mx, mz), dt * 8); return [mx * 1.6, mz * 1.6]; } }
-    if (ai.detour > 0) { ai.detour -= dt; mx = ai.dx; mz = ai.dz; e.ang = turn(e.ang, Math.atan2(mx, mz), dt * 6); }
-    else if (ai.los && bd < 17) {
-      const want = ai.range || (ai.range = R(5, 9));
-      if (bd > want) { mx = dx; mz = dz; } else if (bd < want - 2) { mx = -dx * .6; mz = -dz * .6; }
-      if (ai.str === undefined) ai.str = Math.random() < .5 ? -1 : 1; ai.strT = (ai.strT || 0) - dt; if (ai.strT <= 0) { ai.str *= -1; ai.strT = R(1, 2.5); }
-      mx += -dz * ai.str * .5; mz += dx * ai.str * .5; e.ang = turn(e.ang, ta, dt * 5);
-      ai.gcd = (ai.gcd ?? R(4, 9)) - dt;
-      if (ai.gcd <= 0 && bd > 5 && bd < 14) { ai.gcd = R(9, 16); if (Math.random() < .5) { e.ang = ta; this.throwGrenade(e, tg.x + R(-1.5, 1.5), tg.z + R(-1.5, 1.5)); } }
-      if (ai.cd === undefined) ai.cd = R(.6, 1.4); ai.cd -= dt;
-      if (ai.cd <= 0 && Math.abs(angDiff(e.ang, ta)) < .25) {
-        this.fire(e, WD.enemy, 'enemy'); if (ai.burst === undefined) ai.burst = 2 + (Math.random() * 4 | 0); ai.burst--;
-        if (ai.burst <= 0) { ai.burst = undefined; ai.cd = R(.9, 1.8); } else ai.cd = .15;
+    const ai = e.ai; e.bark -= dt; if (ai.sup > 0) ai.sup -= dt;
+    if (e.rl > 0) { e.rl -= dt; if (e.rl <= 0) e.mag = 24; }
+    if (ai.idle) return this.aiIdle(e, dt);
+    // alvo: o mais próximo visível; senão, o mais próximo conhecido
+    ai.losT = (ai.losT || 0) - dt;
+    if (ai.losT <= 0 || !ai.tg || ai.tg.dead) {
+      ai.losT = .2; let tg = null, bd = 1e9, vis = false;
+      for (const c of this.chars) {
+        if (c.team !== 'p' || c.dead) continue; const d = Math.hypot(c.x - e.x, c.z - e.z), v = d < 22 && shotClear(e.x, e.z, c, this.obs);
+        const sc = d - (v ? 8 : 0); if (sc < bd) { bd = sc; tg = c; vis = v; }
       }
+      ai.tg = tg; ai.vis = vis;
     }
-    else { mx = dx; mz = dz; e.ang = turn(e.ang, Math.atan2(mx, mz), dt * 6); }
-    ai.chk = (ai.chk || 0) + dt;
-    if (ai.chk > .6) { if (Math.hypot(e.x - ai.lx, e.z - ai.lz) < .35 && (mx || mz) && !(ai.detour > 0)) { const s = Math.random() < .5 ? -1 : 1; ai.dx = -dz * s; ai.dz = dx * s; ai.detour = R(.6, 1.3); } ai.lx = e.x; ai.lz = e.z; ai.chk = 0; }
-    return [mx, mz];
+    const tg = ai.tg; if (!tg) { e.crouch = false; return [0, 0]; }
+    if (ai.vis) { ai.kx = tg.x; ai.kz = tg.z; ai.lost = 0; } else ai.lost = (ai.lost || 0) + dt;
+    const kx = ai.kx ?? tg.x, kz = ai.kz ?? tg.z, bd = Math.hypot(kx - e.x, kz - e.z), dx = (kx - e.x) / (bd || 1), dz = (kz - e.z) / (bd || 1), ta = Math.atan2(dx, dz);
+    // fugir de granada sempre tem prioridade
+    for (const g of this.grenades) { const d = Math.hypot(g.x - e.x, g.z - e.z); if (g.src.team !== 'e' && d < GR + .8) { e.crouch = false; const mx = (e.x - g.x) / (d || 1), mz = (e.z - g.z) / (d || 1); e.ang = turn(e.ang, Math.atan2(mx, mz), dt * 8); ai.st = 'seek'; return [mx, mz, 4.2]; } }
+    const shoot = (extra = 0) => {
+      if (!ai.vis || e.rl > 0) return; e.ang = turn(e.ang, ta, dt * 6);
+      if (ai.cd === undefined) ai.cd = R(.4, 1); ai.cd -= dt;
+      if (ai.cd <= 0 && Math.abs(angDiff(e.ang, ta)) < .25) {
+        this.fire(e, WD.enemy, 'enemy', extra); if (ai.burst === undefined) ai.burst = 2 + (Math.random() * 4 | 0); ai.burst--;
+        if (--e.mag <= 0) { e.rl = 2.2; ai.burst = undefined; ai.cd = R(.6, 1); if (Math.random() < .6) this.bark(e, 'Recarregando!', 4); if (ai.st === 'hold') ai.ph = 'hide', ai.phT = 2.3; return; }
+        if (ai.burst <= 0) { ai.burst = undefined; ai.cd = R(.8, 1.6); } else ai.cd = .14;
+      }
+    };
+    const grenade = () => {
+      ai.gcd = (ai.gcd ?? R(5, 10)) - dt;
+      if (ai.gcd <= 0 && bd > 5 && bd < 13 && (ai.lost > 1.5 || covered(tg))) { ai.gcd = R(10, 18); e.ang = ta; this.throwGrenade(e, kx + R(-1.2, 1.2), kz + R(-1.2, 1.2)); this.bark(e, 'Granada!', 2); }
+    };
+    const goTo = (x, z, sp) => {
+      let mx = x - e.x, mz = z - e.z; const d = Math.hypot(mx, mz) || 1; mx /= d; mz /= d;
+      ai.chk = (ai.chk || 0) + dt;
+      if (ai.chk > .5) { if (Math.hypot(e.x - ai.lx, e.z - ai.lz) < .3 && !(ai.detour > 0)) { const s = Math.random() < .5 ? -1 : 1; ai.ddx = -mz * s; ai.ddz = mx * s; ai.detour = R(.5, 1.1); } ai.lx = e.x; ai.lz = e.z; ai.chk = 0; }
+      if (ai.detour > 0) { ai.detour -= dt; mx = ai.ddx; mz = ai.ddz; }
+      if (!ai.vis) e.ang = turn(e.ang, Math.atan2(mx, mz), dt * 6);
+      return [mx, mz, sp];
+    };
+    ai.stT = (ai.stT || 0) + dt;
+    if (ai.st === 'seek') {
+      e.crouch = false; ai.stT = 0;
+      if (ai.role === 'flank' && !ai.flanked && this.flankPoint(e, kx, kz)) { ai.st = 'flank'; ai.flanked = true; this.bark(e, 'Vou pelo flanco!', 3); }
+      else { const cv = this.findCover(e, kx, kz); if (cv) { ai.cov = cv; ai.st = 'move'; if (Math.random() < .35) this.bark(e, 'Cobertura!', 5); } else ai.st = 'push'; }
+    }
+    if (ai.st === 'move') {
+      e.crouch = false; const cv = ai.cov;
+      if (Math.hypot(cv.x - e.x, cv.z - e.z) < .35 || ai.stT > 5) { ai.st = ai.stT > 5 ? 'push' : 'hold'; ai.stT = 0; ai.ph = 'hide'; ai.phT = R(.5, 1.2); ai.peekN = 0; }
+      else { shoot(.1); return goTo(cv.x, cv.z, 3.7); }
+    }
+    if (ai.st === 'flank') {
+      e.crouch = false; const f = ai.fp;
+      if (Math.hypot(f.x - e.x, f.z - e.z) < .6 || ai.stT > 7 || (ai.vis && bd < 8 && ai.stT > 1.5)) { ai.st = 'push'; ai.stT = 0; ai.range = R(4, 6); }
+      else { shoot(.12); return goTo(f.x, f.z, 3.5); }
+    }
+    if (ai.st === 'hold') {
+      const cv = ai.cov; ai.vT = (ai.vT || 0) - dt;
+      if (ai.vT <= 0) { ai.vT = .8; if (!this.coverValid(cv.o, cv.x, cv.z, kx, kz) || !this.obs.includes(cv.o)) { ai.st = 'seek'; return [0, 0]; } }
+      if (ai.lost > 5) { ai.st = 'push'; ai.stT = 0; this.bark(e, 'Perdi ele!', 6); return [0, 0]; }
+      ai.phT -= dt;
+      if (ai.ph === 'hide') {
+        e.crouch = true; e.ang = turn(e.ang, ta, dt * 4); grenade();
+        const back = Math.hypot(cv.x - e.x, cv.z - e.z) > .3 ? goTo(cv.x, cv.z, 2.4) : [0, 0];
+        if (ai.phT <= 0 && !(ai.sup > 0) && !(e.rl > 0)) { ai.ph = 'peek'; ai.phT = R(1, 2); ai.peekN++; }
+        return back;
+      }
+      // espiar: em cobertura baixa levanta; em cobertura alta dá um passo para o lado
+      e.crouch = false; shoot();
+      if (ai.phT <= 0 || (ai.sup > .9 && Math.random() < .03)) { ai.ph = 'hide'; ai.phT = R(1, 2.2); if (ai.peekN > 3 && Math.random() < .4) ai.st = 'seek'; return [0, 0]; }
+      if (!isLow(cv.o) && !ai.vis) {
+        const s = cv.side || (cv.side = Math.random() < .5 ? -1 : 1), px = cv.x - dz * s * 1.2, pz = cv.z + dx * s * 1.2;
+        if (Math.hypot(px - e.x, pz - e.z) > .2) return goTo(px, pz, 2.6);
+      }
+      return [0, 0];
+    }
+    // push: sem abrigo por perto, avança e troca tiro andando de lado
+    e.crouch = false;
+    if (ai.stT > 1.5 && (ai.sup > 0 || Math.random() < dt * .6)) { ai.st = 'seek'; return [0, 0]; }
+    if (!ai.vis) return goTo(kx, kz, 3);
+    const want = ai.range || (ai.range = R(6, 10)); let mx = 0, mz = 0;
+    if (bd > want) { mx = dx; mz = dz; } else if (bd < want - 2) { mx = -dx * .6; mz = -dz * .6; }
+    if (ai.str === undefined) ai.str = Math.random() < .5 ? -1 : 1; ai.strT = (ai.strT || 0) - dt; if (ai.strT <= 0) { ai.str *= -1; ai.strT = R(1, 2.5); }
+    mx += -dz * ai.str * .6; mz += dx * ai.str * .6; shoot(.05); grenade();
+    return [mx, mz, 2.6];
+  }
+  aiIdle(e, dt) {
+    // percepção: cone de visão na frente, só curta distância por trás; agachado é visto de bem mais perto
+    const ai = e.ai; ai.sus = ai.sus || 0; ai.scan = (ai.scan ?? R(0, .2)) - dt;
+    if (ai.scan <= 0) {
+      ai.scan = .2; let gain = 0;
+      for (const c of this.chars) {
+        if (c.dead && !(c.team === 'e' && c.id !== e.id)) continue;
+        const d = Math.hypot(c.x - e.x, c.z - e.z); if (d > 16) continue;
+        const cone = Math.abs(angDiff(Math.atan2(c.x - e.x, c.z - e.z), e.ang)) < 1.05;
+        if (c.dead) { if (cone && d < 10 && los(e.x, e.z, c.x, c.z, this.obs)) { gain = Math.max(gain, 3); ai.sx = c.x; ai.sz = c.z; } continue; }
+        if (c.team !== 'p') continue;
+        const moving = Math.hypot(c.vx ?? 1, c.vz ?? 1) > .6, range = cone ? (c.crouch ? 7 : c.sprint ? 17 : 14) : (c.crouch ? 1 : c.sprint ? 7 : moving ? 3.5 : 1.6);
+        if (d < range && shotClear(e.x, e.z, c, this.obs)) { const g = .4 + (1 - d / range) * 2.6; if (g > gain) { gain = g; ai.sx = c.x; ai.sz = c.z; } }
+      }
+      ai.sus = gain ? ai.sus + gain * .2 : Math.max(0, ai.sus - .05);
+      if (ai.sus > .3 && !ai.q) { ai.q = true; this.ev.push(['q', e.id]); }
+      if (ai.sus < .05) ai.q = false;
+      if (ai.sus >= 1) { this.alertE(e); return [0, 0]; }
+    }
+    if (ai.sus > .3 && ai.sx !== undefined) { e.ang = turn(e.ang, Math.atan2(ai.sx - e.x, ai.sz - e.z), dt * 2.5); return [0, 0]; }
+    ai.look = (ai.look || 0) - dt; if (ai.look <= 0) { ai.look = R(1.5, 4); ai.la = R(0, TAU); }
+    e.ang = turn(e.ang, ai.la ?? e.ang, dt * 1.5); return [0, 0];
+  }
+  coverValid(o, sx, sz, tx, tz) {
+    const dx = sx - tx, dz = sz - tz, d = Math.hypot(dx, dz); if (d < 3) return false;
+    return rayBox(tx, tz, dx / d, dz / d, o) < d;
+  }
+  findCover(e, tx, tz) {
+    let best = null, bs = 1e9;
+    for (const o of this.obs) {
+      if (o.t === 'wall' || o.t === 'barrel' || o.burn || o.t === 'cache') continue;
+      if (Math.hypot(o.x - e.x, o.z - e.z) > 12) continue;
+      let ax = o.x - tx, az = o.z - tz; const al = Math.hypot(ax, az) || 1; ax /= al; az /= al; if (al < 4 || al > 20) continue;
+      const ext = Math.min(Math.abs(ax) > 1e-3 ? o.w / 2 / Math.abs(ax) : 1e9, Math.abs(az) > 1e-3 ? o.d / 2 / Math.abs(az) : 1e9) + .6;
+      const sx = o.x + ax * ext, sz = o.z + az * ext;
+      if (Math.abs(sx) > 17.4 || this.obs.some(q => boxDist(q, sx, sz) < .45)) continue;
+      if (this.chars.some(c => c !== e && c.team === 'e' && !c.dead && c.ai.cov && (c.ai.st === 'move' || c.ai.st === 'hold') && Math.hypot(c.ai.cov.x - sx, c.ai.cov.z - sz) < 1.3)) continue;
+      if (!this.coverValid(o, sx, sz, tx, tz)) continue;
+      if (this.grenades.some(g => Math.hypot(g.x - sx, g.z - sz) < GR + .5)) continue;
+      const sc = Math.hypot(sx - e.x, sz - e.z) + Math.abs(al - 9) * .35 + (isLow(o) ? 0 : 1);
+      if (sc < bs) { bs = sc; best = { x: sx, z: sz, o }; }
+    }
+    return best;
+  }
+  flankPoint(e, tx, tz) {
+    let dx = tx - e.x, dz = tz - e.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+    const sides = Math.random() < .5 ? [1, -1] : [-1, 1];
+    for (const s of sides) for (const dist of [7, 5]) {
+      const fx = tx - dz * s * dist - dx * 2, fz = tz + dx * s * dist - dz * 2;
+      if (Math.abs(fx) > 16.5 || this.obs.some(q => boxDist(q, fx, fz) < .6)) continue;
+      e.ai.fp = { x: fx, z: fz }; return true;
+    }
+    return false;
   }
   aiAlly(a, dt, slot) {
     const ai = a.ai; ai.losT = (ai.losT || 0) - dt; a.bark -= dt;
@@ -266,7 +396,7 @@ export class Game {
     if (!owner || !owner.char || owner.char.dead) owner = [...this.players.values()].filter(p => p.char && !p.char.dead).sort((p, q) => Math.hypot(p.char.x - a.x, p.char.z - a.z) - Math.hypot(q.char.x - a.x, q.char.z - a.z))[0];
     if (ai.losT <= 0) {
       ai.losT = .25; const had = ai.tg; ai.tg = null; let bd = 18;
-      for (const c of this.chars) { if (c.team !== 'e' || c.dead) continue; const d = Math.hypot(c.x - a.x, c.z - a.z); if ((!c.ai.idle || d < 10) && d < bd && los(a.x, a.z, c.x, c.z, this.obs)) { bd = d; ai.tg = c; } }
+      for (const c of this.chars) { if (c.team !== 'e' || c.dead) continue; const d = Math.hypot(c.x - a.x, c.z - a.z); if ((!c.ai.idle || d < 10) && d < bd && shotClear(a.x, a.z, c, this.obs)) { bd = d; ai.tg = c; } }
       if (ai.tg && !had) this.bark(a, 'Contato!', 6);
     }
     if (ai.tg && ai.tg.dead) ai.tg = null;
@@ -314,6 +444,7 @@ export class Game {
     if (this.state === 'play' && live.length && live.every(p => p.char.dead)) this.end(false);
     let slot = {};
     for (const c of this.chars) {
+      if (c.peek > 0) c.peek -= dt;
       if (c.dead) {
         const f = c.fly; if (f && Math.abs(f.vx) + Math.abs(f.vz) > .02) {
           c.x += f.vx * dt; c.z += f.vz * dt; const k = Math.max(0, 1 - dt * 2.2); f.vx *= k; f.vz *= k; collide(c, .3, this.obs); c.ang += f.spin * dt; f.spin *= Math.max(0, 1 - dt * 3);
@@ -321,7 +452,7 @@ export class Game {
         continue;
       }
       if (this.state !== 'play') continue;
-      if (c.team === 'e') { const [mx, mz] = this.aiEnemy(c, dt); move(c, mx, mz, 2.6, dt, this.obs); }
+      if (c.team === 'e') { const [mx, mz, sp] = this.aiEnemy(c, dt); move(c, mx, mz, sp || 2.6, dt, this.obs); }
       else if (c.kind === 'ally') { slot[c.owner] = (slot[c.owner] || 0) + 1; const [mx, mz] = this.aiAlly(c, dt, slot[c.owner]); move(c, mx, mz, 4, dt, this.obs); }
       else if (c.team === 'n') {
         let best = null, bd = 6; for (const p of live) if (!p.char.dead) { const d = Math.hypot(p.char.x - c.x, p.char.z - c.z); if (d < bd) { bd = d; best = p.char; } }
@@ -385,7 +516,7 @@ export class Game {
     const cs = [];
     for (const c of this.chars) {
       if (c.dead && !(c.fly && Math.abs(c.fly.vx) + Math.abs(c.fly.vz) > .02)) continue;
-      const flags = (c.dead ? 1 : 0) | (c.roll > 0 ? 2 : 0) | (c.ai.idle ? 4 : 0) | (c.rl > 0 ? 8 : 0);
+      const flags = (c.dead ? 1 : 0) | (c.roll > 0 ? 2 : 0) | (c.ai.idle ? 4 : 0) | (c.rl > 0 ? 8 : 0) | (covered(c) ? 16 : 0) | (c.crouch ? 32 : 0);
       const p = c.pid ? this.players.get(c.pid) : null;
       const wid = p ? WIDS.indexOf(p.inv[p.cur].id) : c.team === 'e' ? 7 : 8;
       cs.push([c.id, r2(c.x), r2(c.z), r2(c.ang), Math.max(0, Math.round(c.hp / c.max * 100)), flags, KIND[c.kind], p ? p.col : 0, wid]);
@@ -395,7 +526,7 @@ export class Game {
       const c = p.char, w = p.inv[p.cur];
       p.sock.emit('s', {
         ...shared, me: [p.seq, r2(c.x), r2(c.z), r2(c.roll), r2(c.rollCd), r2(c.rdx || 0), r2(c.rdz || 0), Math.ceil(Math.max(0, c.hp)), p.cur,
-          p.inv.map(v => [ORDER.indexOf(v.id), v.mag, v.res === Infinity ? -1 : v.res]), p.reloadT > 0 ? r2(1 - p.reloadT / WD[w.id].rl) : -1, p.gren, p.scrap, c.dead ? 1 : 0, r2(Math.max(0, p.respawn))]
+          p.inv.map(v => [ORDER.indexOf(v.id), v.mag, v.res === Infinity ? -1 : v.res]), p.reloadT > 0 ? r2(1 - p.reloadT / WD[w.id].rl) : -1, p.gren, p.scrap, c.dead ? 1 : 0, r2(Math.max(0, p.respawn)), r2(c.vx || 0), r2(c.vz || 0), r2(c.sta ?? 1), r2(c.staD || 0), c.ex ? 1 : 0]
       });
     }
     this.ev = [];

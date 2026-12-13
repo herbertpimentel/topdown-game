@@ -37,6 +37,12 @@ html,body{margin:0;height:100%;background:#0d0707;overflow:hidden;touch-action:n
 .lbl{position:fixed;left:0;top:0;background:rgba(12,10,10,.84);padding:3px 8px;border-radius:5px;font-size:13px;pointer-events:none;white-space:nowrap}
 .lbl.sk{background:none;padding:0}
 .lbl.sk svg{width:22px;height:22px;fill:#e9e2da;opacity:.85;filter:drop-shadow(0 1px 2px #000)}
+.lbl.q{background:#c9a227;color:#111;font-size:15px;font-weight:600;padding:0 7px}
+#stn{position:fixed;left:0;top:0;pointer-events:none;display:none;font-size:11px;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 3px #000;text-align:center;width:70px}
+#stn i{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.15);margin:3px auto 0;width:44px;overflow:hidden}
+#stn i b{display:block;height:100%;background:#e8e2d8}
+#stn.ex i b{background:#ff6a5a}
+#btns button.on{background:rgba(60,120,170,.75)!important}
 .lbl.al{background:#b3261e;font-size:15px;font-weight:600;padding:0 7px}
 .joy{position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);display:none;pointer-events:none}
 .joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(255,255,255,.35)}
@@ -72,17 +78,17 @@ body.touch #ping{display:none}
 <div class="pill" id="rp"><svg id="heart" viewBox="0 0 24 22"><path d="M12 21.6 10.3 20C4.2 14.5.2 10.9.2 6.4.2 2.8 3 0 6.6 0c2 0 4 1 5.4 2.5C13.4 1 15.4 0 17.4 0 21 0 23.8 2.8 23.8 6.4c0 4.5-4 8.1-10.1 13.6z"/></svg><canvas id="ecg"></canvas><b id="bpm" style="margin:0">72</b>BPM</div>
 <div class="pill" id="hp">Vida<b id="hpv" style="margin:0">100</b></div>
 <div class="pill" id="ammo"><span id="wn">Pistola</span><b id="am" style="margin:0">12</b><small id="res">/ ∞</small><small id="gn">Granadas 3</small></div>
-<div id="xh"></div><div id="tip">E · Interagir</div><div id="chip"></div><div id="toast"></div><div id="net"></div><div id="ping"></div>
+<div id="xh"></div><div id="tip">E · Interagir</div><div id="stn"><span></span><i><b></b></i></div><div id="chip"></div><div id="toast"></div><div id="net"></div><div id="ping"></div>
 <div id="ext" style="position:fixed;transform:translate(-50%,-100%);color:#7dffae;font-size:15px;pointer-events:none;display:none;text-shadow:0 1px 4px #000">Extração</div>
 <div class="joy" id="jl"><i></i></div><div class="joy" id="jr"><i></i></div>
-<div id="btns"><button id="bRec">Interagir</button><button id="bSw">Trocar</button><button id="bRl">Recarregar</button><button id="bGr">Granada</button><button id="bRo">Rolar</button><button id="bFire">Atirar</button></div>
+<div id="btns"><button id="bRec">Interagir</button><button id="bSw">Trocar</button><button id="bRl">Recarregar</button><button id="bGr">Granada</button><button id="bRo">Rolar</button><button id="bCr">Agachar</button><button id="bFire">Atirar</button></div>
 <div class="screen" id="start"><div class="card">
 <h1>Esquadrão online</h1>
-<p>Cooperativo para até 8 pessoas na mesma partida. Atravessem os setores até a extração, coletem recursos, abram baús e recrutem sobreviventes. Tiros fazem barulho e atraem inimigos.</p>
+<p>Cooperativo para até 8 pessoas na mesma partida. Atravessem os setores até a extração, coletem recursos, abram baús e recrutem sobreviventes. Tiros fazem barulho e atraem inimigos. Agachado atrás de obstáculos baixos você fica protegido, e chegando por trás de um inimigo distraído dá para abatê-lo em silêncio.</p>
 <ul>
-<li><b>PC:</b> WASD move, mouse mira, clique atira, botão direito ou G granada, Espaço rola, R recarrega, Q, roda ou 1–7 troca, E interage</li>
-<li><b>Gamepad:</b> analógico esquerdo move, direito mira, RT atira, LB granada, B rola, X recarrega, Y troca, A interage</li>
-<li><b>Celular:</b> metade esquerda move, metade direita mira, botões à direita (arraste a partir do Atirar para mirar enquanto atira)</li>
+<li><b>PC:</b> WASD move, Shift corre (gasta estamina), C ou Ctrl agacha, mouse mira, clique atira, segure botão direito ou G para mirar a granada e solte para lançar, Espaço rola, R recarrega, Q, roda ou 1–7 troca, E interage ou abate pelas costas</li>
+<li><b>Gamepad:</b> analógico esquerdo move, direito mira, RT atira, LT corre, L3 agacha, segure LB para mirar a granada, B rola, X recarrega, Y troca, A interage</li>
+<li><b>Celular:</b> metade esquerda move (empurre até a borda para correr), metade direita mira. Arraste a partir do Atirar para mirar atirando, e segure e arraste a Granada para escolher onde cai</li>
 </ul>
 <input id="name" maxlength="16" placeholder="Seu nome" autocomplete="off">
 <button class="go" id="go">Entrar</button>

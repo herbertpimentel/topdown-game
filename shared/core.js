@@ -68,17 +68,51 @@ export function move(c, mx, mz, sp, dt, obs) {
 }
 
 /* ---------- movimento do jogador (mesma regra no cliente e no servidor) ---------- */
-export const SPEED = 4.3, ROLL_T = .34, ROLL_SPEED = 11, ROLL_CD = .7;
+export const SPEED = 4.3, ROLL_T = .34, ROLL_SPEED = 11, ROLL_CD = .7, CROUCH = .5, ACC = 15, DEC = 11, SPRINT = 1.6, ROLL_COST = .22;
 export function stepPlayer(p, inp, dt, obs) {
   p.rollCd = (p.rollCd || 0) - dt;
-  if (inp.r && p.rollCd <= 0 && !(p.roll > 0)) {
+  p.crouch = !!inp.c; if (p.sta === undefined) p.sta = 1;
+  // estamina: correr gasta, rolar custa um pedaço; volta depois de um respiro. Zerar deixa o personagem ofegante.
+  const mv = Math.hypot(inp.mx, inp.mz) > .3;
+  p.sprint = !!inp.sp && mv && !inp.f && !p.crouch && !(p.roll > 0) && !p.ex && p.sta > 0;
+  if (p.sprint) { p.sta = Math.max(0, p.sta - dt / 4.5); p.staD = .9; if (p.sta === 0) p.ex = 1; }
+  else { p.staD = (p.staD || 0) - dt; if (p.staD <= 0) p.sta = Math.min(1, p.sta + dt / (p.ex ? 4 : 2.8)); if (p.ex && p.sta > .35) p.ex = 0; }
+  if (inp.r && p.rollCd <= 0 && !(p.roll > 0) && p.sta >= ROLL_COST * .6) {
+    p.sta = Math.max(0, p.sta - ROLL_COST); p.staD = .7;
     const m = Math.hypot(inp.mx, inp.mz);
     p.rdx = m > .1 ? inp.mx / m : Math.sin(inp.a); p.rdz = m > .1 ? inp.mz / m : Math.cos(inp.a);
     p.roll = ROLL_T; p.rollCd = ROLL_CD;
   }
-  if (p.roll > 0) { p.roll -= dt; move(p, p.rdx, p.rdz, ROLL_SPEED, dt, obs); }
-  else move(p, inp.mx, inp.mz, SPEED * (p.slow || 1), dt, obs);
+  if (p.roll > 0) {
+    p.roll -= dt; move(p, p.rdx, p.rdz, ROLL_SPEED, dt, obs); p.vx = p.rdx * SPEED * .7; p.vz = p.rdz * SPEED * .7; p.crouch = false; return;
+  }
+  // aceleração e frenagem suaves: o personagem tem peso, mas responde rápido
+  let mx = inp.mx, mz = inp.mz; const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
+  const sp = SPEED * (p.slow || 1) * (p.crouch ? CROUCH : p.sprint ? SPRINT : p.ex ? .8 : 1), k = 1 - Math.exp(-(m > .05 ? ACC : DEC) * dt);
+  p.vx = (p.vx || 0) + (mx * sp - (p.vx || 0)) * k; p.vz = (p.vz || 0) + (mz * sp - (p.vz || 0)) * k;
+  if (Math.abs(p.vx) < .01) p.vx = 0; if (Math.abs(p.vz) < .01) p.vz = 0;
+  const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; collide(p, p.r || .42, obs);
+  if (dt > 0) { const ax = (p.x - ox) / dt, az = (p.z - oz) / dt; if (Math.abs(ax) < Math.abs(p.vx) - .05) p.vx = ax; if (Math.abs(az) < Math.abs(p.vz) - .05) p.vz = az; }
 }
+
+/* ---------- cobertura ---------- */
+// Obstáculos baixos: quem está de pé atira e é atingido por cima deles; agachado atrás, fica protegido.
+export const isLow = o => o.h <= 1.7 && o.t !== 'wall';
+export const covered = c => !!c.crouch && !(c.peek > 0) && !(c.roll > 0);
+// a linha de tiro de A até B está livre? (mesma regra do servidor para balas e visão)
+export function shotClear(ax, az, b, obs) {
+  const dx = b.x - ax, dz = b.z - az, d = Math.hypot(dx, dz); if (d < 1e-3) return true;
+  const ux = dx / d, uz = dz / d;
+  for (const o of obs) {
+    const t = rayBox(ax, az, ux, uz, o); if (t >= d) continue;
+    if (!isLow(o)) return false;
+    if (t < 1.1 && boxDist(o, ax, az) < 1.1) continue;
+    if (covered(b) && boxDist(o, b.x, b.z) < 1.4) return false;
+  }
+  return true;
+}
+export function grenadeVel(sx, sz, tx, tz) { const sy = 1.4, d = Math.hypot(tx - sx, tz - sz), T = .35 + d * .05; return { sy, vx: (tx - sx) / T, vz: (tz - sz) / T, vy: (.13 - sy + .5 * G * T * T) / T, T }; }
+export const GMAX = 13;
 
 /* ---------- geração do mundo (determinística pela seed) ---------- */
 export const HP = { crate: 90, shelf: 220, barrier: 260, cooler: 160, car: 320, barrel: 30 };
