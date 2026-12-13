@@ -1,6 +1,7 @@
 // Cliente: renderiza o que o servidor manda, prevê o próprio movimento e toca os efeitos a partir de eventos.
 import * as THREE from 'three';
 import { buildAvatar, poseAvatar, deadPose, specFor } from './avatar.js';
+import { initSfx, gunSfx, casingSfx, impactSfx, fleshSfx, whizSfx, crumbleSfx, reloadSfx, dryFire } from './sfx.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { io } from '/socket.io/socket.io.esm.min.js';
 import { WD, WIDS, ORDER, GR, G, ZONES, PI, TAU, rng, los, stepPlayer, angDiff, isLow, boxDist, grenadeVel, GMAX, groundAt, topAt, passable, findVault } from '/shared/core.js';
@@ -167,7 +168,7 @@ const GRAD = (() => { const t = new THREE.DataTexture(new Uint8Array([95, 95, 95
 const matCache = {};
 const mat = (c, o = {}) => { const k = c + JSON.stringify(o); return matCache[k] || (matCache[k] = new THREE.MeshToonMaterial({ color: c, gradientMap: GRAD, ...o })); };
 const PM = {
-  blood: new THREE.MeshStandardMaterial({ color: 0x6e0808, roughness: .3 }), casing: new THREE.MeshStandardMaterial({ color: 0xc9a046, metalness: .75, roughness: .35 }), shell: new THREE.MeshStandardMaterial({ color: 0xb02a1e, roughness: .5 }),
+  blood: new THREE.MeshStandardMaterial({ color: 0x6e0808, roughness: .3 }), casing: new THREE.MeshStandardMaterial({ color: 0xe0b450, metalness: .6, roughness: .3, emissive: 0x4a3008 }), shell: new THREE.MeshStandardMaterial({ color: 0xb02a1e, roughness: .5 }),
   dark: mat('#2a2826'), wood: mat('#8d6c45'), grey: mat('#6f7173'), glass: mat('#9fd0e8')
 };
 const CRC = ['#a9814f', '#bf955f', '#8d6c45', '#d7d0c2', '#cfc6b4'], PC = ['#c23b2a', '#e0c341', '#3a6fb0', '#e8e8e8', '#3d8a4f', '#d77a2b', '#8a3b8f'];
@@ -413,9 +414,9 @@ function tracer(x1, z1, x2, z2, w = 1) {
 }
 function particle(k, x, y, z, vx, vy, vz, material, size) {
   const m = new THREE.Mesh(geoBox, material || PM[k]);
-  if (k === 'casing') m.scale.set(.04, .04, .11); else if (k === 'shell') m.scale.set(.07, .07, .14); else if (size) m.scale.set(size * R(.6, 1.4), size * R(.5, 1), size * R(.6, 1.4)); else m.scale.setScalar(R(.04, .08));
+  if (k === 'casing') m.scale.set(.055, .055, .15); else if (k === 'shell') m.scale.set(.09, .09, .2); else if (size) m.scale.set(size * R(.6, 1.4), size * R(.5, 1), size * R(.6, 1.4)); else m.scale.setScalar(R(.04, .08));
   m.castShadow = k !== 'blood'; m.position.set(x, y, z); m.rotation.set(R(0, TAU), R(0, TAU), 0); wAdd(m);
-  parts.push({ m, k: k === 'shell' ? 'casing' : k, vx, vy, vz, sx: R(-12, 12), sz: R(-12, 12), fl: groundAt(x, z, y - .2, obsList, 0) });
+  parts.push({ m, k: k === 'shell' ? 'casing' : k, shell: k === 'shell', vx, vy, vz, sx: R(-12, 12), sz: R(-12, 12), fl: groundAt(x, z, y - .2, obsList, 0) });
 }
 let decalN = 0;
 function decal(x, z, s, grow, mats = bloodMats) {
@@ -446,8 +447,9 @@ function impactFx(m, x, z, dx, dz) {
   const deb = DEB[m] || DEB.solid, chip = (n, s, up = 3) => { for (let i = 0; i < n; i++) particle('chunk', x, FY + R(.5, 1.5), z, -dx * R(1, 4) + R(-1.5, 1.5), R(1, up), -dz * R(1, 4) + R(-1.5, 1.5), mat(pick(deb)), s); };
   if (m === 'wood') { chip(2, .09); puff(x, FY + 1, z, 2, C.dust0, C.dust1, .3, 1, .6, .4); }
   else if (m === 'brick' || m === 'concrete' || m === 'solid') { chip(m === 'solid' ? 1 : 2, .07); puff(x, FY + 1.2, z, 3, C.dust0, C.dust1, .3, 1.3, .8, .5, .8); sparks(x, FY + 1.2, z, dx, dz, 2); }
-  else if (m === 'glass') { chip(5, .05, 4); sound([.25, 5200, 3], Math.hypot(x - view.x, z - view.z)); }
+  else if (m === 'glass') { chip(5, .05, 4); }
   else { sparks(x, FY + 1.1, z, dx, dz, 6); chip(1, .05); }
+  impactSfx(m, dv(x, z), pv(x));
 }
 function explodeFx(x, z, r, sc) {
   FX.emit(x, FY + .8, z, 0, 0, 0, .14, r * 2.2 * sc, r * 2.8 * sc, C.white, C.fire0, 1);
@@ -475,12 +477,12 @@ function destroyFx(id, dx, dz) {
   if (o.m === 'brick' || o.m === 'concrete') {
     const n = Math.min(26, 8 + vol * 4); for (let k = 0; k < n; k++) particle('chunk', o.x + R(-.5, .5) * o.w, R(o.y0 || 0, o.h), o.z + R(-.5, .5) * o.d, dx * R(1, 6) + R(-2, 2), R(1, 5), dz * R(1, 6) + R(-2, 2), mat(pick(deb)), R(.12, .32));
     puff(o.x, 1.2, o.z, 18, C.dust0, C.dust1, 1, 3.4, 2.2, .7, 2.6); FY = o.y0 || 0; decal(o.x, o.z, Math.max(o.w, o.d) * .9, false, rubbleMats); FY = 0;
-    sound([.9, 500, .35], dist);
+    crumbleSfx(o.m, dist, pv(o.x));
   } else if (o.m === 'glass') {
     for (let k = 0; k < 30; k++) particle('chunk', o.x + R(-.5, .5) * o.w, R(.6, o.h), o.z + R(-.5, .5) * o.d, dx * R(1, 4) + R(-1.5, 1.5), R(.5, 3), dz * R(1, 4) + R(-1.5, 1.5), glassChip, R(.04, .1));
-    sound([.5, 6000, 2.5], dist); sound([.3, 3500, 1.6], dist);
-  } else if (o.m === 'metal' || o.m === 'sheet') { sparks(o.x, 1, o.z, -dx, -dz, 14); puff(o.x, .8, o.z, 8, C.dust0, C.dust1, .8, 2.4, 1.2, .5, 2); sound([.8, 700, .45], dist); }
-  else { puff(o.x, .8, o.z, 10, C.dust0, C.dust1, .8, 2.6, 1.4, .55, 2.2); sound([.7, 900, .5], dist); }
+    crumbleSfx('glass', dist, pv(o.x));
+  } else if (o.m === 'metal' || o.m === 'sheet') { sparks(o.x, 1, o.z, -dx, -dz, 14); puff(o.x, .8, o.z, 8, C.dust0, C.dust1, .8, 2.4, 1.2, .5, 2); crumbleSfx(o.m, dist, pv(o.x)); }
+  else { puff(o.x, .8, o.z, 10, C.dust0, C.dust1, .8, 2.6, 1.4, .55, 2.2); crumbleSfx(o.m, dist, pv(o.x)); }
   shake = Math.min(1, shake + .12);
 }
 function openCacheFx(id, silent) { const o = obsMap.get(id); if (!o || !o.lid) return; o.lid.position.y = .9; o.lid.rotation.z = .9; o.ring.visible = false; o.open = true; if (!silent) puff(o.x, .7, o.z, 4, C.dust0, C.dust1, .3, 1, .7, .4, .8); }
@@ -500,7 +502,8 @@ function addPickup(id, kind, x, z, y = 0) {
 
 /* ---------- áudio ---------- */
 let AC = null, noise = null;
-function initAudio() { try { AC = new (window.AudioContext || window.webkitAudioContext)(); const n = AC.sampleRate * .6 | 0; noise = AC.createBuffer(1, n, AC.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; } catch (e) { AC = null; } }
+function initAudio() { try { AC = new (window.AudioContext || window.webkitAudioContext)(); const n = AC.sampleRate * .6 | 0; noise = AC.createBuffer(1, n, AC.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; initSfx(AC); } catch (e) { AC = null; } }
+const dv = (x, z) => Math.hypot(x - view.x, z - view.z), pv = x => (x - view.x) / 12;
 function sound(sd, dist) {
   if (!AC || !sd) return; const vol = sd[0] * Math.max(0, 1 - dist / 45); if (vol < .03) return;
   const s = AC.createBufferSource(); s.buffer = noise; s.playbackRate.value = sd[2] * R(.9, 1.1); const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = sd[1];
@@ -542,6 +545,7 @@ sock.on('s', s => {
   teamKills = s.k;
   for (const e of s.e) handleEvent(e);
   const m = s.me; const prevMe = me; me = m;
+  if (m && prevMe && m[10] >= 0 && prevMe[10] < 0) reloadSfx();
   // reconciliação do próprio movimento
   if (m && !m[13]) {
     const ox = pred.x + vOff.x, oz = pred.z + vOff.z;
@@ -564,9 +568,11 @@ function handleEvent(e) {
     if (cid === myChar) return; // o próprio tiro já foi tocado localmente
     FY = y; muzzleFx(mx, mz, a, wd.fx || 1); if (!wd.rocket) casingFx(mx - Math.sin(a) * .9, mz - Math.cos(a) * .9, a, wd.shell);
     const L = c && c.kind === 1 ? ef : pf; L.position.set(mx, y + 1.3, mz); L.intensity = 18 * (wd.fx || 1);
-    sound(wd.snd, Math.hypot(mx - view.x, mz - view.z));
+    gunSfx(w || 'enemy', dv(mx, mz), pv(mx));
   } else if (k === 's') {
     const [, mx, mz, ex, ez, tw, hit, dx, dz, y = 0] = e; FY = y; tracer(mx, mz, ex, ez, tw); if (hit && hit !== 1) impactFx(hit, ex, ez, dx, dz);
+    // bala de outro passando perto de você: zunido
+    if (dv(mx, mz) > 3 && me && !me[13]) { const lx = ex - mx, lz = ez - mz, L2 = lx * lx + lz * lz || 1, k = Math.max(0, Math.min(1, ((view.x - mx) * lx + (view.z - mz) * lz) / L2)), d = Math.hypot(mx + lx * k - view.x, mz + lz * k - view.z); if (d < 1.8 && k > .05 && k < .98) whizSfx(pv(mx + lx * k)); }
     // rastro de fumaça fino que fica pairando um instante no caminho da bala
     const L = Math.hypot(ex - mx, ez - mz), n = Math.min(14, Math.ceil(L / 1.4 * (.6 + tw * .4)));
     for (let i = 0; i < n; i++) { const t = (i + Math.random()) / n, x = mx + (ex - mx) * t, z = mz + (ez - mz) * t; SM.emit(x, y + 1.2 + R(-.05, .05), z, R(-.15, .15), R(.05, .3), R(-.15, .15), R(.5, 1.1) * (1 - t * .4), .1 * tw, R(.35, .6) * tw, C.gun0, C.gun1, .16 * (1 - t * .5), 2, -.1); }
@@ -590,7 +596,7 @@ function handleEvent(e) {
   else if (k === 'q') { const c = charMap.get(e[1]); if (c) label('?', c, 0, 0, 1.1, 'q'); }
   else if (k === 'tk') {
     const a = charMap.get(e[1]), v = charMap.get(e[2]);
-    if (v) { FY = v.y || 0; for (let i = 0; i < 8; i++) particle('blood', v.x, FY + 1.2, v.z, R(-1.5, 1.5), R(.5, 2), R(-1.5, 1.5)); decal(v.x, v.z, R(.6, 1)); sound([.12, 900, .4], Math.hypot(v.x - view.x, v.z - view.z)); }
+    if (v) { FY = v.y || 0; for (let i = 0; i < 8; i++) particle('blood', v.x, FY + 1.2, v.z, R(-1.5, 1.5), R(.5, 2), R(-1.5, 1.5)); decal(v.x, v.z, R(.6, 1)); fleshSfx(dv(v.x, v.z), pv(v.x)); }
     if (e[1] === myChar) { killmark = .3; hitstop = Math.max(hitstop, .09); toast('Abate silencioso'); }
     if (a) { a.pop = .1; playOnce(a, 'attack-melee-right'); }
   }
@@ -806,6 +812,7 @@ function interpChars(rt) {
   }
   for (const [id, r] of rMap) if (!seenR.has(id)) { world.remove(r.m); rMap.delete(id); }
 }
+let casN = 0; setInterval(() => casN = 0, 1000);
 function updateFx(dt) {
   for (let i = tracers.length - 1; i >= 0; i--) { const t = tracers[i]; t.t -= dt; t.m.material.opacity = Math.max(0, t.t / t.d); if (t.t <= 0) { world.remove(t.m); t.m.material.dispose(); tracers.splice(i, 1); } }
   for (let i = parts.length - 1; i >= 0; i--) {
@@ -813,6 +820,7 @@ function updateFx(dt) {
     const fl = p.fl || 0, fy = fl + (p.k === 'casing' ? .025 : p.k === 'blood' ? .02 : Math.min(m.scale.x, m.scale.y, m.scale.z) / 2);
     if (m.position.y < fy) {
       if (p.k === 'blood') { if (Math.random() < .35) { FY = fl; decal(m.position.x, m.position.z, R(.12, .3)); FY = 0; } world.remove(m); parts.splice(i, 1); continue; }
+      if (p.k === 'casing' && p.vy < -1.2 && casN < 14) { casN++; casingSfx(p.shell, Math.min(1, -p.vy / 6), dv(m.position.x, m.position.z), pv(m.position.x)); }
       m.position.y = fy; p.vy = -p.vy * .32; p.vx *= .55; p.vz *= .55; p.sx *= .5; p.sz *= .5;
       if (Math.abs(p.vy) < .9 && Math.hypot(p.vx, p.vz) < .6) { m.rotation.x = 0; m.rotation.z = 0; m.position.y = fl + (p.k === 'casing' ? .02 : m.scale.y / 2); parts.splice(i, 1); rested.push(p); if (rested.length > (isTouch ? 350 : 650)) { const q = rested.shift(); world.remove(q.m); } }
     }
@@ -901,12 +909,13 @@ function frame(now) {
     localCd -= rdt;
     if (alive && me) {
       const w = me[9][me[8]] || me[9][0], wd = WD[ORDER[w[0]]];
+      if (firing && !wasFiring && w[1] === 0 && me[10] < 0) dryFire();
       if (firing && w[1] > 0 && me[10] < 0 && !(pred.roll > 0)) {
         if (!wasFiring) localCd = Math.min(localCd, 0);
         while (localCd <= 0) {
           localCd += wd.rate; lastShot = now; const s = Math.sin(aimAng), co = Math.cos(aimAng), mx2 = pred.x + .1 * co + (.2 + wd.len) * s, mz2 = pred.z - .1 * s + (.2 + wd.len) * co;
           muzzleFx(mx2, mz2, aimAng, wd.fx || 1); if (!wd.rocket) casingFx(pred.x, pred.z, aimAng, wd.shell); pf.position.set(mx2, 1.3, mz2); pf.intensity = 30 * (wd.fx || 1);
-          sound(wd.snd, 0); shake = Math.min(1, shake + wd.shake); camKick.x -= s * wd.kick * 3; camKick.z -= co * wd.kick * 3; stress += 2; recoil = Math.min(.25, recoil + .06 + wd.kick * .3);
+          gunSfx(ORDER[w[0]], 0, 0); shake = Math.min(1, shake + wd.shake); camKick.x -= s * wd.kick * 3; camKick.z -= co * wd.kick * 3; stress += 2; recoil = Math.min(.25, recoil + .06 + wd.kick * .3);
           if (noiseT <= 0) { noiseT = .45; ringFx(pred.x, pred.z, wd.noise || 16, .12, 0xffffff, .6); }
         }
       } else localCd = Math.max(localCd, 0);
