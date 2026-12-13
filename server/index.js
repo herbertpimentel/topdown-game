@@ -1,0 +1,40 @@
+// Servidor HTTP + Socket.IO. Serve o cliente estático e roda a simulação em ticks fixos.
+import express from 'express';
+import { createServer } from 'node:http';
+import { Server } from 'socket.io';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { Game } from './game.js';
+import { TICK } from '../shared/core.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const threePath = join(root, 'node_modules', 'three', 'build', 'three.module.js');
+
+const app = express();
+app.get('/health', (_, res) => res.json({ ok: true, players: game.players.size }));
+app.get('/vendor/three.module.js', (_, res) => res.type('application/javascript').sendFile(threePath));
+app.use('/shared', express.static(join(root, 'shared')));
+app.use(express.static(join(root, 'public')));
+
+const http = createServer(app);
+const io = new Server(http, { cors: { origin: '*' }, pingInterval: 5000, pingTimeout: 10000 });
+const game = new Game(io);
+
+io.on('connection', sock => {
+  let p = null;
+  sock.on('join', name => { if (!p) p = game.join(sock, name); });
+  sock.on('in', a => { if (p) game.input(p, a); });
+  sock.on('act', a => { if (p) game.action(p, a); });
+  sock.on('ping2', (t, cb) => { if (typeof cb === 'function') cb(t); });
+  sock.on('disconnect', () => { if (p) game.leave(p); p = null; });
+});
+
+const step = 1 / TICK;
+let last = performance.now(), acc = 0;
+setInterval(() => {
+  const now = performance.now(); acc += Math.min(.25, (now - last) / 1000); last = now;
+  while (acc >= step) { acc -= step; try { game.tick(step); } catch (e) { console.error(e); } }
+}, 1000 / TICK / 2);
+
+const PORT = process.env.PORT || 3000;
+http.listen(PORT, () => console.log(`servidor no ar na porta ${PORT}`));
