@@ -5,7 +5,7 @@ export const PI = Math.PI, TAU = Math.PI * 2;
 export const ZONES = [
   { n: 'Depósito', z0: 80, z1: 40 }, { n: 'Mercado', z0: 40, z1: 0 },
   { n: 'Garagem', z0: 0, z1: -40 }, { n: 'Doca de carga', z0: -40, z1: -80 }];
-export const START = { x: 0, z: 76 };
+export const START = { x: 0, z: 73 };
 export const GR = 4.5, G = 20;
 
 export function rng(seed) {
@@ -28,8 +28,29 @@ export const ORDER = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'rpg
 export const WIDS = [...ORDER, 'enemy', 'ally'];
 
 /* ---------- geometria ---------- */
-export function collide(p, r, obs) {
+// Obstáculos têm base (y0) e topo (h). Personagens têm altura (y): o que está abaixo do degrau não bloqueia, e topos viram chão.
+export const STEP = .45, BODY = 1.55;
+export const passable = o => o.open || o.t === 'stairs' || o.dead;
+export const blocksAt = (o, y) => !passable(o) && (o.y0 || 0) < y + BODY && o.h > y + STEP;
+// topo da superfície do obstáculo em (x,z); escadas sobem ao longo do eixo
+export function topAt(o, x, z) {
+  if (o.t !== 'stairs') return o.h;
+  const k = o.ax === 'z' ? (o.dir > 0 ? (z - (o.z - o.d / 2)) / o.d : ((o.z + o.d / 2) - z) / o.d) : (o.dir > 0 ? (x - (o.x - o.w / 2)) / o.w : ((o.x + o.w / 2) - x) / o.w);
+  return Math.max(0, Math.min(1, k)) * o.h;
+}
+export function groundAt(x, z, y, obs, m = .12) {
+  let g = 0;
   for (const o of obs) {
+    if (o.open || o.dead || o.t === 'door') continue;
+    if (Math.abs(x - o.x) > o.w / 2 + m || Math.abs(z - o.z) > o.d / 2 + m) continue;
+    const t = topAt(o, x, z); if (t <= y + STEP && t > g) g = t;
+  }
+  return g;
+}
+export function collide(p, r, obs) {
+  const y = p.y || 0;
+  for (const o of obs) {
+    if (!blocksAt(o, y)) continue;
     const hx = o.w / 2, hz = o.d / 2;
     const cx = Math.max(o.x - hx, Math.min(p.x, o.x + hx)), cz = Math.max(o.z - hz, Math.min(p.z, o.z + hz));
     const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) continue;
@@ -39,6 +60,12 @@ export function collide(p, r, obs) {
       if (m === l) p.x -= l + r; else if (m === rr) p.x += rr + r; else if (m === t) p.z -= t + r; else p.z += b + r;
     }
   }
+}
+// gravidade e degraus: sobe o que cabe no passo, cai do que não tem chão embaixo
+export function vstep(c, dt, obs) {
+  const y = c.y || 0, g = groundAt(c.x, c.z, y, obs);
+  if (y > g + .02) { c.vy = (c.vy || 0) - G * dt; c.y = y + c.vy * dt; if (c.y <= g) { c.land = -c.vy; c.y = g; c.vy = 0; } }
+  else { c.y = g; c.vy = 0; }
 }
 export function rayBox(ox, oz, dx, dz, o) {
   let t0 = 0, t1 = 1e9;
@@ -54,37 +81,73 @@ export function rayCircle(ox, oz, dx, dz, cx, cz, r) {
   const fx = ox - cx, fz = oz - cz, b = fx * dx + fz * dz, c = fx * fx + fz * fz - r * r, disc = b * b - c;
   if (disc < 0) return Infinity; const t = -b - Math.sqrt(disc); return t >= 0 ? t : (c < 0 ? 0 : Infinity);
 }
-export function los(ax, az, bx, bz, obs) {
+export function los(ax, az, bx, bz, obs, ay = 0, by = ay) {
   const d = Math.hypot(bx - ax, bz - az); if (d < .01) return true;
-  const dx = (bx - ax) / d, dz = (bz - az) / d;
-  for (const o of obs) if (rayBox(ax, az, dx, dz, o) < d) return false; return true;
+  const dx = (bx - ax) / d, dz = (bz - az) / d, h0 = ay + 1.3, h1 = by + 1.3;
+  for (const o of obs) { if (passable(o)) continue; const t = rayBox(ax, az, dx, dz, o); if (t >= d) continue; const bh = h0 + (h1 - h0) * t / d; if (bh >= (o.y0 || 0) && bh <= o.h) return false; }
+  return true;
 }
 export const boxDist = (o, x, z) => Math.hypot(Math.max(Math.abs(x - o.x) - o.w / 2, 0), Math.max(Math.abs(z - o.z) - o.d / 2, 0));
 export const angDiff = (a, b) => ((a - b + PI) % TAU + TAU) % TAU - PI;
 export const turn = (a, b, k) => { const d = angDiff(b, a); return a + Math.max(-k, Math.min(k, d)); };
 export function move(c, mx, mz, sp, dt, obs) {
   const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
-  c.x += mx * sp * dt; c.z += mz * sp * dt; collide(c, c.r || .42, obs);
+  c.x += mx * sp * dt; c.z += mz * sp * dt; collide(c, c.r || .42, obs); vstep(c, dt, obs);
 }
 
 /* ---------- movimento do jogador (mesma regra no cliente e no servidor) ---------- */
 export const SPEED = 4.3, ROLL_T = .34, ROLL_SPEED = 11, ROLL_CD = .7, CROUCH = .5, ACC = 15, DEC = 11, SPRINT = 1.6, ROLL_COST = .22;
+export const VAULT_T = .42, SLIDE_T = .62, SLIDE_SPEED = 9.5, SLIDE_CD = 1;
+// procura algo escalável à frente (caixote, barreira, carro, borda de mezanino) e devolve o ponto de pouso
+export function findVault(p, dx, dz, obs) {
+  const y = p.y || 0;
+  for (const dist of [.5, .75, 1]) {
+    const px = p.x + dx * dist, pz = p.z + dz * dist;
+    for (const o of obs) {
+      if (passable(o) || o.t === 'door' || o.t === 'wall' || o.t === 'rail') continue;
+      if (Math.abs(px - o.x) > o.w / 2 || Math.abs(pz - o.z) > o.d / 2) continue;
+      const top = topAt(o, px, pz); if (top <= y + STEP || top > y + 1.95 || (o.y0 || 0) > y + .5) continue;
+      let lx = p.x + dx * (dist + .45), lz = p.z + dz * (dist + .45);
+      lx = Math.max(o.x - o.w / 2 + .1, Math.min(o.x + o.w / 2 - .1, lx)); lz = Math.max(o.z - o.d / 2 + .1, Math.min(o.z + o.d / 2 - .1, lz));
+      const ly = groundAt(lx, lz, top, obs);
+      if (obs.some(q => q !== o && blocksAt(q, ly) && boxDist(q, lx, lz) < .3)) continue;
+      return { x0: p.x, z0: p.z, y0: y, x1: lx, z1: lz, y1: ly, t: 0 };
+    }
+  }
+  return null;
+}
 export function stepPlayer(p, inp, dt, obs) {
-  p.rollCd = (p.rollCd || 0) - dt;
+  p.rollCd = (p.rollCd || 0) - dt; p.slideCd = (p.slideCd || 0) - dt;
   p.crouch = !!inp.c; if (p.sta === undefined) p.sta = 1;
+  // pulo/escalada contextual: tem algo escalável à frente? escala. Senão, rola.
+  if (p.vault) {
+    const v = p.vault; v.t += dt; const k = Math.min(1, v.t / VAULT_T), e = k * k * (3 - 2 * k);
+    p.x = v.x0 + (v.x1 - v.x0) * e; p.z = v.z0 + (v.z1 - v.z0) * e; p.y = v.y0 + (v.y1 - v.y0) * Math.min(1, k * 1.6) + Math.sin(k * PI) * .35;
+    if (k >= 1) { p.y = v.y1; p.vault = null; p.vy = 0; p.vx *= .3; p.vz *= .3; }
+    return;
+  }
+  const onGround = (p.y || 0) <= groundAt(p.x, p.z, p.y || 0, obs) + .05;
   // estamina: correr gasta, rolar custa um pedaço; volta depois de um respiro. Zerar deixa o personagem ofegante.
   const mv = Math.hypot(inp.mx, inp.mz) > .3;
-  p.sprint = !!inp.sp && mv && !inp.f && !p.crouch && !(p.roll > 0) && !p.ex && p.sta > 0;
+  p.sprint = !!inp.sp && mv && !inp.f && !p.crouch && !(p.roll > 0) && !(p.slide > 0) && !p.ex && p.sta > 0;
   if (p.sprint) { p.sta = Math.max(0, p.sta - dt / 4.5); p.staD = .9; if (p.sta === 0) p.ex = 1; }
   else { p.staD = (p.staD || 0) - dt; if (p.staD <= 0) p.sta = Math.min(1, p.sta + dt / (p.ex ? 4 : 2.8)); if (p.ex && p.sta > .35) p.ex = 0; }
-  if (inp.r && p.rollCd <= 0 && !(p.roll > 0) && p.sta >= ROLL_COST * .6) {
-    p.sta = Math.max(0, p.sta - ROLL_COST); p.staD = .7;
-    const m = Math.hypot(inp.mx, inp.mz);
-    p.rdx = m > .1 ? inp.mx / m : Math.sin(inp.a); p.rdz = m > .1 ? inp.mz / m : Math.cos(inp.a);
-    p.roll = ROLL_T; p.rollCd = ROLL_CD;
+  if (inp.r && onGround && !(p.roll > 0) && !(p.slide > 0)) {
+    const m = Math.hypot(inp.mx, inp.mz), dx = m > .1 ? inp.mx / m : Math.sin(inp.a), dz = m > .1 ? inp.mz / m : Math.cos(inp.a);
+    const v = findVault(p, dx, dz, obs);
+    if (v) { p.vault = v; p.crouch = false; return; }
+    if (p.rollCd <= 0 && p.sta >= ROLL_COST * .6) { p.sta = Math.max(0, p.sta - ROLL_COST); p.staD = .7; p.rdx = dx; p.rdz = dz; p.roll = ROLL_T; p.rollCd = ROLL_CD; }
+  }
+  // deslizar: agachar enquanto corre
+  if (inp.sl && onGround && p.slideCd <= 0 && Math.hypot(p.vx || 0, p.vz || 0) > SPEED * 1.2 && !(p.roll > 0)) {
+    const v = Math.hypot(p.vx, p.vz); p.sdx = p.vx / v; p.sdz = p.vz / v; p.slide = SLIDE_T; p.slideCd = SLIDE_CD; p.sta = Math.max(0, p.sta - .1);
   }
   if (p.roll > 0) {
     p.roll -= dt; move(p, p.rdx, p.rdz, ROLL_SPEED, dt, obs); p.vx = p.rdx * SPEED * .7; p.vz = p.rdz * SPEED * .7; p.crouch = false; return;
+  }
+  if (p.slide > 0) {
+    p.slide -= dt; const k = Math.max(0, p.slide / SLIDE_T), sp = SPEED + (SLIDE_SPEED - SPEED) * k;
+    move(p, p.sdx, p.sdz, sp, dt, obs); p.vx = p.sdx * sp; p.vz = p.sdz * sp; p.crouch = true; return;
   }
   // aceleração e frenagem suaves: o personagem tem peso, mas responde rápido
   let mx = inp.mx, mz = inp.mz; const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
@@ -93,40 +156,49 @@ export function stepPlayer(p, inp, dt, obs) {
   if (Math.abs(p.vx) < .01) p.vx = 0; if (Math.abs(p.vz) < .01) p.vz = 0;
   const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; collide(p, p.r || .42, obs);
   if (dt > 0) { const ax = (p.x - ox) / dt, az = (p.z - oz) / dt; if (Math.abs(ax) < Math.abs(p.vx) - .05) p.vx = ax; if (Math.abs(az) < Math.abs(p.vz) - .05) p.vz = az; }
+  vstep(p, dt, obs);
 }
 
 /* ---------- cobertura ---------- */
 // Obstáculos baixos: quem está de pé atira e é atingido por cima deles; agachado atrás, fica protegido.
-export const isLow = o => o.h <= 1.7 && o.t !== 'wall';
+export const isLow = (o, y = 0) => o.t !== 'wall' && o.t !== 'door' && o.h - y <= 1.7 && o.h > y && (o.y0 || 0) <= y + .1;
 export const covered = c => !!c.crouch && !(c.peek > 0) && !(c.roll > 0);
 // a linha de tiro de A até B está livre? (mesma regra do servidor para balas e visão)
-export function shotClear(ax, az, b, obs) {
-  const dx = b.x - ax, dz = b.z - az, d = Math.hypot(dx, dz); if (d < 1e-3) return true;
-  const ux = dx / d, uz = dz / d;
-  for (const o of obs) {
-    const t = rayBox(ax, az, ux, uz, o); if (t >= d) continue;
-    if (!isLow(o)) return false;
-    if (t < 1.1 && boxDist(o, ax, az) < 1.1) continue;
-    if (covered(b) && boxDist(o, b.x, b.z) < 1.4) return false;
+// a bala sai na altura do peito de A e vai até o peito de B; obstáculo só bloqueia se a bala cruza a altura dele.
+// Obstáculo baixo no mesmo nível: quem está de pé atira e é atingido por cima; agachado atrás, fica protegido.
+export function shotBlock(o, t, ax, az, ay, bh, target) {
+  if (passable(o)) return false;
+  if (bh < (o.y0 || 0) || bh > o.h) return false;
+  if (isLow(o, ay)) {
+    if (t < 1.1 && boxDist(o, ax, az) < 1.1) return false;
+    if (target && !(covered(target) && boxDist(o, target.x, target.z) < 1.4)) return false;
   }
+  return true;
+}
+export function shotClear(a, b, obs) {
+  const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1e-3) return true;
+  const ux = dx / d, uz = dz / d, h0 = (a.y || 0) + 1.2, h1 = (b.y || 0) + 1.1;
+  for (const o of obs) { const t = rayBox(a.x, a.z, ux, uz, o); if (t >= d) continue; if (shotBlock(o, t, a.x, a.z, a.y || 0, h0 + (h1 - h0) * t / d, b)) return false; }
   return true;
 }
 export function grenadeVel(sx, sz, tx, tz) { const sy = 1.4, d = Math.hypot(tx - sx, tz - sz), T = .35 + d * .05; return { sy, vx: (tx - sx) / T, vz: (tz - sz) / T, vy: (.13 - sy + .5 * G * T * T) / T, T }; }
 export const GMAX = 13;
 
 /* ---------- geração do mundo (determinística pela seed) ---------- */
-export const HP = { crate: 90, shelf: 220, barrier: 260, cooler: 160, car: 320, barrel: 30 };
+export const HP = { crate: 90, shelf: 220, barrier: 260, cooler: 160, car: 320, barrel: 30, door: 140 };
 export function genWorld(seed) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a), coin = () => R0() < .5;
   const obs = [], caches = [], pickups = [], enemies = [], neutrals = [], carpets = [];
   let oid = 1, pid = 1;
-  const add = (x, z, w, d, h, t) => { const o = { id: oid++, x, z, w, d, h, t, hp: HP[t] ?? Infinity, vs: (R0() * 1e9) | 0 }; obs.push(o); return o; };
+  const add = (x, z, w, d, h, t, ex) => { const o = { id: oid++, x, z, w, d, h, t, hp: HP[t] ?? Infinity, vs: (R0() * 1e9) | 0, y0: 0, ...ex }; obs.push(o); return o; };
   const wall = (x, z, w, d) => add(x, z, w, d, 3, 'wall');
   wall(0, -D / 2 - .5, W + 2, 1); wall(0, D / 2 + .5, W + 2, 1); wall(-W / 2 - .5, 0, 1, D); wall(W / 2 + .5, 0, 1, D);
   const doors = [];
   for (const z of [40, 0, -40]) {
     const gx = Math.round(R(-11, 11)), hw = 2.2, lw = gx - hw + 18, rw = 18 - (gx + hw);
     wall(-18 + lw / 2, z, lw, .8); wall(18 - rw / 2, z, rw, .8); doors.push({ x: gx, z });
+    // porta dupla na passagem entre setores: E abre, chute arromba
+    add(gx - 1.1, z, 2.2, .2, 2.6, 'door', { open: false, hinge: -1 }); add(gx + 1.1, z, 2.2, .2, 2.6, 'door', { open: false, hinge: 1 });
   }
   const exit = { x: Math.round(R(-10, 10)), z: -75 };
   const keep = [{ x: 0, z: 72, r: 8 }, { x: exit.x, z: exit.z, r: 4.5 }, ...doors.map(d => ({ x: d.x, z: d.z, r: 4 }))];
@@ -150,10 +222,26 @@ export function genWorld(seed) {
   const barrel = (x, z) => add(x, z, .68, .68, 1, 'barrel');
   const bar = zi => { const h = coin(), w = h ? 3.3 : .6, d = h ? .6 : 3.3; place(zi, w, d, barrier(w, d)); };
   const barrels = zi => { for (let i = 0; i < 5; i++) place(zi, .7, .7, barrel, 1.2); };
-  // área de testes
-  barrel(-7, 64); barrel(-6.2, 64.6); barrel(7, 63); crates(-11, 60); car(4, 2)(10, 58); shelf(7, 1)(0, 56);
+  // área de testes: mezanino com escada, sala com porta, pilhas de caixotes para escalar
+  const MZ = 3, mz0 = 44, mz1 = 62, mx0 = 10.6;
+  add((mx0 + 18) / 2, (mz0 + mz1) / 2, 18 - mx0, mz1 - mz0, MZ, 'plat', { y0: MZ - .3 });
+  add(11.8, 65.5, 2, 7, MZ, 'stairs', { ax: 'z', dir: -1 });                    // sobe de z=69 (chão) até z=62 (mezanino)
+  add(mx0 + .08, (mz0 + mz1) / 2, .16, mz1 - mz0, MZ + 1, 'rail', { y0: MZ });     // guarda-corpo oeste
+  add((12.9 + 18) / 2, mz1 - .08, 18 - 12.9, .16, MZ + 1, 'rail', { y0: MZ });   // guarda-corpo norte (vão da escada)
+  add((mx0 + 18) / 2, mz0 + .08, 18 - mx0, .16, MZ + 1, 'rail', { y0: MZ });     // guarda-corpo sul
+  for (const z of [45, 53, 61]) add(mx0 + .4, z, .5, .5, MZ - .3, 'pillar');
+  add(15.5, 50, 2.2, 1.8, MZ + 1.6, 'crate', { y0: MZ }); add(13.2, 56, 1.4, 1.4, MZ + 1, 'crate', { y0: MZ });
+  // sala com porta
+  const rx0 = -18, rx1 = -8.5, rz0 = 48, rz1 = 58;
+  wall((rx0 + rx1) / 2, rz1, rx1 - rx0, .3).h = 2.8; wall((rx0 + rx1) / 2, rz0, rx1 - rx0, .3).h = 2.8;
+  wall(rx1, (rz0 + 52) / 2, .3, 52 - rz0).h = 2.8; wall(rx1, (54.2 + rz1) / 2, .3, rz1 - 54.2).h = 2.8;
+  add(rx1, 53.1, .2, 2.2, 2.6, 'door', { open: false, hinge: -1 });
+  add(-14, 53, 2.4, 1.2, .9, 'barrier'); // mesa
+  // degraus de caixotes: um baixo, uma pilha dupla e um caixote alto
+  add(-2.5, 61, 1.3, 1.3, 1, 'crate'); add(-2.5, 59, 2.2, 2, 2, 'crate'); add(-5, 58.8, 2.2, 2.2, 1.6, 'crate');
+  barrel(-7, 66); barrel(-6.2, 66.6); barrel(6, 64); car(4, 2)(3, 55);
   carpets.push({ x: R(-8, 8), z: 60, w: 2.4, d: 40 });
-  for (let i = 0; i < 6; i++) place(0, 2.5, 2.2, crates); for (let i = 0; i < 2; i++) bar(0); for (let i = 0; i < 2; i++) place(0, .9, .9, pillar); barrels(0);
+  for (let i = 0; i < 3; i++) place(0, 2.5, 2.2, crates); bar(0); barrels(0);
   carpets.push({ x: R(-8, 8), z: 20, w: 2.4, d: 40 });
   for (let i = 0; i < 6; i++) { const h = coin(), w = h ? 7 : 1, d = h ? 1 : 7; place(1, w, d, shelf(w, d), 2.2); }
   for (let i = 0; i < 2; i++) place(1, 2.2, 1.2, cooler); for (let i = 0; i < 2; i++) place(1, 2.5, 2.2, crates); barrels(1);
@@ -164,17 +252,20 @@ export function genWorld(seed) {
   for (let i = 0; i < 3; i++) place(3, 2.5, 2.2, crates); for (let i = 0; i < 3; i++) bar(3); barrels(3);
   // itens
   const pk = (kind, x, z) => pickups.push({ id: pid++, kind, x, z });
-  ['rifle', 'shotgun', 'sniper', 'lmg', 'rpg'].forEach((k, i) => pk(k, -6 + i * 3, 71)); pk('grenade', 8, 72); pk('grenade', -9, 72);
-  neutrals.push({ x: 4, z: 74 });
+  ['rifle', 'shotgun', 'sniper', 'lmg', 'rpg'].forEach((k, i) => pk(k, -6 + i * 3, 68.5)); pk('grenade', 6, 71); pk('grenade', -6, 71);
+  neutrals.push({ x: 4, z: 70.5 });
   for (let zi = 0; zi < 3; zi++) { const p = place(zi, 1, 1, () => { }, 1.2); if (p) neutrals.push(p); }
   const LOOT = [[9, 1, 1, 2], [10, 2, 1, 2], [11, 2, 2, 2], [12, 3, 2, 3]];
   LOOT.forEach(([sc, am, md, ch], zi) => {
+    if (zi === 0) { const o = add(-16, 50, 1, .7, .7, 'cache'); caches.push({ id: o.id, x: o.x, z: o.z }); }
     for (let i = 0; i < ch; i++) place(zi, 1, .7, (x, z) => { const o = add(x, z, 1, .7, .7, 'cache'); caches.push({ id: o.id, x, z }); }, 1.4);
     for (let i = 0; i < sc; i++) place(zi, .4, .4, (x, z) => pk('scrap', x, z), .5);
     for (let i = 0; i < am; i++) place(zi, .4, .4, (x, z) => pk('ammo', x, z), .5);
     for (let i = 0; i < md; i++) place(zi, .4, .4, (x, z) => pk('med', x, z), .5);
   });
-  const GROUPS = [2, 2, 3, 3];
+  // inimigos da área de testes: um no mezanino e um dentro da sala
+  enemies.push({ x: 16, z: 47, y: MZ, hp: 55, ang: PI }); enemies.push({ x: -12, z: 50, hp: 55, ang: 0 });
+  const GROUPS = [1, 2, 3, 3];
   GROUPS.forEach((ng, zi) => {
     for (let g = 0; g < ng; g++) {
       let c = null; for (let t = 0; t < 6 && !c; t++) { const q = place(zi, 2.5, 2.5, () => { }, 1); if (q && Math.hypot(q.x, q.z - 76) > 20) c = q; }

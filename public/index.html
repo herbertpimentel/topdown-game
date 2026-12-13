@@ -11,7 +11,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#0d0707;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Oswald,"Arial Narrow",Impact,sans-serif;color:#ece6e0}
 #c{display:block;position:fixed;inset:0;width:100%;height:100%;cursor:none}
-#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 72% at 50% 52%,transparent 38%,rgba(80,14,12,.42) 72%,rgba(20,3,3,.93) 100%)}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 72% at 50% 52%,transparent 38%,rgba(50,28,20,.25) 74%,rgba(25,14,10,.75) 100%)}
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(150,0,0,.75) 100%)}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:#ffd9a0;mix-blend-mode:screen}
 .pill{position:fixed;background:rgba(12,10,10,.74);border-radius:999px;padding:6px 16px;display:flex;align-items:center;gap:8px;font-size:13px;line-height:1;pointer-events:none}
@@ -81,13 +81,13 @@ body.touch #ping{display:none}
 <div id="xh"></div><div id="tip">E · Interagir</div><div id="stn"><span></span><i><b></b></i></div><div id="chip"></div><div id="toast"></div><div id="net"></div><div id="ping"></div>
 <div id="ext" style="position:fixed;transform:translate(-50%,-100%);color:#7dffae;font-size:15px;pointer-events:none;display:none;text-shadow:0 1px 4px #000">Extração</div>
 <div class="joy" id="jl"><i></i></div><div class="joy" id="jr"><i></i></div>
-<div id="btns"><button id="bRec">Interagir</button><button id="bSw">Trocar</button><button id="bRl">Recarregar</button><button id="bGr">Granada</button><button id="bRo">Rolar</button><button id="bCr">Agachar</button><button id="bFire">Atirar</button></div>
+<div id="btns"><button id="bRec">Interagir</button><button id="bSw">Trocar</button><button id="bRl">Recarregar</button><button id="bGr">Granada</button><button id="bRo">Rolar</button><button id="bCr">Agachar</button><button id="bMl">Golpe</button><button id="bKk">Chute</button><button id="bFire">Atirar</button></div>
 <div class="screen" id="start"><div class="card">
 <h1>Esquadrão online</h1>
 <p>Cooperativo para até 8 pessoas na mesma partida. Atravessem os setores até a extração, coletem recursos, abram baús e recrutem sobreviventes. Tiros fazem barulho e atraem inimigos. Agachado atrás de obstáculos baixos você fica protegido, e chegando por trás de um inimigo distraído dá para abatê-lo em silêncio.</p>
 <ul>
-<li><b>PC:</b> WASD move, Shift corre (gasta estamina), C ou Ctrl agacha, mouse mira, clique atira, segure botão direito ou G para mirar a granada e solte para lançar, Espaço rola, R recarrega, Q, roda ou 1–7 troca, E interage ou abate pelas costas</li>
-<li><b>Gamepad:</b> analógico esquerdo move, direito mira, RT atira, LT corre, L3 agacha, segure LB para mirar a granada, B rola, X recarrega, Y troca, A interage</li>
+<li><b>PC:</b> WASD move, Shift corre (gasta estamina), C ou Ctrl agacha (correndo, desliza), Espaço escala o que estiver à frente ou rola, F golpe, V chute (arromba portas), mouse mira, clique atira, segure botão direito ou G para mirar a granada e solte para lançar, R recarrega, Q, roda ou 1–7 troca, E interage ou abate pelas costas</li>
+<li><b>Gamepad:</b> analógico esquerdo move, direito mira, RT atira, LT corre, L3 agacha/desliza, R3 golpe, direcional para baixo chute, segure LB para mirar a granada, B rola, X recarrega, Y troca, A interage</li>
 <li><b>Celular:</b> metade esquerda move (empurre até a borda para correr), metade direita mira. Arraste a partir do Atirar para mirar atirando, e segure e arraste a Granada para escolher onde cai</li>
 </ul>
 <input id="name" maxlength="16" placeholder="Seu nome" autocomplete="off">
@@ -95,6 +95,7 @@ body.touch #ping{display:none}
 <p class="note">Carregando…</p>
 </div></div>
 <div class="screen" id="over"><div class="card"><h1 id="ovt">Você caiu</h1><p id="ovs"></p><p class="note">Nova partida em instantes…</p></div></div>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
 <script type="module" src="/client.js"></script>
 </body>
 </html>

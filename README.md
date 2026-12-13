@@ -16,3 +16,9 @@ npm start   # http://localhost:3000
 
 ## Deploy (Railway)
 O `Dockerfile` gera a imagem; o servidor usa a variável `PORT`. Healthcheck: `/health`.
+
+## Créditos
+Modelos provisórios da Kenney (www.kenney.nl), licença CC0: Blocky Characters, Blaster Kit e Car Kit (`public/assets/kenney`).
+
+## Testes de ambiente
+Durante o jogo: `[` e `]` mudam a hora do dia, `L` troca o clima (limpo, neblina, chuva, tempestade). Com `DEV=1` no servidor, `act {k:'tp',x,z,y}` teleporta (só para testes).
