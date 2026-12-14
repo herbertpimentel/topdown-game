@@ -115,13 +115,58 @@ function modularBlock(o, L, r0) {
   bake(parts, L, o.tint || pk(TINTS));
   o.hv = top + 1;
 }
+
+/* ---------- quarteirões com o KayKit City Builder Bits (prédios cartunescos de tijolo, toldos e caixas d'água) ---------- */
+// Cada prédio do kit tem a fachada virada para +z e andares de 0,5 unidade: na escala 6 o andar fica com 3 m.
+// O quarteirão é preenchido ao longo do lado que dá para a rua; quarteirões fundos ganham uma segunda fileira de costas.
+const KS = 6, KAYB = { low: ['A', 'B'], mid: ['C', 'D', 'E', 'F', 'G'] };
+const kayB = n => ASSETS.kit[`kay/building_${n}_withoutBase`];
+function kayRow(cx, cz, len, dep, ry, alongX, r0, parts) {
+  // enche um trecho de comprimento len com prédios do kit, esticando um pouco a largura para fechar sem frestas
+  const pick = () => { const g = r0() < .7 ? KAYB.low : KAYB.mid; return kayB(g[r0() * g.length | 0]); };
+  const list = []; let used = 0;
+  while (used < len - 3) { const src = pick(); if (!src) break; const wd = src.userData.size.x * KS; list.push([src, wd]); used += wd; }
+  if (!list.length) return 0; const k = len / used; let off = -len / 2, top = 0;
+  for (const [src, wd] of list) {
+    const S0 = src.userData.size, a = wd * k, c = off + a / 2; off += a;
+    const sx = a / S0.x, sz = dep / S0.z, sy = KS;
+    const m = kitPlace(src, alongX ? cx + c : cx, 0, alongX ? cz : cz + c, [sx, sy, sz], ry); if (m) parts.push(m);
+    top = Math.max(top, S0.y * sy);
+  }
+  return top;
+}
+function kayBlock(o, L, r0) {
+  const { x, z, w, d } = o, parts = [];
+  // quarteirão encostado na lateral do mapa olha para o centro; o resto olha para a câmera (+z)
+  const side = Math.abs(x) >= 18 && d >= w * .8, alongX = !side;
+  const len = alongX ? w : d, depth = alongX ? d : w, rows = depth > 15 ? 2 : 1, dep = depth / rows;
+  const front = side ? (x > 0 ? -PI / 2 : PI / 2) : 0;
+  let top = 0;
+  for (let r = 0; r < rows; r++) {
+    // fileira 0 = a da frente; a de trás fica de costas
+    const s = r === 0 ? 1 : -1, ry = r === 0 ? front : front + PI;
+    const off = (depth / 2 - dep / 2) * s;
+    const cx = side ? x + (x > 0 ? -off : off) : x, cz = side ? z : z + off;
+    top = Math.max(top, kayRow(cx, cz, len, dep, ry, alongX, r0, parts));
+  }
+  bake(parts, L, '#ffffff');
+  o.hv = top + 1;
+}
 // poste com braço apontando para a rua, lâmpada acesa e reflexo no chão molhado
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 S.lampGlows = []; S.lampSpots = [];
 function streetLamp(o, L, r0) {
-  const dx = Math.abs(o.x) > 3 ? -Math.sign(o.x) : 0, dz = dx ? 0 : 1, ry = Math.atan2(-dx, -dz), src = ASSETS.kit[r0() < .5 ? 'roads/light-curved' : 'roads/light-square'];
-  const k = 6.4; kitPlace(src, o.x, 0, o.z, k, ry, L);
-  const tx = o.x + dx * 1.15, tz = o.z + dz * 1.15, ty = src ? src.userData.size.y * k - .35 : 4;
+  const dx = Math.abs(o.x) > 3 ? -Math.sign(o.x) : 0, dz = dx ? 0 : 1, kay = ASSETS.kit['kay/streetlight'];
+  let tx, tz, ty;
+  if (kay) {
+    // poste do KayKit: o braço fica no +x local; gira para apontar para a rua e apoia o pé do poste em (o.x, o.z)
+    const S0 = kay.userData.size, k = 5.6 / S0.y, arm = S0.x * k, ry = Math.atan2(-dz, dx);
+    kitPlace(kay, o.x + dx * arm / 2, 0, o.z + dz * arm / 2, k, ry, L);
+    tx = o.x + dx * (arm - .15); tz = o.z + dz * (arm - .15); ty = S0.y * k - .3;
+  } else {
+    const ry = Math.atan2(-dx, -dz), src = ASSETS.kit[r0() < .5 ? 'roads/light-curved' : 'roads/light-square'], k = 6.4; kitPlace(src, o.x, 0, o.z, k, ry, L);
+    tx = o.x + dx * 1.15; tz = o.z + dz * 1.15; ty = src ? src.userData.size.y * k - .35 : 4;
+  }
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })); bulb.position.set(tx, ty, tz); wAdd(bulb); L.push(bulb);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc070, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.set(2.2, 2.2, 1); halo.position.set(tx, ty, tz); wAdd(halo); L.push(halo);
   // reflexo comprido no asfalto molhado (estica na direção da câmera)
@@ -131,4 +176,4 @@ function streetLamp(o, L, r0) {
 }
 // decoração sem colisão: cones, luz de obra, arbustos, bueiro, papéis, calçada com meio-fio, toldos, letreiros e neon
 
-export { modularBlock, bake, kitPlace, KA, STAIR_R, tileRow, tileGrid, kitFit, skyline, glowTex, streetLamp };
+export { kayBlock, modularBlock, bake, kitPlace, KA, STAIR_R, tileRow, tileGrid, kitFit, skyline, glowTex, streetLamp };

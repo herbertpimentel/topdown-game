@@ -14,8 +14,10 @@ const app = express();
 app.get('/health', (_, res) => res.json({ ok: true, players: game.players.size }));
 app.get('/vendor/three.module.js', (_, res) => res.type('application/javascript').sendFile(threePath));
 app.use('/vendor/jsm', express.static(join(root, 'node_modules', 'three', 'examples', 'jsm')));
-app.use('/shared', express.static(join(root, 'shared')));
-app.use(express.static(join(root, 'public')));
+// código (html/js) sempre revalidado: depois de um deploy o navegador não pode misturar módulos novos e velhos
+const fresh = { setHeaders: (res, path) => { if (/\.(html|js|mjs)$/.test(path)) res.setHeader('Cache-Control', 'no-cache'); } };
+app.use('/shared', express.static(join(root, 'shared'), fresh));
+app.use(express.static(join(root, 'public'), fresh));
 
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: '*' }, pingInterval: 5000, pingTimeout: 10000 });

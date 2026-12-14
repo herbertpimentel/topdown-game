@@ -14,10 +14,12 @@ const weaponIndex = (c, p) => p ? WIDS.indexOf(p.inventory.current.id) : c.inf ?
 export function roster(players) { return [...players.values()].map(p => [p.id, p.name, p.col, p.char ? p.char.id : 0]); }
 
 // estado completo para quem acabou de entrar (ou quando a fase reinicia)
+// versão do servidor: muda a cada deploy; o cliente antigo que reconectar recarrega a página
+export const BUILD = String(Date.now());
 export function initPacket(game, p) {
   const W = game.world, L = W.level, col = c => c.pid ? (game.players.get(c.pid)?.col ?? 0) : 0;
   return {
-    you: p.id, char: p.char.id, exit: L.exit, carpets: L.carpets, env: game.env, level: W.name, zones: L.zones || ZONES.map(z => z.n), zoneZ: L.zoneZ || ZONES, bounds: L.bounds || null, flats: L.flats || [], decos: L.decos || [], lamps: L.lamps || [], floor: L.floor || 'tiles',
+    ver: BUILD, you: p.id, char: p.char.id, exit: L.exit, carpets: L.carpets, env: game.env, level: W.name, zones: L.zones || ZONES.map(z => z.n), zoneZ: L.zoneZ || ZONES, bounds: L.bounds || null, flats: L.flats || [], decos: L.decos || [], lamps: L.lamps || [], floor: L.floor || 'tiles',
     obs: W.obs.map(propRow),
     pickups: [...W.pickups.values()].map(k => [k.id, k.kind, k.x, k.z, k.y || 0]),
     caches: W.caches.map(c => [c.id, c.open ? 1 : 0]),

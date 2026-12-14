@@ -53,7 +53,7 @@ A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD)
 
 **Efeitos de tiro** (`public/js/fx/gunFx.js`): clarão em estrela com labareda no cano, projétil brilhante que viaja e deixa faixa de fumaça, faísca em estrela com anel de choque no impacto; tudo em pools de malhas. O personagem pisca branco ao ser atingido, a arma sobe com o coice e o cano solta fumaça depois da rajada. `window.__fxSlow = .05` deixa os efeitos em câmera lenta para depurar.
 
-**Prédios** (`building`) são só uma caixa de colisão no servidor. No cliente, `modularBlock` (`world/kit.js`) monta a caixa com o kit Modular Buildings na escala dos personagens (módulo de 4,8 m, andar de 3 m, porta de 2,4 m): fachada em toda a borda, térreo de loja ou de casa, andares de cima com janelas e sacadas, telhado com caixas de ar. Depois `bake` une as peças em uma malha por material, e a decoração do mapa inteiro também é unida em trechos de 40 m.
+**Prédios** (`building`) são só uma caixa de colisão no servidor. No cliente, na cidade, `kayBlock` (`world/kit.js`) enche o quarteirão com os prédios do KayKit City Builder Bits (escala 6, andar de 3 m), em fileiras viradas para a rua; quarteirões fundos ganham uma segunda fileira de costas. Carros, postes, lixeiras, hidrantes, bancos, semáforos e caçambas também vêm do KayKit. O antigo `modularBlock` monta a caixa com o kit Modular Buildings na escala dos personagens (módulo de 4,8 m, andar de 3 m, porta de 2,4 m): fachada em toda a borda, térreo de loja ou de casa, andares de cima com janelas e sacadas, telhado com caixas de ar. Depois `bake` une as peças em uma malha por material, e a decoração do mapa inteiro também é unida em trechos de 40 m.
 
 ## server/ (simulação)
 

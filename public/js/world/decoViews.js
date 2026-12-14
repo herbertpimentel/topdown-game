@@ -26,7 +26,7 @@ function buildDeco(D) {
   const rotXZ = (lx, lz) => [x + lx * Math.cos(a) + lz * Math.sin(a), z - lx * Math.sin(a) + lz * Math.cos(a)];
   if (k === 'cone') kitPlace(ASSETS.kit['roads/construction-cone'], x, y, z, 6.5, a);
   else if (k === 'work_light') { kitPlace(ASSETS.kit['roads/construction-light'], x, y, z, 6.5, a); const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffa020, transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false })); h.scale.set(1.2, 1.2, 1); h.position.set(x, y + 1.45, z); wAdd(h); S.blinkers.push(h); }
-  else if (k === 'bush') { const src = ASSETS.kit[pick(['nature/plant_bushLarge', 'nature/plant_bush', 'nature/plant_bushDetailed'])]; kitPlace(src, x, y, z, (D.s || 1) * 1.4 / src.userData.size.x, R(0, TAU)); }
+  else if (k === 'bush') { const src = ASSETS.kit[pick(['kay/bush', 'kay/bush', 'nature/plant_bushLarge'])]; kitPlace(src, x, y, z, (D.s || 1) * 1.4 / src.userData.size.x, R(0, TAU)); }
   else if (k === 'planter_box') { const src = ASSETS.kit['suburban/planter']; kitPlace(src, x, y, z, (D.s || 1) * 1.6 / src.userData.size.x, a); }
   else if (k === 'manhole') { const m = new THREE.Mesh(new THREE.CircleGeometry(.55, 24), new THREE.MeshToonMaterial({ map: manholeTex, gradientMap: GRAD })); m.rotation.x = -PI / 2; m.position.set(x, y + .012, z); m.receiveShadow = true; wAdd(m); }
   else if (k === 'paper') { for (let i = 0; i < (D.s || 3); i++) { const m = new THREE.Mesh(planeGeo, mat('#e8e2d4')); m.scale.set(.32, .42, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(x + R(-1.5, 1.5), y + .015, z + R(-1.5, 1.5)); m.receiveShadow = true; wAdd(m); } }
@@ -36,15 +36,16 @@ function buildDeco(D) {
     const neon = k === 'neon' ? D.c || '#ff4a7a' : null, m = new THREE.Mesh(planeGeo, k === 'neon' ? new THREE.MeshBasicMaterial({ map: signTex(D.t || 'ABERTO', neon, 'none'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) : new THREE.MeshToonMaterial({ map: signTex(D.t || 'LOJA', null, D.c), gradientMap: GRAD }));
     m.scale.set(w, w / 4, 1); m.position.set(x, y || 3, z); m.rotation.set(-.35, a, 0, 'YXZ'); wAdd(m); if (neon) S.blinkers.push(m);
   }
-  else if (k === 'bench' && ASSETS.kit['furniture/bench']) kitFit(ASSETS.kit['furniture/bench'], x, y, z, 1.7, .5, .6, a);
-  else if (k === 'traffic_light') kitFit(ASSETS.kit['roads/traffic-light'], x, y, z, .7, 4.2, .5, a);
+  else if (k === 'bench') kitFit(ASSETS.kit['kay/bench'] || ASSETS.kit['furniture/bench'], x, y, z, 1.8, .7, .7, a);
+  else if (k === 'traffic_light') kitFit(ASSETS.kit[pick(['kay/trafficlight_A', 'kay/trafficlight_B'])] || ASSETS.kit['roads/traffic-light'], x, y, z, .9, 4.2, .8, a, null, 1);
   else if (k === 'pole') kitFit(ASSETS.kit['roads/electricity-pole'], x, y, z, 2.6, 5.5, 1, a);
   else if (k === 'road_sign') kitFit(ASSETS.kit['roads/road-sign-empty'], x, y, z, .3, 2.6, .3, a);
   else if (k === 'parasol') kitFit(ASSETS.kit['commercial/detail-parasol-a'], x, y, z, 2.2, 2.6, 2.4, a);
   else if (k === 'road') tileGrid('roads/road-straight', x, y, z, w, .02, d, D.u || 4, null, D.r ? PI / 2 : 0);
   else if (k === 'pavement') tileGrid('roads/tile-low', x, y, z, w, .03, d, D.u || 2);
   else if (k === 'bench') { const [bx, bz] = rotXZ(0, 0); const g = new THREE.Group(); g.position.set(bx, y, bz); g.rotation.y = a; wAdd(g); for (const [px, py, pz, sw, sh, sd, c] of [[0, .45, 0, 1.6, .08, .45, '#8a5a32'], [0, .75, -.2, 1.6, .3, .06, '#8a5a32'], [-.7, .22, 0, .08, .45, .4, '#2a2a2e'], [.7, .22, 0, .08, .45, .4, '#2a2a2e']]) { const m = new THREE.Mesh(geoBox, mat(c)); m.scale.set(sw, sh, sd); m.position.set(px, py, pz); m.castShadow = true; g.add(m); } }
-  else if (k === 'hydrant' || k === 'trash_can') kitFit(ASSETS.kit['furniture/trashcan'], x, y, z, .6, .95, .6, a);
+  else if (k === 'hydrant') kitFit(ASSETS.kit['kay/firehydrant'], x, y, z, .55, .85, .5, a);
+  else if (k === 'trash_can') kitFit(ASSETS.kit[pick(['kay/trash_A', 'kay/trash_B'])] || ASSETS.kit['furniture/trashcan'], x, y, z, .8, 1, .8, a, null, 1);
 }
 
 export { buildDeco };

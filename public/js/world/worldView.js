@@ -42,8 +42,9 @@ function initWorld(d) {
 // peças de uma fase ou de um setor novo (fase procedural): props, decoração (unida em malhas), pisos, baús e itens
 function addContent(d) {
   for (const f of d.flats || []) flat(f.x, f.z, f.w, f.d, mat(f.c), .006);
-  const built = d.obs.map(o => buildObs(o));
-  const n0 = S.world.children.length; for (const D of d.decos || []) buildDeco(D);
+  // uma peça com problema não pode impedir as outras de aparecer (senão sobra colisão invisível)
+  const built = []; for (const o of d.obs) { try { built.push(buildObs(o)); } catch (e) { console.error('prop', o, e); } }
+  const n0 = S.world.children.length; for (const D of d.decos || []) { try { buildDeco(D); } catch (e) { console.error('deco', D, e); } }
   const keep = new Set([...S.blinkers, ...S.lampGlows]); bake(S.world.children.slice(n0).filter(o => !keep.has(o) && !o.isSprite && !o.isLight && !(o.material && o.material.blending === THREE.AdditiveBlending)), null, null, 40);
   for (const [id, open] of d.caches) if (open) openCacheFx(id, true);
   for (const p of d.pickups) addPickup(...p);

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { PI, TAU, rng } from '/shared/core.js';
 import { geoBox, cylGeo, mat, ringGeo } from '../render/materials.js';
 import { wAdd, cube } from './worldState.js';
-import { modularBlock, kitPlace, KA, STAIR_R, tileRow, tileGrid, kitFit, skyline, streetLamp } from './kit.js';
+import { kayBlock, modularBlock, kitPlace, KA, STAIR_R, tileRow, tileGrid, kitFit, skyline, streetLamp } from './kit.js';
 import { KIT, ASSETS } from '../assets/assets.js';
 
 S.blinkers = [];
@@ -59,12 +59,12 @@ function buildObs(a) {
     else add(hz ? off : 0, hh / 2, hz ? 0 : off, hz ? len - .04 : th, hh, hz ? th : len - .04, '#7c5a3a');
     o.piv = piv; o.ang = open ? 1 : 0; o.axis = hz ? 1 : -1; L.push(piv);
   }
-  else if (t === 'bldg') { if (S.LEVEL === 'cidade' && w > 3 && d > 3) modularBlock(o, L, r0); else skyline(o, L, r0); }
+  else if (t === 'bldg') { if (S.LEVEL === 'cidade' && w > 3 && d > 3) kayBlock(o, L, r0); else skyline(o, L, r0); }
   else if (t === 'tree') { const src = ASSETS.kit[pk(['nature/tree_oak', 'nature/tree_default', 'nature/tree_detailed', 'suburban/tree-large'])]; kitPlace(src, x, 0, z, 4.6 / src.userData.size.y, RR(0, TAU), L); }
   else if (t === 'roadblock') { const hz = w > d; kitPlace(ASSETS.kit['roads/construction-barrier'], x, 0, z, 8.3, hz ? PI / 2 : 0, L); }
   else if (t === 'fence') { tileRow('roads/construction-fence', x, 0, z, w, h, Math.max(Math.min(w, d), .15), 2, L, PI / 2, 0); }
   else if (t === 'pump') { for (const s of [-1, 1]) kitFit(KA('survival/barrel'), x + s * w / 4, 0, z, w / 2, 1, w / 2, RR(0, TAU), L); }
-  else if (t === 'dump') { if (!kitFit(KA('roads/dumpster'), x, 0, z, w, hh, d, w >= d ? PI / 2 : 0, L)) cube(x, hh / 2, z, w, hh, d, '#2f6a45', null, L); }
+  else if (t === 'dump') { if (!kitFit(KA('kay/dumpster') || KA('roads/dumpster'), x, 0, z, w, hh, d, w >= d ? PI / 2 : 0, L)) cube(x, hh / 2, z, w, hh, d, '#2f6a45', null, L); }
   else if (t === 'seat') { kitFit(KA('furniture/chair'), x, 0, z, w, hh, d, z > -20 ? 0 : PI, L); }
   else if (t === 'bus') { tileRow('building/plating-wide', x, 0, z, w, hh, d, 2, L, PI / 2, 0); }
   else if (t === 'lamp') { streetLamp(o, L, r0); }

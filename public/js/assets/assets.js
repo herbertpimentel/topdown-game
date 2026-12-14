@@ -14,11 +14,14 @@ const CARS = [];
 const MODULAR = ['block', 'door', 'door-window', 'window', 'windows', 'window-large', 'window-awnings', 'window-wide', 'window-door-window', 'window-balcony', 'window-sill',
   'windows-sills', 'window-wide-sill', 'windows-round', 'window-left-sill', 'window-right-sill'].map(k => 'modular/building-' + k)
   .concat(['roof-flat-top', 'detail-ac-a', 'detail-ac-b', 'roof-flat-detail-a', 'roof-flat-detail-b', 'roof-flat-detail-c'].map(k => 'modular/' + k));
+// KayKit City Builder Bits (CC0, Kay Lousberg): prédios coloridos, carros e mobiliário de rua
+const KAY = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(k => `building_${k}_withoutBase`)
+  .concat(['car_sedan', 'car_taxi', 'car_police', 'car_hatchback', 'car_stationwagon', 'streetlight', 'trafficlight_A', 'trafficlight_B', 'dumpster', 'bench', 'bush', 'firehydrant', 'trash_A', 'trash_B', 'box_A', 'box_B', 'watertower']);
 const KIT = {
   mod: MODULAR,
   com: [...'abcdefghijklmn'].map(k => 'commercial/building-' + k).concat(['commercial/building-skyscraper-a', 'commercial/building-skyscraper-b', 'commercial/building-skyscraper-c']),
   ind: [...'abcdfhkmpq'].map(k => 'industrial/building-' + k),
-  cars: ['police', 'taxi', 'sedan', 'suv', 'van', 'delivery', 'hatchback-sports', 'sedan-sports', 'suv-luxury', 'truck', 'garbage-truck', 'ambulance'].map(k => 'parked/' + k),
+  cars: ['car_sedan', 'car_taxi', 'car_police', 'car_hatchback', 'car_stationwagon'].map(k => 'kay/' + k),
   props: ['roads/light-curved', 'roads/light-square', 'roads/construction-cone', 'roads/construction-barrier', 'roads/construction-light', 'suburban/tree-large', 'suburban/tree-small', 'nature/tree_oak', 'nature/tree_default', 'nature/tree_detailed', 'nature/plant_bushLarge', 'nature/plant_bush', 'nature/plant_bushDetailed', 'suburban/planter', 'suburban/fence-1x4',
     'building/wall', 'building/plating-wide', 'building/door-rotate-square-a', 'building/door-rotate-square-b', 'roads/dumpster', 'roads/road-straight', 'roads/road-side', 'roads/traffic-light', 'roads/electricity-pole', 'roads/road-sign-empty', 'commercial/detail-parasol-a', 'furniture/bench',
     'shop/shelf-boxes', 'shop/shelf-bags', 'shop/freezers-standing', 'shop/cash-register', 'shop/display-cans',
@@ -41,7 +44,8 @@ async function loadAssets() {
   await Promise.all([
     ...Object.entries(GUN).map(async ([w, b]) => { const g = await load(`/assets/kenney/weapons/${b}.glb`), sc = toonify(g.scene), grp = new THREE.Group(); if (GUN_FLIP) sc.rotation.y = PI; const bb = new THREE.Box3().setFromObject(sc); sc.position.y = -bb.min.y - (bb.max.y - bb.min.y) * GUN_DY; grp.add(sc); ASSETS.guns[w] = grp; }),
     load('/assets/kenney/weapons/grenade.glb').then(g => { const sc = toonify(g.scene), k = .28 / new THREE.Box3().setFromObject(sc).getSize(new THREE.Vector3()).y; sc.scale.setScalar(k / .9); const gg = new THREE.Group(); gg.add(sc); ASSETS.grenade = gg; }),
-    ...Object.values(KIT).flat().map(async v => { const g = await load(`/assets/kenney/${v}.glb`); toonify(g.scene); const b = new THREE.Box3().setFromObject(g.scene); g.scene.userData.size = b.getSize(new THREE.Vector3()); g.scene.userData.min = b.min.clone(); ASSETS.kit[v] = g.scene; })
+    ...KAY.map(async v => { const g = await load(`/assets/kaykit/city/${v}.gltf`); toonify(g.scene); const b = new THREE.Box3().setFromObject(g.scene); g.scene.userData.size = b.getSize(new THREE.Vector3()); g.scene.userData.min = b.min.clone(); ASSETS.kit['kay/' + v] = g.scene; }),
+    ...Object.values(KIT).flat().filter(v => !v.startsWith('kay/')).map(async v => { const g = await load(`/assets/kenney/${v}.glb`); toonify(g.scene); const b = new THREE.Box3().setFromObject(g.scene); g.scene.userData.size = b.getSize(new THREE.Vector3()); g.scene.userData.min = b.min.clone(); ASSETS.kit[v] = g.scene; })
   ]);
   for (const [w, g] of Object.entries(ASSETS.guns)) { const b = new THREE.Box3().setFromObject(g); g.userData.s = GUN_LEN[w] / (b.max.z - b.min.z); g.userData.z0 = b.min.z * g.userData.s; }
   assetsReady = true;
