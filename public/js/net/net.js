@@ -12,6 +12,7 @@ import { nameEls } from '../world/worldState.js';
 import { buildObs } from '../world/propViews.js';
 import { initWorld, addChunk } from '../world/worldView.js';
 import { makeChar, setKind, setGun, playOnce, killChar } from '../characters/characterView.js';
+import { boltFx } from '../fx/gunFx.js';
 import { bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup } from '../fx/effects.js';
 import { dv, pv, sound } from '../audio/audio.js';
 import { toast } from '../ui/hud.js';
@@ -66,17 +67,17 @@ function handleEvent(e) {
   const k = e[0]; S.FY = 0;
   if (k === 'f') {
     const [, cid, wi, mx, mz, a, y = 0] = e, w = WIDS[wi], wd = WD[w] || WD.enemy, c = S.charMap.get(cid);
-    if (c) c.shotT = .15;
+    if (c) { c.shotT = .15; if (cid !== S.myChar) c.recoil = Math.min(.25, (c.recoil || 0) + .06 + (wd.kick || .05) * .3); }
     if (cid === S.myChar) return; // o próprio tiro já foi tocado localmente
     S.FY = y; muzzleFx(mx, mz, a, wd.fx || 1); if (!wd.rocket) casingFx(mx - Math.sin(a) * .9, mz - Math.cos(a) * .9, a, wd.shell);
     const L = c && c.kind === 1 ? ef : pf; L.position.set(mx, y + 1.3, mz); L.intensity = 18 * (wd.fx || 1);
     gunSfx(w || 'enemy', dv(mx, mz), pv(mx), cid);
   } else if (k === 's') {
-    const [, mx, mz, ex, ez, tw, hit, dx, dz, y = 0] = e; S.FY = y; tracer(mx, mz, ex, ez, tw); if (hit && hit !== 1) impactFx(hit, ex, ez, dx, dz);
+    const [, mx, mz, ex, ez, tw, hit, dx, dz, y = 0] = e; S.FY = y; boltFx(mx, mz, ex, ez, y + 1.2, tw); if (hit && hit !== 1) impactFx(hit, ex, ez, dx, dz);
     // bala de outro passando perto de você: zunido
     if (dv(mx, mz) > 3 && S.me && !S.me[13]) { const lx = ex - mx, lz = ez - mz, L2 = lx * lx + lz * lz || 1, k = Math.max(0, Math.min(1, ((view.x - mx) * lx + (view.z - mz) * lz) / L2)), d = Math.hypot(mx + lx * k - view.x, mz + lz * k - view.z); if (d < 1.8 && k > .05 && k < .98) whizSfx(pv(mx + lx * k)); }
     // rastro de fumaça fino que fica pairando um instante no caminho da bala
-    const L = Math.hypot(ex - mx, ez - mz), n = Math.min(14, Math.ceil(L / 1.4 * (.6 + tw * .4)));
+    const L = Math.hypot(ex - mx, ez - mz), n = Math.min(5, Math.ceil(L / 4));
     for (let i = 0; i < n; i++) { const t = (i + Math.random()) / n, x = mx + (ex - mx) * t, z = mz + (ez - mz) * t; SM.emit(x, y + 1.2 + R(-.05, .05), z, R(-.15, .15), R(.05, .3), R(-.15, .15), R(.5, 1.1) * (1 - t * .4), .1 * tw, R(.35, .6) * tw, C.gun0, C.gun1, .16 * (1 - t * .5), 2, -.1); }
   }
   else if (k === 'h') {

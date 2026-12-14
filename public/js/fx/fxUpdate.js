@@ -5,11 +5,13 @@ import { R, isTouch } from '../core/util.js';
 import { fl } from '../render/lights.js';
 import { FX, SM, C } from '../render/particles.js';
 import { decal } from './effects.js';
+import { updateGunFx } from './gunFx.js';
 import { dv, pv } from '../audio/audio.js';
 import { view } from '../net/net.js';
 
 let casN = 0; setInterval(() => casN = 0, 1000);
 function updateFx(dt) {
+  updateGunFx(dt);
   for (let i = S.tracers.length - 1; i >= 0; i--) { const t = S.tracers[i]; t.t -= dt; t.m.material.opacity = Math.max(0, t.t / t.d); if (t.t <= 0) { S.world.remove(t.m); t.m.material.dispose(); S.tracers.splice(i, 1); } }
   for (let i = S.parts.length - 1; i >= 0; i--) {
     const p = S.parts[i], m = p.m; p.vy -= 18 * dt; m.position.x += p.vx * dt; m.position.y += p.vy * dt; m.position.z += p.vz * dt; m.rotation.x += p.sx * dt; m.rotation.z += p.sz * dt;

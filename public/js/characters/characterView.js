@@ -1,7 +1,7 @@
 // Personagens: monta o avatar, troca a arma na mão e anima (andar, mirar, golpes, morte).
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { buildAvatar, poseAvatar, deadPose, specFor } from './avatar.js';
+import { buildAvatar, poseAvatar, deadPose, specFor, avatarMaterial } from './avatar.js';
 import { WIDS, PI, TAU } from '/shared/core.js';
 import { R, PCOLS } from '../core/util.js';
 import { GRAD, mat, blobGeo, blobMat, ringGeo } from '../render/materials.js';
@@ -9,6 +9,7 @@ import { wAdd } from '../world/worldState.js';
 import { GUN_LEN, ASSETS } from '../assets/assets.js';
 import { particle } from '../fx/effects.js';
 
+const HIT_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function makeChar(id, kind, col) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const A = buildAvatar(specFor(kind, col, id), GRAD); g.add(A.root);
@@ -55,10 +56,15 @@ function animChar(c, dt) {
   const sprint = (c.flags & 256) && sp > 3, slide = c.flags & 128, shoot = (c.shotT || 0) > 0; c.shotT = (c.shotT || 0) - dt;
   if (c.actN) { c.actT += dt; if (c.actT >= c.actD) c.actN = null; }
   ST.vx = c.vx; ST.vz = c.vz; ST.aim = 0; ST.gun = c.gun ? c.gunLen : 0; ST.crouch = c.cr; ST.sprint = sprint; ST.slide = slide; ST.vault = c.flags & 64; ST.shoot = shoot;
-  ST.act = c.actN; ST.actT = c.actN ? c.actT / c.actD : 1; ST.zombie = c.A.S.zombie; ST.recoil = c.recoil || 0; ST.dead = false;
+  ST.act = c.actN; ST.actT = c.actN ? c.actT / c.actD : 1; ST.zombie = c.A.S.zombie; ST.recoil = c.recoil || 0; if (c.id !== S.myChar && c.recoil) c.recoil = Math.max(0, c.recoil - dt * 1.6); ST.dead = false;
   // a pose é calculada no espaço do personagem (que já olha para a mira): a velocidade vai para o espaço local
   const lvx = c.vx * co - c.vz * s, lvz = c.vx * s + c.vz * co; ST.vx = lvx; ST.vz = lvz;
   poseAvatar(c.A, ST, dt);
+  // acerto: o corpo pisca branco por um instante (clássico dos arcades)
+  if ((c.hitT || 0) > 0 || c.flashOn) {
+    c.hitT = (c.hitT || 0) - dt; const on = c.hitT > .12 && !c.dead;
+    if (on !== !!c.flashOn) { c.flashOn = on; if (!c.bodyMeshes) { c.bodyMeshes = []; c.A.root.traverse(m => { if (m.isMesh && m.material === avatarMaterial()) c.bodyMeshes.push(m); }); } for (const m of c.bodyMeshes) m.material = on ? HIT_MAT : avatarMaterial(); }
+  }
   c.pop = Math.max(0, c.pop - dt * 1.2); const p = c.pop;
   c.g.scale.set(1 + p, 1 - p, 1 + p);
   c.lean = (c.lean || 0) + (Math.max(-.12, Math.min(.12, fw * .02)) - (c.lean || 0)) * Math.min(1, dt * 8);

@@ -207,11 +207,11 @@ export function poseAvatar(A, st, dt) {
     if (st.act === 'punch' && st.actT < 1) { const k = Math.sin(st.actT * PI); AR.sh.rotation.x = -1.35 - k * .6; AL.sh.rotation.x = -1.35 - k * .6; }
   } else if (st.gun && !(st.act && st.actT < 1 && st.act !== 'kick')) {
     // segurando a arma: mão direita no cabo, esquerda na frente do cano
-    const low = run && !st.shoot ? 1 : 0; A.gunHold.rotation.x = damp(A.gunHold.rotation.x, low ? .65 : 0, 12, dt);
+    const low = run && !st.shoot ? 1 : 0; A.gunBase = damp(A.gunBase || 0, low ? .65 : 0, 12, dt); A.gunHold.rotation.x = A.gunBase - (st.recoil || 0) * 1.5;   // coice: o cano sobe
     const ca = Math.cos(A.gunHold.rotation.x), sa = Math.sin(A.gunHold.rotation.x), fwd = Math.min(.36, st.gun * .55), rk = st.recoil || 0;
     reach(AR, g.x + .02, g.y - .05, g.z - .06 - rk, 1, -1.2, -.6);
     reach(AL, g.x, g.y - .02 - sa * fwd, g.z + ca * fwd - .06 - rk, -1, -1.2, -.4);
-    A.gunHold.position.z = DIM.gun[2] - rk; A.gunHold.position.y = damp(A.gunHold.position.y, DIM.gun[1] + (st.shoot ? .07 : 0), 14, dt); A.head.rotation.x += st.shoot ? .12 : 0;
+    A.gunHold.position.z = DIM.gun[2] - rk; A.gunHold.position.y = damp(A.gunHold.position.y, DIM.gun[1] + (st.shoot ? .07 : 0), 14, dt); A.head.rotation.x += st.shoot ? .12 : 0; if (A.torso) A.torso.rotation.x = -(st.recoil || 0) * .5;
   } else {
     // braços soltos: balançam ao contrário das pernas; golpe, arremesso e "usar" por cima
     const swing = moving ? amp * .9 : 0;

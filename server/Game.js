@@ -114,6 +114,7 @@ export class Game {
     if (a.k === 'env') return this.setEnv(a.h, a.w);
     if (a.k === 'lvl') { const L = Object.keys(LEVELS); this.levelName = L.includes(a.l) ? a.l : L[(L.indexOf(this.levelName) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
     if (a.k === 'god' && process.env.DEV && p.char) { p.char.god = !p.char.god; return; }
+    if (a.k === 'give' && process.env.DEV && WD[a.w]) { p.inventory.addWeapon(a.w); p.inventory.cur = p.inventory.has(a.w); return; }
     if (a.k === 'tp' && process.env.DEV && p.char) { p.char.x = +a.x; p.char.z = +a.z; p.char.y = +a.y || 0; return; }
     if (this.state !== 'play' || !p.alive) return;
     const c = p.char;

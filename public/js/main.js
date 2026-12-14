@@ -35,6 +35,7 @@ import { nameEls } from './world/worldState.js';
 import { loadAssets } from './assets/assets.js';
 import { animChar } from './characters/characterView.js';
 import { muzzleFx, ringFx, casingFx } from './fx/effects.js';
+import { SM, C } from './render/particles.js';
 import { initAudio } from './audio/audio.js';
 import { sock, joined, timeOff, pred, vOff, view } from './net/net.js';
 import { keys, mouse, mode, aimPt, moveRel, gAim, gTarget, lastMv, joy, touchFire, padSprint, readPad } from './input/input.js';
@@ -100,6 +101,8 @@ function frame(now) {
           if (wd.semi) break;
         }
       } else S.localCd = Math.max(S.localCd, 0);
+      // cano fumegando depois de uma rajada
+      const since = now - S.lastShot; if (since > 120 && since < 1600 && Math.random() < rdt * 14) { const s = Math.sin(S.aimAng), co = Math.cos(S.aimAng), L = .2 + wd.len; SM.emit(pred.x + .1 * co + L * s, (pred.y || 0) + 1.3, pred.z - .1 * s + L * co, R(-.1, .1), R(.4, .9), R(-.1, .1), R(.9, 1.5), .06, R(.35, .6), C.gun0, C.gun1, .22 * (1 - since / 1600), 1.5, -.3); }
     }
     S.wasFiring = firing; noiseT -= rdt;
     vOff.x *= Math.exp(-rdt * 10); vOff.z *= Math.exp(-rdt * 10);

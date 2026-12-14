@@ -10,6 +10,7 @@ import { FX, SM, C } from '../render/particles.js';
 import { geoBox, planeGeo, mat, PM, ringGeo, gGeo, trGeo } from '../render/materials.js';
 import { wAdd } from '../world/worldState.js';
 import { kitFit } from '../world/kit.js';
+import { flashFx, sparkFx } from './gunFx.js';
 import { ASSETS } from '../assets/assets.js';
 import { dv, pv, boom } from '../audio/audio.js';
 import { view } from '../net/net.js';
@@ -37,6 +38,9 @@ function sparks(x, y, z, dx, dz, n = 5) { for (let i = 0; i < n; i++) FX.emit(x,
 function puff(x, y, z, n, c0, c1, s0, s1, life, a = .5, spd = 1) { for (let i = 0; i < n; i++) SM.emit(x + R(-.1, .1), y, z + R(-.1, .1), R(-spd, spd), R(0, spd * .6), R(-spd, spd), R(life * .7, life * 1.3), s0, s1, c0, c1, a, 2.2, -.2); }
 function muzzleFx(x, z, a, s) {
   const dx = Math.sin(a), dz = Math.cos(a);
+  flashFx(x + dx * .15, S.FY + 1.22, z + dz * .15, a, s);
+  // nuvem de pólvora que fica pairando no cano
+  for (let i = 0; i < 2; i++) SM.emit(x + dx * R(.1, .5), S.FY + 1.2, z + dz * R(.1, .5), dx * R(.3, 1.4) + R(-.3, .3), R(.2, .7), dz * R(.3, 1.4) + R(-.3, .3), R(.7, 1.3), .25 * s, R(1, 1.6) * s, C.gun0, C.gun1, .28, 2.5, -.25);
   FX.emit(x, S.FY + 1.2, z, 0, 0, 0, .05, 1.1 * s, .7 * s, C.white, C.fire0, 1);
   for (let i = 0; i < 3; i++) FX.emit(x, S.FY + 1.2, z, dx * R(6, 14) + R(-1, 1), R(-.3, .3), dz * R(6, 14) + R(-1, 1), R(.04, .08), .35 * s, .15, C.fire0, C.fire1, 1, 6);
   SM.emit(x + dx * .2, S.FY + 1.2, z + dz * .2, dx * R(1, 2.5), R(.2, .6), dz * R(1, 2.5), R(.4, .8), .2 * s, R(.8, 1.3) * s, C.gun0, C.gun1, .3, 3, -.3);
@@ -71,11 +75,13 @@ function impactFx(m, x, z, dx, dz) {
   if (I.sparks) sparks(x, y, z, dx, dz, I.sparks);
   if (I.flash) FX.emit(x - dx * .1, y, z - dz * .1, 0, 0, 0, .07, I.flash, .15, C.white, C.spark0, 1, 0, 0);
   if (I.glint) for (let i = 0; i < 6; i++) FX.emit(x, y, z, -dx * R(1, 3) + R(-1, 1), R(.5, 2.5), -dz * R(1, 3) + R(-1, 1), R(.15, .3), .09, .02, C.white, [.7, .9, 1], 1, 4, 2);
+  sparkFx(x - dx * .05, y, z - dz * .05, m === 'metal' ? 1.1 : m === 'glass' ? .9 : .75, m === 'wood' ? 0xffd8a0 : m === 'glass' ? 0xd8f0ff : 0xffffff);
   impactSfx(m, dv(x, z), pv(x));
 }
 // acerto em personagem: jato de sangue na direção do tiro, névoa, gotas e mancha no chão (infectado sangra escuro)
 const GORE = { red: [[.45, 0, 0], [.22, 0, 0]], dark: [[.22, .2, .04], [.1, .09, .02]] };
 function bloodFx(hx, y, hz, dx, dz, dark) {
+  sparkFx(hx, y + 1.1, hz, .55, dark ? 0xc8ff90 : 0xffc0a0);
   const [c0, c1] = dark ? GORE.dark : GORE.red;
   for (let i = 0; i < 10; i++) particle('blood', hx, y + 1.1, hz, dx * R(1.5, 5) + R(-1.2, 1.2), R(.5, 3), dz * R(1.5, 5) + R(-1.2, 1.2));
   for (let i = 0; i < 5; i++) SM.emit(hx, y + 1.1, hz, dx * R(.8, 2.8) + R(-.5, .5), R(0, .6), dz * R(.8, 2.8) + R(-.5, .5), R(.35, .6), .3, R(.8, 1.3), c0, c1, .8, 3);
