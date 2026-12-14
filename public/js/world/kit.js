@@ -21,9 +21,9 @@ function tileRow(names, x, y, z, w, h, d, unit, L, rx = 0, rz = PI / 2) {
   const hz = w >= d, len = hz ? w : d, n = Math.max(1, Math.round(len / unit)), nm = [].concat(names);
   for (let i = 0; i < n; i++) { const of = -len / 2 + (i + .5) * len / n; kitFit(KA(nm[(Math.random() * nm.length) | 0]), hz ? x + of : x, y, hz ? z : z + of, hz ? len / n : w, h, hz ? d : len / n, hz ? rx : rz, L); }
 }
-function tileGrid(name, x, y, z, w, h, d, unit, L) {
+function tileGrid(name, x, y, z, w, h, d, unit, L, ry = 0) {
   const nx = Math.max(1, Math.round(w / unit)), nz = Math.max(1, Math.round(d / unit));
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) kitFit(KA(name), x - w / 2 + (i + .5) * w / nx, y, z - d / 2 + (j + .5) * d / nz, w / nx, h, d / nz, 0, L);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) kitFit(KA(name), x - w / 2 + (i + .5) * w / nx, y, z - d / 2 + (j + .5) * d / nz, w / nx, h, d / nz, ry, L);
 }
 function kitFit(src, x, y, z, w, h, d, ry, L, keep) {
   if (!src) return null; const S = src.userData.size, q = Math.abs(Math.sin(ry || 0)) > .5, W = q ? d : w, D = q ? w : d;

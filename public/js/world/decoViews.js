@@ -36,7 +36,13 @@ function buildDeco(D) {
     const neon = k === 'neon' ? D.c || '#ff4a7a' : null, m = new THREE.Mesh(planeGeo, k === 'neon' ? new THREE.MeshBasicMaterial({ map: signTex(D.t || 'ABERTO', neon, 'none'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) : new THREE.MeshToonMaterial({ map: signTex(D.t || 'LOJA', null, D.c), gradientMap: GRAD }));
     m.scale.set(w, w / 4, 1); m.position.set(x, y || 3, z); m.rotation.set(-.35, a, 0, 'YXZ'); wAdd(m); if (neon) S.blinkers.push(m);
   }
-  else if (k === 'bench' && ASSETS.kit['urban/detail-bench']) kitFit(ASSETS.kit['urban/detail-bench'], x, y, z, 1.7, .9, .8, a + PI);
+  else if (k === 'bench' && ASSETS.kit['furniture/bench']) kitFit(ASSETS.kit['furniture/bench'], x, y, z, 1.7, .5, .6, a);
+  else if (k === 'traffic_light') kitFit(ASSETS.kit['roads/traffic-light'], x, y, z, .7, 4.2, .5, a);
+  else if (k === 'pole') kitFit(ASSETS.kit['roads/electricity-pole'], x, y, z, 2.6, 5.5, 1, a);
+  else if (k === 'road_sign') kitFit(ASSETS.kit['roads/road-sign-empty'], x, y, z, .3, 2.6, .3, a);
+  else if (k === 'parasol') kitFit(ASSETS.kit['commercial/detail-parasol-a'], x, y, z, 2.2, 2.6, 2.4, a);
+  else if (k === 'road') tileGrid('roads/road-straight', x, y, z, w, .02, d, D.u || 4, null, D.r ? PI / 2 : 0);
+  else if (k === 'pavement') tileGrid('roads/tile-low', x, y, z, w, .03, d, D.u || 2);
   else if (k === 'bench') { const [bx, bz] = rotXZ(0, 0); const g = new THREE.Group(); g.position.set(bx, y, bz); g.rotation.y = a; wAdd(g); for (const [px, py, pz, sw, sh, sd, c] of [[0, .45, 0, 1.6, .08, .45, '#8a5a32'], [0, .75, -.2, 1.6, .3, .06, '#8a5a32'], [-.7, .22, 0, .08, .45, .4, '#2a2a2e'], [.7, .22, 0, .08, .45, .4, '#2a2a2e']]) { const m = new THREE.Mesh(geoBox, mat(c)); m.scale.set(sw, sh, sd); m.position.set(px, py, pz); m.castShadow = true; g.add(m); } }
   else if (k === 'hydrant' || k === 'trash_can') kitFit(ASSETS.kit['furniture/trashcan'], x, y, z, .6, .95, .6, a);
 }

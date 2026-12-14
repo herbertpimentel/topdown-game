@@ -18,7 +18,7 @@ const CRC = ['#a9814f', '#bf955f', '#8d6c45', '#d7d0c2', '#cfc6b4'], PC = ['#c23
 const blobGeo = new THREE.CircleGeometry(.42, 20), blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .3, depthWrite: false });
 const ringGeo = new THREE.RingGeometry(.52, .62, 28), gGeo = new THREE.SphereGeometry(.13, 10, 8), rGeo = new THREE.BoxGeometry(.13, .13, .55), trGeo = new THREE.BoxGeometry(.035, .035, 1);
 const floorT = floorTex(); floorT.repeat.set(60 / 4, 184 / 4);
-const tileM = new THREE.MeshToonMaterial({ map: floorT, gradientMap: GRAD }), asphaltM = new THREE.MeshToonMaterial({ map: asphaltTex(), gradientMap: GRAD });
+const tileM = new THREE.MeshToonMaterial({ map: floorT, gradientMap: GRAD }), asphaltM = new THREE.MeshToonMaterial({ color: '#3e4048', gradientMap: GRAD });
 S.ZN = ZONES.map(z => z.n); S.LEVEL = 'galpao'; S.lampLights = [];
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 184), tileM);
 floor.rotation.x = -PI / 2; floor.receiveShadow = true; scene.add(floor);

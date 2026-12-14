@@ -42,7 +42,7 @@ def('cache', 'Itens', { t: 'cache', w: 1, d: .7, h: .7, cache: 1 });
 def('tree', 'Rua', { t: 'tree', w: .7, d: .7, h: 4.5 });
 def('roadblock', 'Rua', { t: 'roadblock', w: 2.2, d: .45, h: 1 });
 /* ---------- decoração (sem colisão): só visual ---------- */
-for (const k of ['cone', 'work_light', 'bush', 'manhole', 'paper', 'sidewalk', 'awning', 'sign', 'neon', 'planter_box', 'bench', 'hydrant', 'trash_can'])
+for (const k of ['cone', 'work_light', 'bush', 'manhole', 'paper', 'sidewalk', 'awning', 'sign', 'neon', 'planter_box', 'bench', 'hydrant', 'trash_can', 'traffic_light', 'pole', 'road_sign', 'parasol', 'road', 'pavement'])
   def(k, 'Decoração', { ent: 'deco', k });
 /* ---------- entidades ---------- */
 def('infected', 'Personagens', { ent: 'inf' });     // opções: n (quantos), r (espalhamento)

@@ -18,7 +18,7 @@ export const CITY = {
     ['building', ...bx(-19, -18, -80, 80)], ['building', ...bx(18, 19, -80, 80)], ['building', ...bx(-18, 18, 80, 81)], ['building', ...bx(-18, 18, -81, -80)],
 
     /* ---- setor 1: posto e loja de conveniência (z 80..42) ---- */
-    ground(0, 68, 36, 24, '#4a4846'),
+    deco('pavement', 0, 68, { w: 36, d: 24 }), deco('parasol', 6.5, 60.6), deco('parasol', 10.8, 61), deco('road_sign', 16.5, 60.5),
     ['pump', -6, 66], ['pump', -2, 66], ['pump', 2, 66], ['pump', 6, 66], ['pillar', -9, 66], ['pillar', 9, 66],
     ['car', 12, 72], ['car', -13, 74, H],
     ['lamp', -15, 62], ['lamp', 15, 62],
@@ -35,13 +35,13 @@ export const CITY = {
     ['building', ...bx(2, 18, 41, 56)], ['fence', ...bx(-2, 2, 43.8, 44.2)],
 
     /* ---- setor 2: becos (z 42..2) ---- */
-    ground(-4.5, 22, 5, 40, '#3a3836'),
+    deco('pole', -2.6, 36, { ang: Math.PI / 2 }), deco('pole', -2.6, 18, { ang: Math.PI / 2 }),
     ['building', ...bx(-18, -7, 22, 42)], ['building', ...bx(-2, 18, 28, 41)],
     ['fire_escape', -3.1, 28.25], ['gunman', -3, 27, { ang: PI * .1, y: 3 }],
     ['dumpster', -6, 38], deco('neon', -6.85, 33, { w: 3, y: 3.4, t: 'BAR DO ZÉ', c: '#ff5ab0', ang: Math.PI / 2 }), deco('paper', -4, 30, { s: 4 }), deco('trash_can', -6.4, 22.5), deco('manhole', -4.5, 14), ['dumpster', -3, 21, { rot: 1 }], ['cache', -6.3, 30],
     inf(-5, 34, 2, 1), inf(-4.5, 24, 1, 1), ['lamp', -6.6, 26],
     // pátio interno com fogo num tambor
-    ground(8, 22, 20, 12, '#3c3a38'), ['burn_bin', 6, 23], ['tree', 16.5, 27], ['tree', 4, 17], deco('bench', 9, 27.2, { ang: Math.PI }), deco('bush', 2.5, 27.5), deco('paper', 10, 20),
+    deco('pavement', 8, 22, { w: 20, d: 12 }), ['burn_bin', 6, 23], ['tree', 16.5, 27], ['tree', 4, 17], deco('bench', 9, 27.2, { ang: Math.PI }), deco('bush', 2.5, 27.5), deco('paper', 10, 20),
     inf(5, 22, 3, 2), inf(13, 25, 1, 1),
     item('rifle', 12, 18), item('ammo', 2, 26), item('scrap', 15, 20), item('scrap', -1, 18),
     ['fence', ...bx(10, 10.4, 16, 22)], ['car', 15.5, 18, H],
@@ -54,7 +54,7 @@ export const CITY = {
     deco('manhole', -5, -6), deco('manhole', 6, -33), deco('paper', 2, -16, { s: 5 }), deco('paper', -8, -30),
     deco('cone', -1, -11.5), deco('cone', -5.2, -14.6), deco('cone', 1.2, -14.2), deco('work_light', -9, -17.4), deco('work_light', 4, -17.4),
     ['roadblock', -10.6, -17], ['roadblock', 5.2, -17.2],
-    ...Array.from({ length: 10 }, (_, i) => ground(0, -1 - i * 4, .25, 2, '#d9c25a')),
+    deco('traffic_light', -13.6, 1, { ang: Math.PI }), deco('traffic_light', 13.6, -39.4), deco('road_sign', -15, -2.5), deco('road_sign', 15.2, -37.6), deco('pole', 17, -22, { ang: Math.PI / 2 }),
     ['car', -8, -4, H], ['car', 4, -9], ['car', -11, -12, H], ['car', 12, -6, H],
     ['wreck', -3, -13, { rot: 1, d: 4, w: 2.2 }], ['barrel', 1, -3], ['barrel', 1.7, -3.4],
     inf(-6, -8, 3, 2.5), inf(8, -14, 2, 2), inf(-12, -4, 1, 1), inf(13, -12, 2, 1.5),
@@ -68,7 +68,7 @@ export const CITY = {
     item('med', 0, -25), item('sniper', -15, -36),
 
     /* ---- setor 4: praça e delegacia (z -40..-80) ---- */
-    ground(0, -52, 24, 22, '#6a655e'),
+    deco('pavement', 0, -52, { w: 24, d: 22 }),
     ['building', ...bx(-18, -12, -80, -40)], ['building', ...bx(12, 18, -80, -40)],
     ['planter', 0, -50], deco('bush', -1, -49, { y: 1 }), deco('bush', 1.1, -51, { y: 1 }), deco('bush', .8, -48.8, { y: 1, s: .8 }), ['tree', 0, -50.6, { h: 5 }],
     ['tree', -10.5, -50.5], ['tree', 10.5, -51.5], deco('bench', -9.8, -47, { ang: Math.PI / 2 }), deco('trash_can', 9.6, -46), deco('manhole', 3, -44), deco('paper', -3, -53),

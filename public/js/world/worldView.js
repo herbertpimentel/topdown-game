@@ -28,10 +28,10 @@ function initWorld(d) {
   for (const f of d.flats || []) flat(f.x, f.z, f.w, f.d, mat(f.c), .006);
   S.lampLights.forEach(l => scene.remove(l)); S.lampLights = []; S.lampGlows = []; S.lampSpots = []; S.blinkers = [];
   for (let i = 0; i < 8; i++) { const pl = new THREE.PointLight(0xffc27a, 0, 14, 1.3); scene.add(pl); S.lampLights.push(pl); }
-  if (city) for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(planeGeo, pick(puddleMats)); const s = R(1.5, 4.5); m.scale.set(s, s * R(.5, 1), 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .01, R(-79, 79)); m.renderOrder = 1; wAdd(m); }
+  if (city) for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(planeGeo, pick(puddleMats)); const s = R(1.5, 4.5); m.scale.set(s, s * R(.5, 1), 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .01, R(-79, 79)); m.renderOrder = 1; wAdd(m); }
   S.maxSector = 0; S.sector = 0; setTimeout(() => toast(S.LEVEL === 'cidade' ? 'Objetivo: chegar à delegacia' : 'Galpão de testes'), 600);
   flat(S.EXIT.x, S.EXIT.z, 4, 4, exitMat, .02); exitLight.position.set(S.EXIT.x, 2.5, S.EXIT.z); exitLight.intensity = 3;
-  for (let i = 0; i < 35; i++) { const m = new THREE.Mesh(planeGeo, pick(grimeMats)); const s = R(1.2, 3.5); m.scale.set(s, s, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .008, R(-79, 79)); m.receiveShadow = true; wAdd(m); }
+  for (let i = 0; i < (city ? 0 : 35); i++) { const m = new THREE.Mesh(planeGeo, pick(grimeMats)); const s = R(1.2, 3.5); m.scale.set(s, s, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .008, R(-79, 79)); m.receiveShadow = true; wAdd(m); }
   for (const o of d.obs) buildObs(o);
   for (const D of d.decos || []) buildDeco(D);
   for (const [id, open] of d.caches) if (open) openCacheFx(id, true);

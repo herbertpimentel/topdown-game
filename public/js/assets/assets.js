@@ -16,10 +16,10 @@ const KIT = {
   ind: [...'abcdfhkmpq'].map(k => 'industrial/building-' + k),
   cars: ['police', 'taxi', 'sedan', 'suv', 'van', 'delivery', 'hatchback-sports', 'sedan-sports', 'suv-luxury', 'truck', 'garbage-truck', 'ambulance'].map(k => 'parked/' + k),
   props: ['roads/light-curved', 'roads/light-square', 'roads/construction-cone', 'roads/construction-barrier', 'roads/construction-light', 'suburban/tree-large', 'suburban/tree-small', 'nature/tree_oak', 'nature/tree_default', 'nature/tree_detailed', 'nature/plant_bushLarge', 'nature/plant_bush', 'nature/plant_bushDetailed', 'suburban/planter', 'suburban/fence-1x4',
-    'urban/wall-a', 'urban/wall-b', 'urban/wall-a-painted', 'urban/wall-a-low', 'urban/door-type-a', 'urban/door-type-b', 'urban/detail-dumpster-closed', 'urban/detail-barrier-strong-type-a', 'urban/detail-barrier-strong-type-b', 'urban/detail-bench', 'urban/pallet', 'urban/truck-grey', 'urban/truck-green',
+    'building/wall', 'building/plating-wide', 'building/door-rotate-square-a', 'building/door-rotate-square-b', 'roads/dumpster', 'roads/road-straight', 'roads/road-side', 'roads/traffic-light', 'roads/electricity-pole', 'roads/road-sign-empty', 'commercial/detail-parasol-a', 'furniture/bench',
     'shop/shelf-boxes', 'shop/shelf-bags', 'shop/freezers-standing', 'shop/cash-register', 'shop/display-cans',
     'survival/box', 'survival/box-large', 'survival/box-large-open', 'survival/barrel', 'survival/chest', 'survival/fence',
-    'building/column-wide', 'building/stairs-closed', 'building/floor', 'furniture/chair', 'furniture/kitchenCabinet', 'furniture/trashcan', 'roads/construction-fence', 'roads/tile-high', 'industrial/shipping-container-a', 'industrial/shipping-container-b', 'industrial/shipping-container-c', 'shop/wall-window', 'commercial/detail-awning-wide', 'urban/detail-light-single']
+    'building/column-wide', 'building/stairs-closed', 'building/floor', 'furniture/chair', 'furniture/kitchenCabinet', 'furniture/trashcan', 'roads/construction-fence', 'roads/tile-high', 'industrial/shipping-container-a', 'industrial/shipping-container-b', 'industrial/shipping-container-c', 'shop/wall-window', 'commercial/detail-awning-wide', 'roads/light-square']
 };
 const ASSETS = { guns: {}, cars: {}, kit: {} }; let assetsReady = false;
 const toonCache = new Map();
