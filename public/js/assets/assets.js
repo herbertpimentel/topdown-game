@@ -11,7 +11,11 @@ const GUN_FLIP = window.GUN_FLIP ?? 0, GUN_DY = .55;
 const GUN_LEN = { pistol: .42, smg: .55, rifle: .8, shotgun: .75, sniper: 1.05, lmg: .95, rpg: 1, enemy: .75, ally: .75 };
 const CARS = [];
 // kits de cidade da Kenney (CC0): prédios, carros, postes, obras, árvores
+const MODULAR = ['block', 'door', 'door-window', 'window', 'windows', 'window-large', 'window-awnings', 'window-wide', 'window-door-window', 'window-balcony', 'window-sill',
+  'windows-sills', 'window-wide-sill', 'windows-round', 'window-left-sill', 'window-right-sill'].map(k => 'modular/building-' + k)
+  .concat(['roof-flat-top', 'detail-ac-a', 'detail-ac-b', 'roof-flat-detail-a', 'roof-flat-detail-b', 'roof-flat-detail-c'].map(k => 'modular/' + k));
 const KIT = {
+  mod: MODULAR,
   com: [...'abcdefghijklmn'].map(k => 'commercial/building-' + k).concat(['commercial/building-skyscraper-a', 'commercial/building-skyscraper-b', 'commercial/building-skyscraper-c']),
   ind: [...'abcdfhkmpq'].map(k => 'industrial/building-' + k),
   cars: ['police', 'taxi', 'sedan', 'suv', 'van', 'delivery', 'hatchback-sports', 'sedan-sports', 'suv-luxury', 'truck', 'garbage-truck', 'ambulance'].map(k => 'parked/' + k),

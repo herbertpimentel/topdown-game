@@ -115,7 +115,7 @@ function frame(now) {
     if (mine && alive && pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
     if (mine) { S.recoil = Math.max(0, S.recoil - dt * 1.6); mine.recoil = S.recoil; }
     updateFx(dt);
-    const zi = ZONES.findIndex(Z => view.z <= Z.z0 && view.z > Z.z1); if (zi >= 0 && zi !== S.sector) { S.sector = zi; if (zi > S.maxSector) { S.maxSector = zi; toast(`Setor ${zi + 1} · ${S.ZN[zi] || ZONES[zi].n}`); } }
+    const ZZ = S.ZONEZ || ZONES, zi = ZZ.findIndex(Z => view.z <= Z.z0 && view.z > Z.z1); if (zi >= 0 && zi !== S.sector) { S.sector = zi; if (zi > S.maxSector) { S.maxSector = zi; toast(`Setor ${zi + 1} · ${S.ZN[zi] || ZZ[zi].n}`); } }
     // luzes e câmera
     const s = Math.sin(S.aimAng), co = Math.cos(S.aimAng);
     const vy = mine ? mine.y || 0 : 0; spot.position.set(view.x + s * .6, vy + 2.3, view.z + co * .6); spot.target.position.set(view.x + s * 12, 0, view.z + co * 12); aura.position.set(view.x, vy + 2.2, view.z);
@@ -163,4 +163,4 @@ $('go').onclick = () => {
   initAudio(); $('start').style.display = 'none'; $('net').textContent = 'Conectando…'; $('net').style.display = 'block';
   if (sock.connected) sock.emit('join', S.myName); else sock.connect();
 };
-window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock };
+window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock, renderer };

@@ -5,6 +5,7 @@ import { PI } from '/shared/core.js';
 import { planeGeo } from '../render/materials.js';
 import { wAdd, cube } from './worldState.js';
 import { KIT, ASSETS } from '../assets/assets.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ---------- cidade com kits 3D ---------- */
 function kitPlace(src, x, y, z, k, ry, L) {
@@ -44,6 +45,76 @@ function skyline(o, L, r0) {
     kitPlace(src, x - w / 2 + cw * (i + .5), 0, z - d / 2 + cd * (j + .5), k, ry, L);
   }
 }
+
+/* ---------- prédios modulares (Kenney Modular Buildings) na escala dos personagens ---------- */
+// Cada módulo do kit é um cubo de 1 x 0,63 x 1 com a fachada virada para +z. Na escala 4,8 a porta fica com 2,4 m
+// e cada andar com 3 m, na proporção certa para o personagem. Só as células da borda recebem fachada; o miolo fica
+// coberto pelo telhado. No fim tudo vira uma malha por material (poucas chamadas de desenho no mapa grande).
+const MU = 4.8, FH = 3, MOD = n => ASSETS.kit['modular/' + n];
+const GROUND = {
+  loja: ['building-window-large', 'building-window-awnings', 'building-door-window', 'building-window-wide', 'building-window-large'],
+  casa: ['building-door', 'building-window', 'building-windows', 'building-window-door-window', 'building-window'],
+  fundos: ['building-block', 'building-window', 'building-block', 'building-door']
+};
+const UPPER = [['building-window', 'building-windows'], ['building-window-balcony', 'building-window-sill'], ['building-windows-sills', 'building-window-wide-sill'],
+  ['building-windows-round', 'building-window'], ['building-window-left-sill', 'building-window-right-sill'], ['building-window-awnings', 'building-windows-sills']];
+const TINTS = ['#ffffff', '#ffe0cc', '#f4d2ff', '#d8e6ff', '#ffe9b0', '#dff2d6', '#ffc9b8', '#e6e0d8'];
+const ROOF_DETAIL = ['detail-ac-a', 'detail-ac-b', 'roof-flat-detail-a', 'roof-flat-detail-b', 'roof-flat-detail-c'];
+function modPiece(name, x, y, z, along, depth, ry, out) {
+  // o módulo tem a origem no centro da base: posiciona direto (sem centrar pelo bbox, que muda com toldos e sacadas)
+  const src = MOD(name); if (!src) return; const m = src.clone(true);
+  m.scale.set(along, FH / .63, depth); m.rotation.y = ry; m.position.set(x, y, z); wAdd(m); out.push(m);
+}
+// une as peças em uma malha por material (e por trecho do mapa, se chunk > 0); com tint, o material ganha uma
+// cópia própria (cor do prédio e transparência ao esconder)
+function bake(parts, L, tint, chunk = 0) {
+  const groups = new Map();
+  for (const p of parts) {
+    p.updateMatrixWorld(true);
+    p.traverse(m => {
+      if (!m.isMesh || m.isSkinnedMesh) return;
+      const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
+      for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+      const key = [m.material.uuid, Object.keys(geo.attributes).sort().join(), chunk ? Math.floor(m.matrixWorld.elements[14] / chunk) : 0].join('|');
+      let g = groups.get(key); if (!g) groups.set(key, g = { mt: m.material, geos: [], cast: m.castShadow }); g.geos.push(geo);
+    });
+    S.world.remove(p);
+  }
+  for (const { mt, geos, cast } of groups.values()) {
+    const geo = geos.length === 1 ? geos[0] : mergeGeometries(geos, false); if (!geo) continue;
+    const m2 = tint ? mt.clone() : mt; if (tint) m2.color.multiply(new THREE.Color(tint)); const mesh = new THREE.Mesh(geo, m2);
+    mesh.castShadow = cast; mesh.receiveShadow = true; if (tint) mesh.userData.own = 1; wAdd(mesh); if (L) L.push(mesh);
+  }
+}
+function modularBlock(o, L, r0) {
+  const { x, z, w, d } = o, pk = a => a[r0() * a.length | 0];
+  const nx = Math.max(1, Math.round(w / MU)), nz = Math.max(1, Math.round(d / MU)), cw = w / nx, cd = d / nz;
+  const big = nx * nz >= 6, floors = o.floors || (big ? 2 + (r0() < .3 ? 1 : 0) : 1 + (r0() < .65 ? 1 : 0)), up = pk(UPPER);
+  const kind = o.style || (r0() < .55 ? 'loja' : 'casa'), parts = [], x0 = x - w / 2, z0 = z - d / 2;
+  const face = (cx, cz, fx, fz, along, depth, fl) => {
+    const ry = Math.atan2(fx, fz), back = fz < 0 && !o.open, list = fl === 0 ? GROUND[back ? 'fundos' : kind] : up;
+    modPiece(pk(list), cx, fl * FH, cz, along, depth, ry, parts);
+  };
+  for (let fl = 0; fl < floors; fl++) {
+    for (let i = 0; i < nx; i++) {
+      const cx = x0 + cw * (i + .5);
+      face(cx, z0 + d - cd / 2, 0, 1, cw, cd, fl);                 // frente (+z, lado da câmera)
+      if (nz > 1) face(cx, z0 + cd / 2, 0, -1, cw, cd, fl);         // fundos (-z)
+    }
+    for (let j = 1; j < nz - 1; j++) {
+      const cz = z0 + cd * (j + .5);
+      face(x0 + cw / 2, cz, -1, 0, cd, cw, fl);                    // lado oeste
+      if (nx > 1) face(x0 + w - cw / 2, cz, 1, 0, cd, cw, fl);      // lado leste
+    }
+  }
+  // telhado único com beiral + caixas de ar e detalhes
+  const roof = MOD('roof-flat-top'), top = floors * FH;
+  if (roof) { const S0 = roof.userData.size, m = kitPlace(roof, x, top, z, [w * 1.04 / S0.x, 1.6, d * 1.04 / S0.z], 0); if (m) parts.push(m); }
+  const nd = Math.min(4, (nx * nz / 2 | 0) + 1);
+  for (let i = 0; i < nd; i++) { const src = MOD(pk(ROOF_DETAIL)); if (src) { const m = kitPlace(src, x + (r0() - .5) * (w - 3), top + .2, z + (r0() - .5) * (d - 3), 2.6, (r0() * 4 | 0) * PI / 2); if (m) parts.push(m); } }
+  bake(parts, L, o.tint || pk(TINTS));
+  o.hv = top + 1;
+}
 // poste com braço apontando para a rua, lâmpada acesa e reflexo no chão molhado
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 S.lampGlows = []; S.lampSpots = [];
@@ -60,4 +131,4 @@ function streetLamp(o, L, r0) {
 }
 // decoração sem colisão: cones, luz de obra, arbustos, bueiro, papéis, calçada com meio-fio, toldos, letreiros e neon
 
-export { kitPlace, KA, STAIR_R, tileRow, tileGrid, kitFit, skyline, glowTex, streetLamp };
+export { modularBlock, bake, kitPlace, KA, STAIR_R, tileRow, tileGrid, kitFit, skyline, glowTex, streetLamp };

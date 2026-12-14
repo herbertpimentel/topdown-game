@@ -22,6 +22,7 @@ const ENV_KEYS = [
 const WEATHER = {
   clear: { n: 'Céu limpo', fog: 1, sun: 1, hemi: 1, rain: 0, tint: null },
   fog: { n: 'Neblina', fog: .4, sun: .55, hemi: .95, rain: 0, tint: '#9aa0a8' },
+  wet: { n: 'Pós-chuva', fog: .95, sun: .85, hemi: 1.05, rain: .12, tint: null },
   rain: { n: 'Chuva', fog: .6, sun: .4, hemi: .8, rain: 1, tint: '#5a6470' },
   storm: { n: 'Tempestade', fog: .45, sun: .25, hemi: .65, rain: 1.8, tint: '#3c4450', lightning: 1 }
 };

@@ -91,7 +91,7 @@ export class Game {
   /* ---------- comandos do jogador ---------- */
   input(p, a) { p.pushInput(a); }
   setEnv(h, w) {
-    const WX = ['clear', 'fog', 'rain', 'storm']; if (Number.isFinite(+h)) this.env[0] = ((+h % 24) + 24) % 24; if (WX.includes(w)) this.env[1] = w;
+    const WX = ['clear', 'wet', 'fog', 'rain', 'storm']; if (Number.isFinite(+h)) this.env[0] = ((+h % 24) + 24) % 24; if (WX.includes(w)) this.env[1] = w;
     this.io.emit('env', this.env);
   }
   action(p, a) {
@@ -152,11 +152,14 @@ export class Game {
   }
   updateCharacters(dt) {
     const W = this.world, slot = {};
+    // IA longe de todos os jogadores dorme (o mapa grande tem uma centena de personagens)
+    const awake = [...this.players.values()].filter(p => !p.char.dead).map(p => p.char), SLEEP = 60;
     for (const c of W.chars) {
       if (c.peek > 0) c.peek -= dt; if (c.actT > 0) { c.actT -= dt; if (c.actT <= 0) c.act = 0; }
       if (c.dead) { this.ragdoll(c, dt); continue; }
       if (this.state !== 'play' || !c.brain) continue;
       if (c.kind === 'ally') c.slot = slot[c.owner] = (slot[c.owner] || 0) + 1;
+      if (c.team === 'e' && !awake.some(p => Math.abs(p.z - c.z) < SLEEP && Math.abs(p.x - c.x) < SLEEP)) continue;
       const r = c.brain.update(c, dt); if (!r) continue;
       move(c, r[0], r[1], r[2] || c.brain.speed, dt, W.obs);
     }

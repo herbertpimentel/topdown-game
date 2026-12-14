@@ -43,6 +43,10 @@ Os sistemas leem os componentes: `DamageSystem` usa `material/hp/explosive/leave
 
 Uma fase é uma lista `[prefab, x, z, opções]`. Prefabs compostos (loja, ônibus, delegacia, escada de incêndio) são listas de peças com posição relativa. `buildLevel` monta tudo e devolve props, inimigos, itens, fogo e decoração. É o formato que o editor de fases vai gerar.
 
+A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD) e `bounds` (limites do mapa, usados pelo chão e pelos testes). `node tools/levelmap.mjs cidade > mapa.svg` desenha a planta vista de cima.
+
+**Prédios** (`building`) são só uma caixa de colisão no servidor. No cliente, `modularBlock` (`world/kit.js`) monta a caixa com o kit Modular Buildings na escala dos personagens (módulo de 4,8 m, andar de 3 m, porta de 2,4 m): fachada em toda a borda, térreo de loja ou de casa, andares de cima com janelas e sacadas, telhado com caixas de ar. Depois `bake` une as peças em uma malha por material, e a decoração do mapa inteiro também é unida em trechos de 40 m.
+
 ## server/ (simulação)
 
 ```
@@ -109,4 +113,4 @@ Os módulos trocam funções e constantes por `import`/`export`. O que vários m
 
 ## Testes
 
-`npm test` roda partidas sem rede: rota completa da cidade, escada e escalada no galpão, portas, destruição por material, explosões em cadeia, IA e coleta.
+`npm test` roda partidas sem rede: na cidade, acha o caminho do início à delegacia, confere que cada bloqueio tem mais de uma passagem e percorre a rota; escada e escalada no galpão, portas, destruição por material, explosões em cadeia, IA e coleta.
