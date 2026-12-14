@@ -1,7 +1,7 @@
 // Destruição por material: vidro quebra com 1 tiro, concreto aguenta muito mais que tijolo.
 import { makeGame, check, done } from './helpers.mjs';
 import { WD } from '../shared/weapons.js';
-const { g, p } = makeGame('cidade'); p.char.god = 1;
+const { g, p } = makeGame('cidade_fixa'); p.char.god = 1;
 const O = g.world.obs, shots = o => { let n = 0; while (!o.dead && n < 400) { g.damage.damageProp(o, WD.rifle.dmg, 1, 0, 'bullet'); n++; } return o.dead ? n : 999; };
 const win = shots(O.find(o => o.t === 'window')), brick = shots(O.find(o => o.t === 'wall' && o.m === 'brick')), conc = shots(O.find(o => o.t === 'cwall')), car = shots(O.find(o => o.t === 'car'));
 check('vidro: 1 tiro', win === 1, win); check('tijolo < concreto', brick < conc, `${brick} x ${conc}`); check('carro quebra', car < 400, car);

@@ -2,10 +2,11 @@
 // Não tem regra de jogo: as regras ficam nos sistemas (server/systems) e nos brains (server/ai).
 import { genWorld } from '../shared/levels/galpao.js';
 import { genCity } from '../shared/levels/cidade.js';
+import { genProcedural, buildSector } from '../shared/levels/procedural.js';
 import { START } from '../shared/config.js';
 import { Character } from './entities/Character.js';
 
-export const LEVELS = { galpao: genWorld, cidade: genCity };
+export const LEVELS = { cidade: genProcedural, galpao: genWorld, cidade_fixa: genCity };
 
 export class World {
   constructor(levelName, seed = Math.random() * 1e9 | 0) {
@@ -20,6 +21,20 @@ export class World {
     this.t = 0; this.kills = 0; this.flankN = 0;
   }
   get exit() { return this.level.exit; }
+  get procedural() { return !!this.level.procedural; }
+  get frontier() { const L = this.level; if (!L.procedural) return L.bounds ? L.bounds.z0 : -82; return L.built ? L.plan[L.built - 1].z1 : 0; }
+  get complete() { const L = this.level; return !L.procedural || L.built >= L.plan.length; }
+  // fase procedural: monta o próximo setor do plano e devolve o que foi criado (o Game nasce os inimigos e avisa os clientes)
+  extend() {
+    const L = this.level; if (this.complete) return null;
+    const p = L.plan[L.built++], S = buildSector(p, this.ids);
+    this.ids.prop = S.nextObs; this.ids.pickup = S.nextPk;
+    const obs = S.obs.map(o => ({ ...o })), caches = S.caches.map(c => ({ ...c, open: false }));
+    this.obs.push(...obs); this.caches.push(...caches); for (const k of S.pickups) this.pickups.set(k.id, { ...k });
+    L.decos.push(...S.decos); L.flats.push(...S.flats); L.lamps.push(...S.lamps);
+    if (S.start) L.start = S.start; if (S.exit) L.exit = S.exit;
+    return { plan: p, obs, caches, pickups: S.pickups, decos: S.decos, flats: S.flats, enemies: S.enemies, fires: S.fires, neutrals: S.neutrals, exit: S.exit };
+  }
   get start() { return this.level.start; }
   emit(...e) { this.events.push(e); }
   later(t, f) { this.delayed.push({ t, f }); }

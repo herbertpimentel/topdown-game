@@ -1,6 +1,6 @@
 // Combate: disparo (balas com perfuração e supressão), raycast contra personagens e props, golpe e chute.
 import { rayBox, rayCircle, angDiff, round2 as r2 } from '../../shared/math.js';
-import { WIDS } from '../../shared/weapons.js';
+import { WIDS, falloff } from '../../shared/weapons.js';
 import { shotBlock } from '../../shared/physics.js';
 import { boxDist } from '../../shared/math.js';
 
@@ -30,17 +30,18 @@ export class CombatSystem {
     W.emit('f', c.id, WIDS.indexOf(wid), r2(mx), r2(mz), r2(a), r2(c.y || 0));
     if (wd.rocket) G.explosions.fireRocket(c, mx, mz, s, co);
     else for (let i = 0; i < wd.pel; i++) {
-      const aa = a + (Math.random() - .5) * 2 * (wd.sp + extra), dx = Math.sin(aa), dz = Math.cos(aa);
+      const aa = a + (Math.random() - .5) * 2 * (wd.sp + extra + (c.bloom || 0)), dx = Math.sin(aa), dz = Math.cos(aa);
       let ox = c.x, oz = c.z, left = wd.pierce || 1, trav = 0, ex = ox, ez = oz, hit = 0; const skip = new Set();
       for (; ;) {
-        const h = this.cast(ox, oz, dx, dz, 42 - trav, c, skip, c.y || 0); ex = ox + dx * h.t; ez = oz + dz * h.t;
-        if (h.c) { hit = 1; G.damage.hurt(h.c, wd.dmg, dx, dz, c, ex, ez, wd.knock || .05, wd.force || 2.5); skip.add(h.c); if (--left > 0) { trav += h.t; ox = ex; oz = ez; continue; } }
+        const h = this.cast(ox, oz, dx, dz, (wd.range || 42) - trav, c, skip, c.y || 0); ex = ox + dx * h.t; ez = oz + dz * h.t;
+        if (h.c) { hit = 1; const dmg = Math.round(wd.dmg * falloff(wd, trav + h.t)); G.damage.hurt(h.c, dmg, dx, dz, c, ex, ez, wd.knock || .05, wd.force || 2.5); if (wd.stun && h.c.team === 'e' && !h.c.dead) h.c.ai.stun = Math.max(h.c.ai.stun || 0, wd.stun); skip.add(h.c); if (--left > 0) { trav += h.t; ox = ex; oz = ez; continue; } }
         else if (h.o) { hit = h.o.m || 'solid'; G.damage.damageProp(h.o, wd.dmg, dx, dz, 'bullet'); }
         break;
       }
       W.emit('s', r2(mx), r2(mz), r2(ex), r2(ez), wd.tr || 1, hit, r2(dx), r2(dz), r2(c.y || 0));
       this.suppress(c, mx, mz, ex, ez, dx, dz);
     }
+    if (wd.bloom) c.bloom = Math.min(wd.bloomMax, (c.bloom || 0) + wd.bloom);
     if (c.team === 'p') G.awareness.noise(c.x, c.z, wd.noise || 16);
   }
   // supressão: balas passando perto deixam o inimigo acuado

@@ -45,3 +45,11 @@ export function sendSnapshots(game) {
   }
   W.events = [];
 }
+
+// setor novo da fase procedural: só as peças criadas agora (o cliente monta e soma ao que já tem)
+export function chunkPacket(game, ch) {
+  return {
+    obs: ch.obs.map(propRow), decos: ch.decos, flats: ch.flats, exit: ch.exit || null,
+    pickups: ch.pickups.map(k => [k.id, k.kind, k.x, k.z, k.y || 0]), caches: ch.caches.map(c => [c.id, 0])
+  };
+}

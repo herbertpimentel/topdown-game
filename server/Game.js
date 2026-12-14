@@ -19,17 +19,18 @@ import { FireSystem } from './systems/FireSystem.js';
 import { InteractionSystem } from './systems/InteractionSystem.js';
 import { LootSystem } from './systems/LootSystem.js';
 import { AwarenessSystem } from './systems/AwarenessSystem.js';
+import { DirectorSystem } from './systems/DirectorSystem.js';
 import { GunmanBrain } from './ai/GunmanBrain.js';
 import { InfectedBrain } from './ai/InfectedBrain.js';
 import { AllyBrain } from './ai/AllyBrain.js';
 import { CivilianBrain } from './ai/CivilianBrain.js';
-import { initPacket, sendSnapshots, roster } from './net/Protocol.js';
+import { initPacket, sendSnapshots, roster, chunkPacket } from './net/Protocol.js';
 
 export class Game {
   constructor(io) {
     this.io = io; this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.levelName = process.env.LEVEL || 'cidade';
     this.combat = new CombatSystem(this); this.damage = new DamageSystem(this); this.explosions = new ExplosionSystem(this);
-    this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.awareness = new AwarenessSystem(this);
+    this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.awareness = new AwarenessSystem(this); this.director = new DirectorSystem(this);
     this.brains = { gunman: new GunmanBrain(this), infected: new InfectedBrain(this), ally: new AllyBrain(this), civilian: new CivilianBrain(this) };
     this.reset();
   }
@@ -39,15 +40,29 @@ export class Game {
     const W = this.world = new World(this.levelName), L = W.level;
     if (L.env) this.env = [...L.env];
     this.state = 'play'; this.endT = 0;
+    this.populate(L);
+    // fase procedural: começa com o posto e o setor seguinte; o resto é montado conforme o grupo avança
+    if (W.procedural) { this.extendWorld(true); this.extendWorld(true); }
+    this.director.reset();
+    for (const p of this.players.values()) { p.scrap = 0; this.spawnPlayer(p); }
+    for (const p of this.players.values()) p.sock.emit('init', initPacket(this, p));
+  }
+  // nasce inimigos, fogo e civis descritos por uma fase (ou por um setor recém-montado)
+  populate(L) {
+    const W = this.world;
     for (const e of L.enemies) {
       const c = W.spawnChar(TEAM.ENEMY, 'enemy', e.x, e.z, e.hp); c.ang = e.ang; c.ai.idle = true; c.y = e.y || 0;
       c.inf = !!e.inf; c.skin = e.inf ? 2 : Math.random() < .5 ? 0 : 1; if (c.inf) c.spd = rand(1.9, 2.7);
       c.brain = c.inf ? this.brains.infected : this.brains.gunman;
     }
     for (const f of L.fires || []) this.fire.add(f.x, f.z, 1e9, f.s);
-    for (const n of L.neutrals) { const c = W.spawnChar(TEAM.NEUTRAL, 'civ', n.x, n.z, 80); c.ang = rand(0, TAU); c.brain = this.brains.civilian; }
-    for (const p of this.players.values()) { p.scrap = 0; this.spawnPlayer(p); }
-    for (const p of this.players.values()) p.sock.emit('init', initPacket(this, p));
+    for (const n of L.neutrals || []) { const c = W.spawnChar(TEAM.NEUTRAL, 'civ', n.x, n.z, 80); c.ang = rand(0, TAU); c.brain = this.brains.civilian; }
+  }
+  // monta o próximo setor e manda as peças novas para quem já está jogando
+  extendWorld(initial) {
+    const ch = this.world.extend(); if (!ch) return;
+    this.populate(ch);
+    if (!initial) this.io.emit('chunk', chunkPacket(this, ch));
   }
   spawnPlayer(p, x = this.world.start.x + rand(-2, 2), z = this.world.start.z + rand(-1, 1), y = 0) {
     const c = this.world.spawnChar(TEAM.PLAYER, 'player', x, z, 100); c.pid = p.id; c.ang = PI; c.y = y;
@@ -122,6 +137,7 @@ export class Game {
     const live = [...this.players.values()];
     for (const p of live) this.updatePlayer(p, dt);
     if (this.state === 'play' && live.length && live.every(p => p.char.dead)) this.end(false);
+    this.director.update(dt);
     this.updateCharacters(dt);
     this.separate();
     W.updateDelayed(dt); this.fire.update(dt); this.explosions.update(dt);
@@ -141,10 +157,13 @@ export class Game {
     if (this.state !== 'play') return;
     c.cd -= dt; p.grenCd -= dt; p.melCd -= dt;
     if (inv.reloadT > 0) inv.update(dt);
-    else if (p.firing && !(c.roll > 0) && !c.vault) {
+    else if (p.firing && !(c.roll > 0) && !c.vault && !(inv.def.semi && p.semiLock)) {
+      // automática: atira enquanto segura; semiautomática (pistola, escopeta, precisão): um tiro por clique
       const w = inv.current, wd = inv.def;
-      while (c.cd <= 0) { if (w.mag > 0) { this.combat.fire(c, wd, w.id); w.mag--; c.cd += wd.rate; } else { inv.startReload(); break; } }
+      while (c.cd <= 0) { if (w.mag > 0) { this.combat.fire(c, wd, w.id); w.mag--; c.cd += wd.rate; if (wd.semi) { p.semiLock = true; break; } } else { inv.startReload(); break; } }
     }
+    if (!p.firing) p.semiLock = false;
+    if (c.bloom) c.bloom = Math.max(0, c.bloom - dt * (p.firing ? .05 : .4));   // a dispersão volta ao soltar o gatilho
     if (!p.firing || inv.reloadT > 0) c.cd = Math.max(c.cd, 0);
     p.regenT -= dt; if (p.regenT <= 0 && c.hp < 100) c.hp = Math.min(100, c.hp + 3 * dt);   // vida volta devagar fora de combate
     this.loot.update(p);

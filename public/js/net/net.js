@@ -10,7 +10,7 @@ import { SM, C } from '../render/particles.js';
 import { WEATHER, setEnv } from '../render/environment.js';
 import { nameEls } from '../world/worldState.js';
 import { buildObs } from '../world/propViews.js';
-import { initWorld } from '../world/worldView.js';
+import { initWorld, addChunk } from '../world/worldView.js';
 import { makeChar, setKind, setGun, playOnce, killChar } from '../characters/characterView.js';
 import { bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup } from '../fx/effects.js';
 import { dv, pv, sound } from '../audio/audio.js';
@@ -23,6 +23,7 @@ const pred = { x: 0, z: 76, roll: 0, rollCd: 0, rdx: 0, rdz: 1, r: .42 }, vOff =
 sock.on('connect', () => { $('net').style.display = 'none'; if (S.myName) sock.emit('join', S.myName); });
 sock.on('disconnect', () => { $('net').textContent = 'Reconectando…'; $('net').style.display = 'block'; });
 sock.on('full', () => { $('net').textContent = 'Partida cheia (8 jogadores)'; $('net').style.display = 'block'; });
+sock.on('chunk', d => { if (joined) addChunk(d); });
 sock.on('init', d => { initWorld(d); joined = true; if (d.env) setEnv(d.env[0], d.env[1], true); });
 sock.on('env', ([h, w]) => { setEnv(h, w); toast(`${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round(h % 1 * 60)).padStart(2, '0')} · ${(WEATHER[w] || WEATHER.clear).n}`); });
 sock.on('you', id => { S.myChar = id; S.me = null; S.pending = []; });
@@ -79,10 +80,10 @@ function handleEvent(e) {
     for (let i = 0; i < n; i++) { const t = (i + Math.random()) / n, x = mx + (ex - mx) * t, z = mz + (ez - mz) * t; SM.emit(x, y + 1.2 + R(-.05, .05), z, R(-.15, .15), R(.05, .3), R(-.15, .15), R(.5, 1.1) * (1 - t * .4), .1 * tw, R(.35, .6) * tw, C.gun0, C.gun1, .16 * (1 - t * .5), 2, -.1); }
   }
   else if (k === 'h') {
-    const [, id, hx, hz, dx, dz, src] = e, c = S.charMap.get(id), y = c ? c.y || 0 : 0; S.FY = y;
+    const [, id, hx, hz, dx, dz, src, dmg] = e, c = S.charMap.get(id), y = c ? c.y || 0 : 0; S.FY = y;
     bloodFx(hx, y, hz, dx, dz, c && c.kind === 1 && c.col === 2);
     if (c) { c.pop = .14; c.hitT = .2; }
-    if (src === S.myChar && id !== S.myChar) S.hitmark = .1;
+    if (src === S.myChar && id !== S.myChar) { S.hitmark = .1; if (dmg) label(String(dmg), null, hx + R(-.35, .35), hz + R(-.2, .2), .75, dmg >= 60 ? 'dmg big' : dmg < 14 ? 'dmg low' : 'dmg'); }
     if (id === S.myChar) { S.hurtV = Math.min(1, S.hurtV + .35); S.stress += 8; S.shake = Math.min(1, S.shake + .15); }
   } else if (k === 'u') { const c = S.charMap.get(e[1]); if (c) c.pop = .08; if (e[1] === S.myChar) { S.hurtV = Math.min(1, S.hurtV + .15); S.stress += 3; } }
   else if (k === 'k') {

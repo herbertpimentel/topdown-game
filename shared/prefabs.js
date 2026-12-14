@@ -100,10 +100,10 @@ const rot = (x, z, r) => r === 1 ? [-z, x] : r === 2 ? [-x, -z] : r === 3 ? [z, 
 // caixa por limites: bx(x0, x1, z0, z1, extra) -> [x, z, {w, d, ...extra}]
 export const bx = (x0, x1, z0, z1, ex = {}) => [(x0 + x1) / 2, (z0 + z1) / 2, { w: Math.abs(x1 - x0), d: Math.abs(z1 - z0), ...ex }];
 
-export function buildLevel(L, seed = 1) {
+export function buildLevel(L, seed = 1, ids = null) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a);
   const W = { decos: [], obs: [], caches: [], pickups: [], enemies: [], neutrals: [], flats: [], lamps: [], fires: [], carpets: [] };
-  let oid = 1, pid = 1;
+  let oid = ids ? ids.prop : 1, pid = ids ? ids.pickup : 1;
   const place = (name, x, z, o = {}, T = { x: 0, z: 0, r: 0, y: 0 }) => {
     const p = P[name]; if (!p) throw new Error('prefab desconhecido: ' + name);
     const r = ((o.rot || 0) + T.r) & 3, [rx, rz] = rot(x, z, T.r), wx = T.x + rx, wz = T.z + rz, base = (T.y || 0) + (o.y || 0);

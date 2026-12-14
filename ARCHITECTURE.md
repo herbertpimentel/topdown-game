@@ -45,6 +45,12 @@ Uma fase é uma lista `[prefab, x, z, opções]`. Prefabs compostos (loja, ônib
 
 A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD) e `bounds` (limites do mapa, usados pelo chão e pelos testes). `node tools/levelmap.mjs cidade > mapa.svg` desenha a planta vista de cima.
 
+**Cidade procedural** (`levels/procedural.js` + `levels/sectors.js`): a fase padrão sorteia um plano com posto, 7 setores do meio (comércio, becos, avenida, contêineres, praça, sem repetir em seguida, alguns espelhados em x) e a delegacia. Cada setor é um molde com comprimento fixo e faixas livres na entrada e na saída, então qualquer um encaixa depois de qualquer outro; o molde recebe um sorteador e varia carros, itens, cobertura e inimigos. O servidor monta só o posto e o setor seguinte; o `DirectorSystem` monta o próximo quando alguém chega a 110 m do fim do que existe e o envia aos clientes (`chunk`). Vida e tamanho dos grupos crescem a cada setor (`difficulty`). A fase fixa antiga continua como `cidade_fixa`.
+
+**Diretor** (`systems/DirectorSystem.js`): além de montar setores, manda hordas de infectados fora da vista dos jogadores, com intervalo menor e hordas maiores conforme o grupo avança.
+
+**Armas** (`shared/weapons.js`): cada arma tem dano, cadência, alcance, queda de dano com a distância (`falloff`), semiautomática ou automática, dispersão que cresce segurando o gatilho (`bloom`) e atordoamento (`stun`). O cliente mostra o dano de cada acerto na tela.
+
 **Prédios** (`building`) são só uma caixa de colisão no servidor. No cliente, `modularBlock` (`world/kit.js`) monta a caixa com o kit Modular Buildings na escala dos personagens (módulo de 4,8 m, andar de 3 m, porta de 2,4 m): fachada em toda a borda, térreo de loja ou de casa, andares de cima com janelas e sacadas, telhado com caixas de ar. Depois `bake` une as peças em uma malha por material, e a decoração do mapa inteiro também é unida em trechos de 40 m.
 
 ## server/ (simulação)

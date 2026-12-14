@@ -88,13 +88,16 @@ function frame(now) {
     if (alive && S.me) {
       const w = S.me[9][S.me[8]] || S.me[9][0], wd = WD[ORDER[w[0]]];
       if (firing && !S.wasFiring && w[1] === 0 && S.me[10] < 0) dryFire();
-      if (firing && w[1] > 0 && S.me[10] < 0 && !(pred.roll > 0)) {
+      if (!firing) S.semiLock = false;
+      if (firing && w[1] > 0 && S.me[10] < 0 && !(pred.roll > 0) && !(wd.semi && S.semiLock)) {
         if (!S.wasFiring) S.localCd = Math.min(S.localCd, 0);
         while (S.localCd <= 0) {
+          if (wd.semi) S.semiLock = true;
           S.localCd += wd.rate; S.lastShot = now; const s = Math.sin(S.aimAng), co = Math.cos(S.aimAng), mx2 = pred.x + .1 * co + (.2 + wd.len) * s, mz2 = pred.z - .1 * s + (.2 + wd.len) * co;
           muzzleFx(mx2, mz2, S.aimAng, wd.fx || 1); if (!wd.rocket) casingFx(pred.x, pred.z, S.aimAng, wd.shell); pf.position.set(mx2, 1.3, mz2); pf.intensity = 30 * (wd.fx || 1);
           gunSfx(ORDER[w[0]], 0, 0); S.shake = Math.min(1, S.shake + wd.shake); camKick.x -= s * wd.kick * 3; camKick.z -= co * wd.kick * 3; S.stress += 2; S.recoil = Math.min(.25, S.recoil + .06 + wd.kick * .3);
           if (noiseT <= 0) { noiseT = .45; ringFx(pred.x, pred.z, wd.noise || 16, .12, 0xffffff, .6); }
+          if (wd.semi) break;
         }
       } else S.localCd = Math.max(S.localCd, 0);
     }
@@ -137,7 +140,7 @@ function frame(now) {
     const n = alive ? nearInteract() : null, tip = $('tip');
     if (n) { const q = toScreen(n.x, (n.y ?? 2), n.z); tip.style.display = 'block'; tip.style.left = q[0] + 'px'; tip.style.top = q[1] + 'px'; tip.textContent = isTouch ? (n.touch ? n.touch + ' · ' : '') + n.t : (mode === 'pad' ? (n.pad || 'A') + ' · ' : (n.key || 'E') + ' · ') + n.t; } else tip.style.display = 'none';
     $('bRec').style.display = n && !n.key ? 'block' : 'none'; if (n) $('bRec').textContent = n.t;
-    exitMat.opacity = .25 + .15 * Math.sin(now / 250); const ee = $('ext'); if (S.maxSector >= 3) { const q = toScreen(S.EXIT.x, 2.5, S.EXIT.z); ee.style.display = 'block'; ee.style.left = q[0] + 'px'; ee.style.top = q[1] + 'px'; } else ee.style.display = 'none';
+    exitMat.opacity = .25 + .15 * Math.sin(now / 250); const ee = $('ext'); if (S.EXIT.z > -1e5 && S.maxSector >= (S.ZONEZ || []).length - 2) { const q = toScreen(S.EXIT.x, 2.5, S.EXIT.z); ee.style.display = 'block'; ee.style.left = q[0] + 'px'; ee.style.top = q[1] + 'px'; } else ee.style.display = 'none';
     drawArc(gTarget());
     const stn = $('stn');
     if (mine && alive) {

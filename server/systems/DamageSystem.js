@@ -15,7 +15,7 @@ export class DamageSystem {
     if (c.god || c.dead || (c.kind === 'player' && c.roll > 0)) return;   // rolando = invulnerável
     c.hp -= dmg; if (c.team === 'e') this.game.awareness.alert(c);
     c.x += dx * knock; c.z += dz * knock; collide(c, c.r, this.W.obs);
-    this.W.emit('h', c.id, r2(hx), r2(hz), r2(dx), r2(dz), src ? src.id : 0);
+    this.W.emit('h', c.id, r2(hx), r2(hz), r2(dx), r2(dz), src ? src.id : 0, Math.round(dmg));
     this.pauseRegen(c);
     if (c.hp <= 0) this.kill(c, dx, dz, src, force);
   }
