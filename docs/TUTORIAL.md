@@ -1,846 +1,1154 @@
-# Como fazer este jogo do zero
+# Fazendo um jogo do zero
 
-Um tutorial para quem já programa mas nunca fez um jogo. Ele segue o código deste repositório (um shooter top-down cooperativo em three.js com servidor Node), mas a ideia é que você consiga refazer tudo à mão entendendo **por que** cada peça existe. O foco principal é a **matemática** dos jogos: vetores, ângulos, raios, interpolação, integração, rotação, molas e restrições.
+Este tutorial é para quem já sabe programar, mas nunca fez um jogo. Vamos construir, passo a passo, um jogo de tiro visto de cima, parecido com o deste repositório. Cada passo resolve um problema que você acabou de ver acontecer. Nenhum conceito aparece antes da hora em que ele faz falta.
 
-Cada capítulo aponta o arquivo onde a ideia está implementada. Leia o capítulo, depois abra o arquivo: os comentários no código repetem a explicação no lugar exato.
-
-## Sumário
-
-1. [O que muda quando o programa é um jogo](#1-o-que-muda-quando-o-programa-é-um-jogo)
-2. [Espaço, vetores e ângulos](#2-espaço-vetores-e-ângulos)
-3. [Movimento: posição, velocidade e aceleração](#3-movimento-posição-velocidade-e-aceleração)
-4. [Interpolação: o canivete suíço](#4-interpolação-o-canivete-suíço)
-5. [Colisão](#5-colisão)
-6. [Raios: tiro, visão e mira](#6-raios-tiro-visão-e-mira)
-7. [Balística: granada com arco](#7-balística-granada-com-arco)
-8. [Aleatoriedade controlada](#8-aleatoriedade-controlada)
-9. [Armas, dano e ferimentos](#9-armas-dano-e-ferimentos)
-10. [Inteligência artificial](#10-inteligência-artificial)
-11. [Multiplayer: servidor autoritário, predição e interpolação](#11-multiplayer-servidor-autoritário-predição-e-interpolação)
-12. [Gráficos 3D: câmera, matrizes e projeção](#12-gráficos-3d-câmera-matrizes-e-projeção)
-13. [Rotação: Euler, matrizes de base e quaternions](#13-rotação-euler-matrizes-de-base-e-quaternions)
-14. [Animação procedural e cinemática inversa](#14-animação-procedural-e-cinemática-inversa)
-15. [Molas amortecidas: o tranco do tiro](#15-molas-amortecidas-o-tranco-do-tiro)
-16. [Ragdoll: física de Verlet com músculos](#16-ragdoll-física-de-verlet-com-músculos)
-17. [Efeitos, som e "juice"](#17-efeitos-som-e-juice)
-18. [Fase procedural](#18-fase-procedural)
-19. [Organizando o código como na indústria](#19-organizando-o-código-como-na-indústria)
-20. [Roteiro: construindo em etapas](#20-roteiro-construindo-em-etapas)
-21. [Glossário](#21-glossário)
+Você vai precisar só de um navegador e de um editor de texto. Até a Parte 5 tudo cabe num único arquivo HTML. Copie cada trecho, rode e veja o resultado antes de seguir.
 
 ---
 
-## 1. O que muda quando o programa é um jogo
+# Parte 1. O coração de um jogo
 
-Um programa comum espera um evento (clique, requisição), reage e volta a esperar. Um jogo **não espera**: ele roda um laço dezenas de vezes por segundo, mesmo que ninguém aperte nada, porque o mundo continua andando (inimigos se mexem, granadas caem, a fumaça sobe).
+## 1.1 Um programa que não espera
 
+A maioria dos programas que você já escreveu fica parada esperando alguma coisa. Um site espera um clique. Um servidor espera uma requisição. Quando ela chega, o programa reage e volta a esperar.
+
+Um jogo é diferente. Mesmo que você não toque em nada, o mundo continua: o inimigo anda, a fumaça sobe, a granada cai. Então o jogo não pode ficar parado esperando. Ele faz a mesma coisa várias vezes por segundo, sem parar:
+
+1. vê o que o jogador está apertando;
+2. atualiza o mundo (move as coisas, aplica as regras);
+3. desenha o mundo na tela.
+
+E volta ao passo 1. Isso se chama **game loop** (laço do jogo). Cada volta desse laço é um **quadro** (*frame*). Quando dizem que um jogo roda a "60 FPS" (*frames per second*), quer dizer que esse laço dá 60 voltas por segundo.
+
+Por que tantas? Porque o olho humano vê uma sequência rápida de imagens paradas como movimento. É o mesmo truque do cinema. Com menos de uns 25 quadros por segundo, o movimento começa a parecer travado.
+
+## 1.2 Uma tela para desenhar
+
+O navegador tem um elemento chamado `canvas`: um retângulo onde você pode desenhar o que quiser com JavaScript. Crie um arquivo `jogo.html`:
+
+```html
+<!doctype html>
+<canvas id="tela" width="800" height="600" style="background:#222"></canvas>
+<script>
+  const tela = document.getElementById('tela');
+  const pincel = tela.getContext('2d');
+
+  pincel.fillStyle = 'orange';
+  pincel.fillRect(100, 50, 40, 40);   // x, y, largura, altura
+</script>
 ```
-enquanto o jogo roda:
-    ler entradas (teclado, mouse, controle, rede)
-    atualizar o mundo em dt segundos   ← "update" ou "tick"
-    desenhar o mundo                   ← "render"
+
+Abra no navegador. Aparece um quadrado laranja. Ele está a 100 pixels da esquerda e 50 pixels do **topo**. Repare: no canvas, o y cresce **para baixo**. O ponto (0, 0) é o canto de cima à esquerda. Isso é comum em telas de computador e vai importar mais adiante.
+
+Esse quadrado vai ser o nosso personagem.
+
+## 1.3 O laço de verdade
+
+Para o quadrado se mexer, precisamos redesenhar a tela várias vezes por segundo. O navegador tem uma função feita para isso: `requestAnimationFrame(funcao)`. Ela pede ao navegador: "chame esta função antes de desenhar a próxima imagem na tela". O navegador desenha a tela no ritmo do monitor (60 vezes por segundo num monitor comum), então nossa função vai ser chamada nesse ritmo.
+
+```html
+<script>
+  const tela = document.getElementById('tela');
+  const pincel = tela.getContext('2d');
+
+  let x = 100;
+
+  function quadro() {
+    x = x + 2;                          // atualiza
+
+    pincel.fillStyle = 'orange';        // desenha
+    pincel.fillRect(x, 50, 40, 40);
+
+    requestAnimationFrame(quadro);      // pede o próximo quadro
+  }
+  requestAnimationFrame(quadro);
+</script>
 ```
 
-### O tempo entre quadros (dt)
+Rode. O quadrado anda para a direita... deixando um rastro laranja. Por quê? Porque o canvas não apaga nada sozinho. Cada quadro pinta um quadrado novo por cima do desenho anterior.
 
-Cada volta do laço leva um tempo diferente (um quadro pesado demora mais). Se você mover um personagem "2 unidades por quadro", ele anda mais rápido num computador rápido. A regra de ouro:
-
-> Tudo que muda com o tempo é multiplicado por `dt` (segundos desde o último quadro).
-
-`x += velocidade * dt` dá metros por segundo, não metros por quadro. Em todo o código você vai ver `* dt`.
-
-### Passo fixo no servidor
-
-O servidor (`server/index.js`) não usa `dt` variável. Ele usa **passo fixo** de 1/30 s:
+A solução é simples: no começo de cada quadro, apagar tudo e desenhar o mundo inteiro de novo.
 
 ```js
-acc += tempoRealQuePassou;          // acumula
-while (acc >= 1/30) {               // gasta em fatias iguais
-  acc -= 1/30;
-  game.tick(1/30);
+function quadro() {
+  x = x + 2;
+
+  pincel.clearRect(0, 0, tela.width, tela.height);   // apaga tudo
+  pincel.fillStyle = 'orange';
+  pincel.fillRect(x, 50, 40, 40);
+
+  requestAnimationFrame(quadro);
 }
 ```
 
-Por quê? Física com passo variável dá resultados diferentes conforme a máquina. Com passo fixo, a mesma sequência de entradas dá sempre o mesmo resultado, e isso é essencial para o cliente conseguir prever o próprio movimento (capítulo 11). Passo grande demais também atravessa paredes (o personagem "pula" por cima da parede entre um passo e outro), então passo fixo e pequeno é mais seguro. O teto de 0,25 s no acumulador evita a **espiral da morte**: se o servidor travar 3 segundos, ele não tenta simular os 90 passos atrasados de uma vez.
+Agora o quadrado anda limpo. Pode parecer desperdício redesenhar tudo 60 vezes por segundo, mas é assim que praticamente todo jogo funciona. Calcular "só o que mudou" é mais complicado e quase nunca compensa.
 
-O cliente desenha com `dt` variável (o `requestAnimationFrame` do navegador), porque desenhar não precisa ser determinístico.
+## 1.4 Separando atualizar de desenhar
 
-### Unidades
+Antes de crescer, vamos organizar. O laço tem duas responsabilidades diferentes, então vamos dar uma função para cada:
 
-Escolha uma unidade e seja fiel a ela. Aqui **1 unidade = 1 metro**, tempo em **segundos** e ângulos em **radianos**. O personagem tem 1,86 m de altura, anda a 4,3 m/s e a gravidade é 20 m/s² (mais forte que a real, 9,8, porque em jogo a queda real parece lenta e "flutuante").
+```js
+const jogador = { x: 100, y: 250 };
 
----
+function atualizar() {
+  jogador.x = jogador.x + 2;
+}
 
-## 2. Espaço, vetores e ângulos
+function desenhar() {
+  pincel.clearRect(0, 0, tela.width, tela.height);
+  pincel.fillStyle = 'orange';
+  pincel.fillRect(jogador.x, jogador.y, 40, 40);
+}
 
-Arquivo: `shared/math.js`.
+function quadro() {
+  atualizar();
+  desenhar();
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+```
 
-### Eixos
+Também colocamos a posição dentro de um objeto `jogador`. Isso é o **estado do jogo**: os números que descrevem o mundo naquele instante. `atualizar` muda o estado. `desenhar` só lê o estado e mostra. Essa separação vai ser muito útil: lá na frente, quando o jogo tiver um servidor, o servidor vai rodar só o `atualizar` e cada jogador vai rodar só o `desenhar`.
 
-O three.js usa **y para cima**. O chão é o plano **x-z**. Este jogo é top-down: quase tudo (movimento, colisão, tiros) é calculado em 2D no plano x-z, e a altura y só entra quando precisa (subir num caixote, altura do tiro no corpo). Pensar em 2D deixa tudo mais simples e mais rápido.
+## 1.5 Lendo o teclado
 
-### Vetores
+Queremos mover o quadrado com as setas (ou WASD). O navegador avisa quando uma tecla é apertada (`keydown`) e solta (`keyup`). A primeira ideia costuma ser mover o personagem dentro do aviso:
 
-Um vetor é um par (ou trio) de números com dois usos:
+```js
+// primeira ideia (não faça assim)
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') jogador.x += 10;
+});
+```
 
-- **posição**: onde algo está, `(x, z)`;
-- **direção/deslocamento**: para onde e quanto, `(dx, dz)`.
+Teste e segure a seta. O quadrado anda um pouco, para, e depois de meio segundo começa a andar aos trancos. Isso é a **repetição automática** do teclado, a mesma que acontece quando você segura uma letra num editor de texto. Além disso, se você segurar duas teclas, uma delas para de repetir. Não serve para jogo.
 
-As operações que você vai usar o tempo todo:
+O jeito certo é separar as duas coisas. Os avisos do teclado só **anotam** quais teclas estão apertadas agora. O `atualizar`, que roda todo quadro, **consulta** essa anotação:
 
-| Operação | Fórmula | Para que serve |
+```js
+const apertadas = {};
+addEventListener('keydown', e => { apertadas[e.code] = true; });
+addEventListener('keyup',   e => { apertadas[e.code] = false; });
+
+function atualizar() {
+  if (apertadas.ArrowRight || apertadas.KeyD) jogador.x += 3;
+  if (apertadas.ArrowLeft  || apertadas.KeyA) jogador.x -= 3;
+  if (apertadas.ArrowDown  || apertadas.KeyS) jogador.y += 3;
+  if (apertadas.ArrowUp    || apertadas.KeyW) jogador.y -= 3;
+}
+```
+
+(`e.code` é o nome da tecla física, como `KeyW`. Usamos ele em vez de `e.key` porque `e.key` muda com o layout do teclado e com o Shift.)
+
+Agora o movimento é liso, começa na hora e funciona com várias teclas ao mesmo tempo. Repare que para subir na tela diminuímos o y, porque no canvas o y cresce para baixo.
+
+Você tem um jogo mínimo: um personagem que anda. No código deste repositório, essa parte fica em `public/js/input/input.js` (teclado, mouse, toque e controle) e o laço principal em `public/js/main.js`.
+
+## 1.6 O problema escondido: a velocidade depende do computador
+
+Nosso personagem anda 3 pixels por quadro. Parece razoável. Mas quantos quadros acontecem por segundo? Depende do monitor de quem está jogando:
+
+| Monitor | Quadros por segundo | Pixels andados em 1 segundo |
 |---|---|---|
-| Soma | `(ax+bx, az+bz)` | mover: posição + deslocamento |
-| Diferença | `(bx−ax, bz−az)` | vetor que vai de A até B |
-| Escala | `(k·x, k·z)` | aumentar ou diminuir |
-| Comprimento | `√(x² + z²)` = `Math.hypot(x, z)` | distância |
-| Normalizar | `(x/L, z/L)` | só a direção, comprimento 1 |
-| Produto escalar | `ax·bx + az·bz` | "quanto A aponta na direção de B" |
-| Perpendicular | `(−z, x)` | girar 90°, "para o lado" |
+| comum | 60 | 3 × 60 = **180** |
+| gamer | 144 | 3 × 144 = **432** |
+| celular economizando bateria | 30 | 3 × 30 = **90** |
 
-#### Normalizar
+O mesmo jogo roda quase cinco vezes mais rápido num monitor do que no outro. Num jogo multiplayer, quem tem o monitor melhor corre mais. E mesmo no mesmo computador, se um quadro demorar mais (porque o navegador estava ocupado), o personagem anda menos naquele instante e o movimento fica irregular.
 
-Se o jogador aperta W e D ao mesmo tempo, a entrada é `(1, 1)`, que tem comprimento √2 ≈ 1,41. Sem normalizar, andar na diagonal seria 41% mais rápido. Por isso `move()` em `shared/physics.js` divide pelo comprimento quando ele passa de 1.
+Você pode simular o problema: troque `requestAnimationFrame(quadro)` por `setTimeout(quadro, 1000 / 30)` (30 quadros por segundo) e depois por `setTimeout(quadro, 1000 / 120)`. O quadrado muda de velocidade.
 
-#### Produto escalar (dot product)
+### A causa
 
-`a · b = |a| |b| cos θ`, onde θ é o ângulo entre eles. Com vetores de comprimento 1, o produto escalar **é** o cosseno do ângulo:
+Escrevemos a velocidade em **pixels por quadro**. Mas o jogador não percebe quadros, ele percebe **tempo**. O que queremos dizer é "o personagem anda 180 pixels por segundo", não importa quantos quadros caibam nesse segundo.
 
-- 1: mesma direção;
-- 0: perpendiculares;
-- −1: opostos.
+### A solução: medir o tempo de cada quadro
 
-Ele também **projeta**: `(P − A) · d` (com `d` unitário) diz quanto o ponto P está "à frente" de A ao longo de `d`. A supressão (`CombatSystem.suppress`) usa isso para saber se um inimigo está ao longo do caminho da bala:
+Se a cada quadro soubermos quanto tempo passou desde o anterior, basta andar a velocidade multiplicada por esse tempo:
+
+```
+distância = velocidade × tempo
+```
+
+É a mesma conta de física da escola. Esse tempo entre um quadro e outro é tão usado em jogos que tem um nome curto: **dt** (delta tempo, "diferença de tempo"), sempre em segundos.
+
+O `requestAnimationFrame` entrega para a nossa função o momento atual em milissegundos. Guardamos o momento do quadro anterior e subtraímos:
 
 ```js
-const t = (e.x - mx) * dx + (e.z - mz) * dz;          // quanto ao longo da bala
-const lado = Math.abs((e.x - mx) * dz - (e.z - mz) * dx); // distância até a linha da bala
+let anterior = performance.now();
+
+function quadro(agora) {
+  const dt = (agora - anterior) / 1000;   // em segundos
+  anterior = agora;
+
+  atualizar(dt);
+  desenhar();
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+
+const VELOCIDADE = 180;   // pixels por SEGUNDO
+
+function atualizar(dt) {
+  if (apertadas.KeyD) jogador.x += VELOCIDADE * dt;
+  if (apertadas.KeyA) jogador.x -= VELOCIDADE * dt;
+  if (apertadas.KeyS) jogador.y += VELOCIDADE * dt;
+  if (apertadas.KeyW) jogador.y -= VELOCIDADE * dt;
+}
 ```
 
-A segunda linha é o "produto vetorial 2D" (`ax·bz − az·bx`), que dá a distância perpendicular até a linha (com sinal: esquerda ou direita).
+Vamos conferir a tabela de novo:
 
-#### Perpendicular
+| Monitor | dt de cada quadro | Por quadro | Por segundo |
+|---|---|---|---|
+| 60 FPS | 1/60 = 0,0167 s | 180 × 0,0167 = 3 px | 3 × 60 = **180** |
+| 144 FPS | 1/144 = 0,0069 s | 180 × 0,0069 = 1,25 px | 1,25 × 144 = **180** |
+| 30 FPS | 1/30 = 0,0333 s | 180 × 0,0333 = 6 px | 6 × 30 = **180** |
 
-Girar `(x, z)` 90° é trocar as coordenadas e inverter uma: `(−z, x)` ou `(z, −x)`. O flanco da IA (`server/ai/Tactics.js`) pega a direção até o alvo e anda para o lado assim. O "strafe" (andar de lado enquanto atira) também.
+Agora todo mundo anda 180 pixels por segundo. Quem tem mais quadros só vê o movimento mais liso, em passos menores.
 
-### Ângulos
+Essa é a regra mais importante deste tutorial:
 
-O jogo guarda para onde cada personagem olha como **um ângulo** `ang`. A direção correspondente é:
+> Tudo que muda com o tempo é multiplicado por `dt`.
 
-```
-dx = sin(ang),  dz = cos(ang)
-```
+Você vai ver `* dt` em centenas de lugares no código do jogo.
 
-(O "zero" é o eixo +z. Por isso é `sin` no x e `cos` no z, ao contrário do que se aprende na escola.)
+### Um cuidado: quadros enormes
 
-Para ir do vetor ao ângulo, use `Math.atan2(dx, dz)`. O `atan2` resolve a ambiguidade do `atan` comum: ele olha o sinal dos dois argumentos e devolve o ângulo no quadrante certo, de −π a π.
+Se o jogador trocar de aba, o navegador pausa o `requestAnimationFrame`. Quando ele volta, o primeiro `dt` pode ser de 30 segundos, e o personagem atravessaria o mapa inteiro de uma vez. Por isso limitamos o dt:
 
 ```js
-// para onde o inimigo deve olhar para mirar no jogador
-const alvo = Math.atan2(jogador.x - e.x, jogador.z - e.z);
+const dt = Math.min((agora - anterior) / 1000, 0.1);   // no máximo 0,1 s
 ```
 
-#### A volta do ângulo
+O jogo fica um instante em câmera lenta em vez de dar um salto. É um bom acordo.
 
-Ângulos dão a volta: 350° e 10° estão a 20° de distância. Se você fizer `alvo − atual` direto, um personagem olhando para 350° que quer olhar para 10° giraria 340° pelo lado errado. `angDiff` resolve isso devolvendo sempre a menor diferença, entre −π e π:
+---
+
+# Parte 2. Movimento que parece bom
+
+## 2.1 A diagonal mais rápida
+
+Teste segurar W e D ao mesmo tempo. O personagem anda na diagonal. Agora compare, com um cronômetro ou só no olho, quanto tempo ele leva para cruzar a tela na diagonal e na reta. Na diagonal ele é mais rápido. Por quê?
+
+Num segundo, ele andou 180 pixels para a direita **e** 180 para cima. A distância de verdade que ele percorreu é a hipotenusa desse triângulo:
+
+```
+          180
+     ┌──────────●
+     │        ╱
+ 180 │      ╱   distância = √(180² + 180²) ≈ 255
+     │    ╱
+     │  ╱
+     ●
+```
+
+Pelo teorema de Pitágoras, √(180² + 180²) ≈ 255. Ele anda 41% mais rápido na diagonal. Em muitos jogos antigos isso era um truque conhecido: correr na diagonal para fugir mais rápido.
+
+### Pensando em direção e velocidade separadas
+
+O erro foi tratar cada tecla como um movimento independente. O certo é pensar em duas coisas separadas:
+
+1. **para onde** o jogador quer ir (a direção);
+2. **quão rápido** ele anda (a velocidade, que é sempre 180).
+
+Para guardar uma direção, usamos um par de números `(x, y)`: quanto ela aponta para a direita e quanto aponta para baixo. Um par assim é um **vetor**. Pense nele como uma seta: começa na origem e termina no ponto `(x, y)`.
 
 ```js
-angDiff = (a, b) => ((a - b + π) % 2π + 2π) % 2π - π
+let dx = 0, dy = 0;
+if (apertadas.KeyD) dx += 1;
+if (apertadas.KeyA) dx -= 1;
+if (apertadas.KeyS) dy += 1;
+if (apertadas.KeyW) dy -= 1;
 ```
 
-O `+ 2π) % 2π` existe porque o `%` do JavaScript devolve resto negativo para números negativos.
+Só D apertado dá `(1, 0)`. W e D dão `(1, −1)`. O problema está aí: o **comprimento** da seta `(1, 0)` é 1, mas o da seta `(1, −1)` é √(1² + 1²) ≈ 1,41.
 
-#### Girar aos poucos
+O comprimento de um vetor é calculado com Pitágoras: `√(x² + y²)`. Em JavaScript, `Math.hypot(x, y)` faz exatamente essa conta.
 
-`turn(a, b, k)` gira `a` em direção a `b`, mas no máximo `k` radianos. Com `k = velocidadeDeGiro * dt`, o inimigo vira a mira numa velocidade realista em vez de "teleportar" a mira no jogador. É o que deixa a IA justa.
+### Normalizar
 
----
-
-## 3. Movimento: posição, velocidade e aceleração
-
-Arquivos: `shared/movement.js`, `shared/physics.js`.
-
-### Integração de Euler
-
-O mundo do jogo é uma simulação de física bem simplificada. A cada passo:
-
-```
-velocidade += aceleração * dt
-posição    += velocidade * dt
-```
-
-Isso se chama **integração de Euler semi-implícita** (atualiza a velocidade primeiro e usa a velocidade nova na posição). É a forma mais simples e estável o bastante para passos pequenos. A gravidade em `vstep()` é exatamente isso: `vy -= G * dt; y += vy * dt`.
-
-### Inércia sem perder resposta: o lerp exponencial
-
-Um personagem que para e arranca instantaneamente parece um cursor de mouse. Um que acelera devagar demais parece um sabonete. A solução é aproximar a velocidade atual da velocidade desejada a cada passo:
+Queremos só a direção, com comprimento sempre 1. Para isso dividimos cada parte pelo comprimento. Isso se chama **normalizar** o vetor:
 
 ```js
-k = 1 - Math.exp(-ACC * dt);
-v += (alvo - v) * k;
+const comprimento = Math.hypot(dx, dy);
+if (comprimento > 0) {        // sem tecla apertada, não divide por zero
+  dx = dx / comprimento;
+  dy = dy / comprimento;
+}
+jogador.x += dx * VELOCIDADE * dt;
+jogador.y += dy * VELOCIDADE * dt;
 ```
 
-Isso é um **lerp exponencial**: a cada passo a velocidade percorre uma fração `k` do caminho que falta. Por que `1 − e^(−taxa·dt)` e não uma fração fixa como 0,2? Porque com fração fixa o resultado depende da taxa de quadros: a 144 FPS a fração é aplicada 144 vezes por segundo, a 30 FPS só 30. Com a exponencial, dois passos de `dt/2` dão exatamente o mesmo resultado que um passo de `dt` (propriedade `e^(a+b) = e^a · e^b`). A "taxa" (`ACC = 30`, `DEC = 26`) é a rigidez: quanto maior, mais rápido chega ao alvo.
+`(1, −1)` vira `(0,707, −0,707)`, que tem comprimento 1. Agora a diagonal tem a mesma velocidade da reta.
 
-Você vai encontrar essa mesma fórmula na câmera, na inclinação do corpo, na suavização da velocidade das animações e no `damp()` de `avatar.js`. É provavelmente a linha de código mais útil em jogos.
+Um vetor de comprimento 1 é chamado de **vetor unitário**. Ele é muito útil porque, multiplicado por um número, dá um deslocamento exatamente desse tamanho na direção certa.
 
-### Estados de movimento
+No jogo, isso acontece em `move()` (`shared/physics.js`) e em `stepPlayer()` (`shared/movement.js`). Lá só dividimos quando o comprimento passa de 1: um analógico de controle empurrado até a metade deve andar devagar, e normalizar sempre estragaria isso.
 
-O movimento do jogador é uma pequena **máquina de estados**: normal, correndo, agachado, rolando, escalando, deslizando, caído. Cada estado muda a velocidade-alvo ou toma o controle (rolar e escalar ignoram a entrada por alguns décimos de segundo). Estamina é um número de 0 a 1 que a corrida gasta e o descanso recupera.
+## 2.2 Dando peso ao personagem
 
-### Escalar com smoothstep
+Solte as teclas. O personagem para instantaneamente. Aperte de novo e ele já sai na velocidade máxima. Parece um cursor de mouse, não uma pessoa. Corpos de verdade têm peso: levam um instante para acelerar e para frear.
 
-Ao escalar um caixote, o personagem vai do ponto A ao ponto B em 0,42 s. Andar com velocidade constante (interpolação linear) parece robótico. Usa-se a curva **smoothstep**:
-
-```
-e = k² (3 − 2k)       (k de 0 a 1)
-```
-
-Ela começa e termina com velocidade zero (a derivada é 0 em k = 0 e k = 1), como um movimento humano. A altura ainda soma `sin(k·π) · 0,35`, que é meia onda: sobe e desce, o "pulinho" por cima do obstáculo.
-
----
-
-## 4. Interpolação: o canivete suíço
-
-Interpolar é achar um valor entre dois. A **interpolação linear** (lerp) é:
-
-```
-lerp(a, b, t) = a + (b − a) · t       (t = 0 dá a, t = 1 dá b)
-```
-
-E o caminho inverso, descobrir o `t` de um valor `v` entre `a` e `b`:
-
-```
-t = (v − a) / (b − a)
-```
-
-Onde o lerp aparece neste jogo:
-
-- **altura de uma escada** (`topAt`): t é a posição dentro da caixa ao longo do eixo da escada, altura = t × altura total;
-- **altura da bala** ao cruzar um obstáculo: t é a fração do caminho, altura = peito do atirador + (altura mirada − peito) × t;
-- **queda de dano** com a distância (`falloff` em `shared/weapons.js`): 100% até `r0`, cai linearmente até `fall` em `r1`, e fica ali. Isso é uma **interpolação linear por partes**;
-- **outros jogadores na tela** (capítulo 11): posição entre dois pacotes da rede;
-- **mistura de poses** (capítulo 16): do ragdoll para a pose de caído.
-
-As variações com curva (smoothstep, `1 − (1−k)³` em `deadPose`, exponencial) mudam só **como** t avança, para dar peso e naturalidade.
-
----
-
-## 5. Colisão
-
-Arquivo: `shared/physics.js`.
-
-### Escolha formas simples
-
-Detectar colisão entre formas arbitrárias é caro e complicado. Este jogo usa só duas formas:
-
-- **personagem = círculo** (raio 0,42 m) visto de cima;
-- **cenário = caixa alinhada aos eixos** (AABB, *axis-aligned bounding box*): centro `(x, z)`, largura `w`, profundidade `d`, base `y0`, topo `h`.
-
-Um carro, uma parede, um caixote e um prédio são todos caixas. O modelo 3D bonito é só a aparência; a colisão é a caixa. Isso é o padrão da indústria: **a forma de colisão é separada e mais simples que a forma visual**.
-
-### Ponto mais próximo de uma caixa
-
-Para saber se um círculo encosta numa caixa, ache o ponto da caixa mais próximo do centro do círculo. Basta "prender" (clamp) cada coordenada aos limites da caixa:
+Até agora, a velocidade era decidida do zero a cada quadro. Para ter peso, o personagem precisa **lembrar** a velocidade que tinha e mudar aos poucos. Vamos guardar a velocidade no estado:
 
 ```js
-cx = clamp(p.x, o.x - w/2, o.x + w/2);
-cz = clamp(p.z, o.z - d/2, o.z + d/2);
+const jogador = { x: 100, y: 250, vx: 0, vy: 0 };
 ```
 
-Se a distância de `p` até `(cx, cz)` é menor que o raio, há colisão.
+`vx` e `vy` formam o vetor velocidade. A velocidade que o jogador **quer** é a direção das teclas vezes 180. A velocidade **atual** vai se aproximando dela.
 
-### Resolução por penetração (e por que você desliza na parede)
-
-Detectar não basta: é preciso corrigir. A técnica usada é deixar o personagem se mover livremente e, se ele entrou numa caixa, empurrá-lo para fora pelo caminho mais curto:
+### Primeira tentativa: chegar um pouco mais perto a cada quadro
 
 ```js
-d = distância(p, pontoMaisProximo)
-empurrão = (r − d) na direção (p − pontoMaisProximo)
+// tentativa (tem um problema)
+const queroX = dx * VELOCIDADE, queroY = dy * VELOCIDADE;
+jogador.vx += (queroX - jogador.vx) * 0.2;   // anda 20% do que falta
+jogador.vy += (queroY - jogador.vy) * 0.2;
+jogador.x += jogador.vx * dt;
+jogador.y += jogador.vy * dt;
 ```
 
-O vetor `(p − pontoMaisProximo)` é a **normal** da superfície naquele ponto (aponta para fora da parede). Empurrar só ao longo da normal cancela apenas a parte do movimento que entra na parede; a parte paralela continua. Resultado: andar na diagonal contra uma parede faz o personagem **deslizar** ao longo dela, como em qualquer jogo bom. Se você zerasse a velocidade inteira, ele "grudaria".
+`(queroX − vx)` é quanto falta. Andar 20% do que falta a cada quadro faz a velocidade se aproximar rápido no começo e devagar no fim, que parece natural.
 
-O caso especial: se o centro está **dentro** da caixa, a distância é 0 e não há direção. Aí ele sai pelo lado mais próximo (o menor dos quatro recuos).
+Mas repare: o 0,2 é aplicado **por quadro**. É o mesmo problema da Parte 1 voltando. A 144 FPS, os 20% acontecem 144 vezes por segundo e o personagem responde muito mais rápido do que a 30 FPS. Precisamos de um número que dependa do dt.
 
-### Personagem contra personagem
+### A versão correta
 
-Dois círculos se sobrepõem se a distância entre os centros é menor que a soma dos raios. `Game.separate()` empurra cada um metade da sobreposição na direção que os separa. É O(n²) (cada par), aceitável para poucas centenas de personagens; para milhares você dividiria o mapa em células (*spatial hashing*).
+Quanto da distância **sobra** depois de um quadro? 80% (sobra 0,8). Depois de dois quadros, sobra 0,8 × 0,8 = 0,64. Depois de n quadros, 0,8ⁿ. Isso é uma curva exponencial. Para ela depender do tempo e não dos quadros, escrevemos a sobra assim:
 
-### Altura: degraus, caixotes e mezaninos
+```
+sobra = e^(−taxa × dt)
+```
 
-Para o top-down ter verticalidade, cada caixa tem base e topo, e o personagem tem altura `y`:
+O `e` é o número de Euler (2,718...), e `Math.exp(x)` calcula `e^x`. Por que essa forma funciona? Porque `e^(a + b) = e^a × e^b`. Dois quadros de meio dt deixam a mesma sobra que um quadro de dt inteiro:
 
-- uma caixa só bloqueia quem está na faixa entre o joelho e a cabeça (`blocksAt`);
-- o que está abaixo do joelho vira **chão** (`groundAt` devolve o topo mais alto alcançável com um passo);
-- quem está mais alto que o chão cai com gravidade (`vstep`).
+```
+e^(−taxa × dt/2) × e^(−taxa × dt/2) = e^(−taxa × dt)
+```
 
-Com três funções curtas você ganha escadas, mezaninos, cima de carro e caixotes escaláveis.
+Ou seja, não importa em quantos pedaços o segundo foi dividido: o resultado é o mesmo. O código fica:
+
+```js
+const ACELERACAO = 12;   // quanto maior, mais rápido chega na velocidade desejada
+const k = 1 - Math.exp(-ACELERACAO * dt);   // fração do caminho percorrida neste quadro
+jogador.vx += (queroX - jogador.vx) * k;
+jogador.vy += (queroY - jogador.vy) * k;
+jogador.x += jogador.vx * dt;
+jogador.y += jogador.vy * dt;
+```
+
+Teste com taxas diferentes: 4 parece um carro pesado, 40 parece quase instantâneo. O jogo usa 30 para acelerar e 26 para frear: responde rápido, mas tem um fiozinho de peso.
+
+Essa fórmula, `valor += (alvo − valor) × (1 − e^(−taxa × dt))`, é provavelmente a linha mais útil em jogos. Vamos usar de novo para a câmera, para o giro do corpo, para suavizar números na tela. Quando quiser que algo "chegue suavemente" em outro valor, é ela.
+
+### O que acabamos de fazer tem nome
+
+Guardamos posição e velocidade, e a cada quadro mudamos a velocidade e depois a posição:
+
+```
+velocidade += mudança × dt
+posição    += velocidade × dt
+```
+
+Isso é uma **integração numérica**: a forma de simular física em passos pequenos. Essa versão (primeiro a velocidade, depois a posição usando a velocidade nova) se chama **Euler semi-implícito**. A gravidade vai funcionar exatamente assim mais adiante.
+
+## 2.3 Metros em vez de pixels
+
+Até agora, a posição do personagem está em pixels da tela. Isso vai dar problema: se a tela for maior, o mundo fica maior? Se quisermos aproximar a câmera, todo o jogo muda de tamanho?
+
+Separe o **mundo** da **tela**. O mundo tem suas próprias unidades. Este jogo usa **metros**: o personagem tem 1,86 m de altura e anda a 4,3 m/s. Na hora de desenhar, convertemos metros em pixels com uma escala:
+
+```js
+const PIXELS_POR_METRO = 40;
+const jogador = { x: 2, y: 3, vx: 0, vy: 0 };   // metros
+const VELOCIDADE = 4.3;                         // metros por segundo
+
+function desenhar() {
+  pincel.clearRect(0, 0, tela.width, tela.height);
+  const px = jogador.x * PIXELS_POR_METRO, py = jogador.y * PIXELS_POR_METRO;
+  pincel.fillStyle = 'orange';
+  pincel.beginPath();
+  pincel.arc(px, py, 0.42 * PIXELS_POR_METRO, 0, Math.PI * 2);   // círculo de 42 cm de raio
+  pincel.fill();
+}
+```
+
+Trocamos o quadrado por um círculo de 42 cm de raio. É assim que o jogo enxerga cada personagem quando olha de cima: um círculo. Vai ser importante para a colisão.
+
+### Uma câmera que segue o jogador
+
+Se o mundo for maior que a tela, o personagem sai dela. Uma **câmera** é só um ponto do mundo que deve aparecer no centro da tela. Para desenhar, subtraímos a posição da câmera de tudo:
+
+```js
+const camera = { x: 0, y: 0 };
+
+function paraTela(x, y) {
+  return [
+    (x - camera.x) * PIXELS_POR_METRO + tela.width / 2,
+    (y - camera.y) * PIXELS_POR_METRO + tela.height / 2,
+  ];
+}
+```
+
+Se a câmera estiver exatamente no jogador, ele fica sempre no centro e o mundo desliza em volta. Para a câmera não ficar dura, usamos a fórmula da seção anterior:
+
+```js
+const k = 1 - Math.exp(-4 * dt);
+camera.x += (jogador.x - camera.x) * k;
+camera.y += (jogador.y - camera.y) * k;
+```
+
+A câmera agora persegue o jogador com um pequeno atraso elástico. No jogo, ela também se adianta na direção em que você mira, para mostrar mais do que está à sua frente (`main.js`).
 
 ---
 
-## 6. Raios: tiro, visão e mira
+# Parte 3. Mirar e atirar
 
-Um **raio** é uma semirreta: origem + t × direção. Com direção de comprimento 1, `t` é a distância em metros. Raios respondem "o que eu acerto se for reto daqui?", e isso serve para bala, linha de visão, "tem parede atrás?" e mira do mouse.
+## 3.1 De onde o mouse está para o mundo
 
-### Raio contra caixa: o método das placas
+O mouse entrega a posição em pixels da tela. Para saber onde ele aponta no mundo, fazemos a conta de `paraTela` ao contrário:
 
-Arquivo: `shared/math.js`, `rayBox`.
+```js
+const mouse = { x: 0, y: 0 };
+addEventListener('mousemove', e => {
+  const r = tela.getBoundingClientRect();
+  mouse.x = e.clientX - r.left;
+  mouse.y = e.clientY - r.top;
+});
 
-Em cada eixo, a caixa é uma faixa entre `mn` e `mx`. O raio cruza essa faixa entre dois valores de t, que saem de resolver uma equação de 1º grau:
-
-```
-origem + t · dir = mn   →   t = (mn − origem) / dir
-origem + t · dir = mx   →   t = (mx − origem) / dir
-```
-
-O raio está dentro da caixa quando está dentro das faixas de **todos** os eixos ao mesmo tempo. Então:
-
-- entrada = o **maior** dos tempos de entrada;
-- saída = o **menor** dos tempos de saída;
-- se entrada > saída, as faixas não se sobrepõem: o raio passou ao lado.
-
-```
-      z
-      │      ┌───────┐
-      │      │ caixa │
-  ────┼──────┼───────┼──── faixa em z
-      │   ●──┼───────┼──→ raio
-      │      └───────┘
-           faixa em x
+function paraMundo(px, py) {
+  return [
+    (px - tela.width / 2) / PIXELS_POR_METRO + camera.x,
+    (py - tela.height / 2) / PIXELS_POR_METRO + camera.y,
+  ];
+}
 ```
 
-### Raio contra círculo: equação do 2º grau
+## 3.2 Um ângulo para a mira
 
-Arquivo: `shared/math.js`, `rayCircle`.
+Queremos que o personagem olhe para o mouse. Precisamos guardar "para onde ele olha". Poderíamos guardar um vetor, mas um único número é mais prático: um **ângulo**.
 
-Substitua o ponto do raio `P = O + t·D` na equação do círculo `|P − C|² = r²`:
+### Ângulos em radianos
 
-```
-|O + tD − C|² = r²
-t² (D·D) + 2t (F·D) + (F·F − r²) = 0       com F = O − C
-```
+Jogos (e quase toda linguagem de programação) medem ângulos em **radianos**, não em graus. Uma volta inteira são 2π radianos (≈ 6,28). Meia volta, π. Um quarto de volta, π/2. Por que radianos? Porque as funções `Math.sin` e `Math.cos` usam radianos, e as contas ficam mais simples. Para converter: `radianos = graus × π / 180`.
 
-Como `|D| = 1`, `D·D = 1`. É Bhaskara com `a = 1`, `b' = F·D` e `c = F·F − r²`:
+### Seno e cosseno: de ângulo para direção
 
-```
-Δ = b'² − c
-t = −b' − √Δ      (a raiz menor: o ponto onde o raio ENTRA no círculo)
-```
-
-Se `Δ < 0`, não há raiz real: o raio não encosta no círculo. Se `c < 0`, a origem já está dentro.
-
-### A bala
-
-Arquivo: `server/systems/CombatSystem.js`.
-
-Um tiro é um raio. O servidor:
-
-1. sorteia um pequeno desvio no ângulo (dispersão da arma);
-2. testa o raio contra todos os personagens que podem ser atingidos (círculos) e guarda o mais perto;
-3. testa contra os props (caixas) só até aquela distância; se um prop bloqueia antes, a bala para nele;
-4. a altura importa: a bala sai do peito de quem atira e vai até a altura mirada no alvo; um caixote só bloqueia se a altura da bala naquele ponto (interpolação, capítulo 4) está dentro da altura do caixote.
-
-Balas "instantâneas" assim chamam-se **hitscan**. O cliente ainda desenha um projétil viajando (`gunFx.js`), mas o resultado já foi decidido. Armas que perfuram repetem o raio a partir do ponto atingido, ignorando quem já foi acertado. A escopeta são 9 raios com dispersão grande.
-
-### Linha de visão
-
-Mesma ideia (`los` em `physics.js`): raio dos olhos de A até os olhos de B; se alguma caixa opaca cruza a linha na altura certa, A não vê B. O cliente usa isso para esconder inimigos atrás de paredes (`world/visibility.js`), o que cria tensão e furtividade.
-
-### Mira com o mouse: raio contra plano
-
-Arquivo: `public/js/main.js`.
-
-O mouse está num ponto 2D da tela. Para saber para onde no mundo ele aponta, crie um raio que sai da câmera passando por esse pixel (o three.js faz isso com `Raycaster.setFromCamera`) e intersecte com um plano horizontal na altura do peito:
+Imagine um círculo de raio 1 e uma seta saindo do centro, girada por um ângulo `a`. A ponta da seta fica em `(cos a, sin a)`. É só isso que seno e cosseno fazem: transformam um ângulo numa direção de comprimento 1.
 
 ```
-plano: y = h      raio: P = O + t·D
-O.y + t·D.y = h   →   t = (h − O.y) / D.y
+            y
+            │   ● (cos a, sin a)
+            │  ╱
+            │ ╱  a
+     ───────●────────── x
 ```
 
-O ponto `O + t·D` é onde o jogador mira. O ângulo de mira é `atan2(ponto.x − jogador.x, ponto.z − jogador.z)`.
+Então, para andar 5 metros na direção do ângulo `a`:
 
-Para mirar numa **parte do corpo**, o jogo também procura o personagem sob o cursor (`aimBody`). Ele acha o ponto do raio do mouse mais próximo do eixo vertical do personagem (projeção, de novo um produto escalar) e lê a altura do raio ali. Essa altura vira perna, barriga, peito ou cabeça (`shared/wounds.js`) e vai junto com a entrada para o servidor.
+```js
+x += Math.cos(a) * 5;
+y += Math.sin(a) * 5;
+```
+
+### Arco tangente: de direção para ângulo
+
+O caminho de volta: dado um vetor `(dx, dy)`, qual é o ângulo dele? A função é o arco tangente. Use sempre `Math.atan2(dy, dx)`, nunca `Math.atan(dy / dx)`: a divisão perde o sinal (as direções `(1, 1)` e `(−1, −1)` dariam o mesmo resultado) e quebra quando `dx` é zero. O `atan2` olha os dois sinais e devolve o ângulo certo, entre −π e π.
+
+```js
+const [mx, my] = paraMundo(mouse.x, mouse.y);
+jogador.ang = Math.atan2(my - jogador.y, mx - jogador.x);
+```
+
+`(mx − x, my − y)` é o vetor que vai do jogador até o mouse. O ângulo dele é para onde o jogador olha. Para desenhar, uma linha mostrando a mira:
+
+```js
+const [px, py] = paraTela(jogador.x, jogador.y);
+pincel.strokeStyle = 'white';
+pincel.beginPath();
+pincel.moveTo(px, py);
+pincel.lineTo(px + Math.cos(jogador.ang) * 30, py + Math.sin(jogador.ang) * 30);
+pincel.stroke();
+```
+
+> No código do jogo, que é em 3D, o "zero" do ângulo aponta para outro eixo, então lá você vai ver `sin` no x e `cos` no outro eixo, e `atan2(dx, dz)`. A ideia é exatamente a mesma; só muda qual eixo é o zero. Explicamos isso na Parte 6.
+
+## 3.3 A primeira bala
+
+Vamos atirar com o clique. A ideia mais natural: criar um objeto bala que nasce no jogador e anda na direção da mira.
+
+```js
+const balas = [];
+addEventListener('mousedown', () => {
+  balas.push({ x: jogador.x, y: jogador.y, vx: Math.cos(jogador.ang) * 30, vy: Math.sin(jogador.ang) * 30, vida: 1 });
+});
+
+// dentro de atualizar(dt)
+for (const b of balas) { b.x += b.vx * dt; b.y += b.vy * dt; b.vida -= dt; }
+// remove as que acabaram (vida é um tempo máximo para a bala não voar para sempre)
+for (let i = balas.length - 1; i >= 0; i--) if (balas[i].vida <= 0) balas.splice(i, 1);
+```
+
+Desenhe cada bala como um pontinho. Funciona, a 30 m/s. Guarde essa versão: vamos precisar dela para granadas e foguetes. Mas para tiros de verdade há um problema, e ele só aparece quando houver algo para acertar.
+
+## 3.4 Um alvo
+
+Um inimigo é outro círculo, com vida:
+
+```js
+const inimigos = [{ x: 10, y: 3, raio: 0.42, vida: 100 }];
+```
+
+Para saber se uma bala acertou, vemos se a distância entre o centro da bala e o centro do inimigo é menor que o raio:
+
+```js
+for (const b of balas) for (const e of inimigos) {
+  if (Math.hypot(b.x - e.x, b.y - e.y) < e.raio) { e.vida -= 25; b.vida = 0; }
+}
+```
+
+Agora faça a bala andar na velocidade de uma bala de verdade, 400 m/s. A 60 FPS, ela anda 400 × 0,0167 ≈ 6,7 metros por quadro. O inimigo tem 84 cm de largura. Num quadro a bala está 3 metros antes dele, no quadro seguinte está 3,7 metros depois. Ela **nunca** esteve dentro do círculo, então o teste nunca acerta. A bala atravessou o inimigo sem tocar.
+
+Esse problema tem nome: **tunelamento** (*tunneling*). Tudo que é rápido e pequeno sofre com ele. Testar só onde a coisa está a cada quadro não basta; precisamos testar o **caminho inteiro** que ela percorreu.
+
+## 3.5 Tiro como raio
+
+Uma bala real é tão rápida que, para um jogo, ela chega no instante em que sai do cano. Então, em vez de simular a bala voando, perguntamos de uma vez só: "se eu traçar uma linha reta a partir do cano, nessa direção, qual é a primeira coisa que ela toca?".
+
+Essa linha que começa num ponto e segue numa direção para sempre se chama **raio**. Todo ponto do raio pode ser escrito assim:
+
+```
+P(t) = origem + t × direção
+```
+
+Se a direção é um vetor unitário (comprimento 1), então `t` é a distância em metros desde a origem. `t = 0` é a própria origem, `t = 5` é o ponto a 5 metros.
+
+Tiros resolvidos com raio são chamados de **hitscan**. Quase todos os jogos de tiro fazem assim. O projétil brilhante que você vê voando no jogo é só um efeito desenhado depois; o resultado já foi decidido pelo raio.
+
+### Onde o raio encosta num círculo
+
+Queremos o menor `t` em que o ponto do raio está na borda do círculo do inimigo. A borda é o conjunto de pontos a exatamente `r` do centro `C`:
+
+```
+|P(t) − C| = r
+```
+
+Elevando os dois lados ao quadrado e trocando `P(t)` pela fórmula do raio (chame `F = origem − C`, o vetor do centro até a origem):
+
+```
+|F + t × D|² = r²
+```
+
+Abrindo o quadrado (como em (a + b)² = a² + 2ab + b², só que com vetores):
+
+```
+t² (D·D) + 2t (F·D) + (F·F − r²) = 0
+```
+
+O `·` entre dois vetores é o **produto escalar**: `A·B = Ax×Bx + Ay×By`. Por enquanto, é só uma forma curta de escrever essa soma. Como `D` tem comprimento 1, `D·D = 1`.
+
+Ficou uma equação do segundo grau em `t`, igual às da escola: `t² + 2bt + c = 0`, com `b = F·D` e `c = F·F − r²`. A fórmula de Bhaskara (simplificada porque o coeficiente de t² é 1) dá:
+
+```
+Δ = b² − c
+t = −b − √Δ
+```
+
+- Se `Δ < 0`, não há solução: o raio passa ao lado do círculo.
+- Pegamos a raiz com `−√Δ` porque é a menor, o ponto onde o raio **entra** no círculo (a outra é onde ele sai).
+- Se `t` der negativo, o círculo está atrás da origem.
+
+```js
+function raioCirculo(ox, oy, dx, dy, cx, cy, r) {
+  const fx = ox - cx, fy = oy - cy;
+  const b = fx * dx + fy * dy;
+  const c = fx * fx + fy * fy - r * r;
+  const delta = b * b - c;
+  if (delta < 0) return Infinity;          // errou
+  const t = -b - Math.sqrt(delta);
+  return t >= 0 ? t : Infinity;            // atrás de quem atirou não conta
+}
+```
+
+O tiro agora testa todos os inimigos e fica com o mais próximo:
+
+```js
+function atirar() {
+  const dx = Math.cos(jogador.ang), dy = Math.sin(jogador.ang);
+  let maisPerto = Infinity, alvo = null;
+  for (const e of inimigos) {
+    const t = raioCirculo(jogador.x, jogador.y, dx, dy, e.x, e.y, e.raio);
+    if (t < maisPerto) { maisPerto = t; alvo = e; }
+  }
+  if (alvo) alvo.vida -= 25;
+  // para desenhar o rastro do tiro: do jogador até onde ele parou
+  rastros.push({ x1: jogador.x, y1: jogador.y, x2: jogador.x + dx * Math.min(maisPerto, 40), y2: jogador.y + dy * Math.min(maisPerto, 40), vida: 0.05 });
+}
+```
+
+Sem tunelamento, sem bala que atravessa. No jogo, isso está em `rayCircle` (`shared/math.js`) e em `CombatSystem.fire` (`server/systems/CombatSystem.js`).
+
+### Nenhuma arma é perfeita
+
+Armas de verdade não acertam sempre o mesmo ponto. Para isso basta desviar o ângulo um pouco, ao acaso:
+
+```js
+const desvio = (Math.random() - 0.5) * 2 * 0.05;   // até 0,05 rad (~3°) para cada lado
+const a = jogador.ang + desvio;
+```
+
+Uma escopeta é a mesma coisa com 9 raios e um desvio bem maior. No jogo, cada arma é uma linha de dados com dano, cadência, desvio e alcance (`shared/weapons.js`). Mudar a sensação de uma arma é mudar números, não código.
 
 ---
 
-## 7. Balística: granada com arco
+# Parte 4. Um mundo com paredes
 
-Arquivo: `shared/weapons.js`, `grenadeVel`; `server/systems/ExplosionSystem.js`.
+## 4.1 Paredes como caixas
 
-O jogador clica onde quer que a granada caia. Precisamos da velocidade inicial que leva até lá. A posição de um objeto lançado sob gravidade é:
+Paredes, caixotes, carros: no jogo, todos são **retângulos alinhados aos eixos** (os lados são sempre paralelos a x e a y, nunca tortos). Isso tem um nome em inglês muito comum: **AABB** (*axis-aligned bounding box*). Cada um guarda o centro, a largura e a profundidade:
 
-```
-x(t) = x0 + vx · t
-y(t) = y0 + vy · t − ½ G t²
-```
-
-Escolhemos o tempo de voo `T` (mais longe, mais tempo: `T = 0,35 + 0,05·distância`). Então:
-
-```
-vx = (alvoX − x0) / T                     (horizontal: velocidade constante)
-y(T) = chão  →  vy = (chão − y0 + ½ G T²) / T
+```js
+const paredes = [
+  { x: 6, y: 3, w: 0.4, d: 6 },    // parede vertical fina
+  { x: 3, y: 7, w: 4, d: 1 },      // caixotes
+];
 ```
 
-Pronto: com o tempo fixado, o problema vira duas equações de 1º grau. A prévia pontilhada (`input/grenadeArc.js`) desenha a mesma curva amostrando t.
+Por que só retângulos retos? Porque as contas ficam muito simples e rápidas, e com eles dá para montar quase qualquer cenário. Mais tarde, um modelo 3D bonito de carro vai ser desenhado em cima do retângulo; a física continua vendo só o retângulo. Isso é o padrão em jogos: **a forma usada para colisão é separada e mais simples que a forma que você vê**.
 
-**Quique**: quando a granada toca o chão, a velocidade vertical inverte e perde energia (`vy = −vy × 0,35`) e a horizontal diminui (atrito). Esse fator é o **coeficiente de restituição**: 1 seria uma bola perfeita, 0 seria uma bola de massinha.
+## 4.2 O personagem encostou na parede?
 
-**Explosão**: o dano cai com a distância. Usa-se `dano × (1 − d/r)^0,6`: o expoente menor que 1 deixa o dano alto por mais tempo antes de cair perto da borda. Uma linha de visão impede que a explosão atravesse paredes.
+O personagem é um círculo. Para saber se um círculo toca um retângulo, procuramos o **ponto do retângulo mais próximo** do centro do círculo. É mais fácil do que parece: em cada eixo, "prendemos" a coordenada do centro entre as bordas do retângulo.
+
+```js
+const prender = (v, min, max) => Math.max(min, Math.min(max, v));
+
+const px = prender(jogador.x, p.x - p.w / 2, p.x + p.w / 2);
+const py = prender(jogador.y, p.y - p.d / 2, p.y + p.d / 2);
+```
+
+Se o centro está à esquerda da caixa, `px` vira a borda esquerda. Se está entre as bordas, `px` é o próprio x do centro. Fazendo isso nos dois eixos, `(px, py)` é o ponto mais próximo.
+
+```
+        ┌──────────┐
+        │  caixa   │
+        │          ● (px, py)  ← ponto mais próximo
+        └──────────┘    ╲
+                          ● centro do personagem
+```
+
+Se a distância do centro até esse ponto for menor que o raio do personagem, eles estão encostando (na verdade, um entrou um pouco no outro).
+
+## 4.3 Resolvendo a colisão
+
+Detectar não basta: precisamos impedir que o personagem atravesse.
+
+### Primeira tentativa: voltar para onde estava
+
+```js
+// tentativa (tem um problema)
+const antesX = jogador.x, antesY = jogador.y;
+jogador.x += jogador.vx * dt; jogador.y += jogador.vy * dt;
+if (encostaEmAlgumaParede(jogador)) { jogador.x = antesX; jogador.y = antesY; }
+```
+
+Funciona contra parede de frente. Agora ande na diagonal contra uma parede. O personagem **gruda**: como o movimento inteiro é desfeito, ele não consegue deslizar ao longo da parede, que é o que qualquer jogador espera.
+
+### Segunda tentativa: empurrar para fora
+
+Em vez de desfazer o movimento, deixamos o personagem entrar um pouquinho na parede e depois o empurramos para fora pelo caminho mais curto.
+
+O vetor que vai do ponto mais próximo até o centro do círculo aponta para fora da parede, perpendicular à superfície. Esse tipo de vetor tem um nome: **normal** da superfície. Se o personagem entrou `r − distância` na parede, empurramos ele exatamente isso ao longo da normal:
+
+```js
+function empurrarParaFora(c, r, p) {
+  const px = prender(c.x, p.x - p.w / 2, p.x + p.w / 2);
+  const py = prender(c.y, p.y - p.d / 2, p.y + p.d / 2);
+  const nx = c.x - px, ny = c.y - py;
+  const dist = Math.hypot(nx, ny);
+  if (dist >= r || dist === 0) return;
+  const entrou = r - dist;
+  c.x += (nx / dist) * entrou;     // nx/dist: normal com comprimento 1
+  c.y += (ny / dist) * entrou;
+}
+```
+
+Ande na diagonal contra a parede agora. O personagem desliza. Por quê? O empurrão é só na direção da normal. A parte do movimento que vai **contra** a parede é desfeita; a parte que vai **ao longo** dela continua. Não precisamos escrever nenhuma regra de "deslizar": ela sai de graça da matemática.
+
+Falta um caso: se o centro do personagem estiver **dentro** da caixa (por exemplo, nasceu ali), a distância é zero e não existe direção. Aí escolhemos o lado da caixa mais próximo e empurramos por ele. É o `else` de `collide()` em `shared/physics.js`.
+
+## 4.4 Um problema velho conhecido
+
+Faça o personagem correr bem rápido (uns 20 m/s) contra a parede fina de 40 cm. De vez em quando ele atravessa. É o tunelamento da Parte 3 de novo: num quadro ele está antes da parede, no seguinte já passou do meio dela, e o empurrão o joga para o **outro** lado.
+
+E o problema piora quando o computador engasga. Lembra que limitamos o dt a 0,1 s? Um personagem a 20 m/s anda 2 metros nesse quadro.
+
+A solução usada em praticamente todo jogo é **não deixar o passo da física variar**. Em vez de simular o tempo que passou de uma vez, simulamos em fatias pequenas e sempre iguais:
+
+```js
+const PASSO = 1 / 60;        // a física sempre anda 1/60 s por vez
+let acumulado = 0;
+
+function quadro(agora) {
+  const dt = Math.min((agora - anterior) / 1000, 0.25);
+  anterior = agora;
+
+  acumulado += dt;
+  while (acumulado >= PASSO) {     // gasta o tempo em fatias iguais
+    atualizar(PASSO);
+    acumulado -= PASSO;
+  }
+  desenhar();
+  requestAnimationFrame(quadro);
+}
+```
+
+Num quadro de 1/30 s, a física roda duas vezes. Num quadro de 1/144 s, às vezes não roda nenhuma (o tempo fica acumulado para o próximo). O resultado é:
+
+- **estável**: o personagem nunca anda mais que `velocidade × PASSO` por vez, então paredes finas seguram;
+- **previsível**: as mesmas teclas apertadas produzem exatamente o mesmo movimento em qualquer computador. Isso vai ser essencial no multiplayer.
+
+Isso se chama **passo fixo** (*fixed timestep*). O teto de 0,25 s no dt evita a chamada "espiral da morte": se o jogo travar por 3 segundos, ele não tenta simular 180 passos atrasados de uma vez (o que travaria ainda mais).
+
+O servidor deste jogo faz exatamente isso, a 30 passos por segundo (`server/index.js`).
+
+## 4.5 A bala e as paredes
+
+O tiro precisa parar na parede. Então precisamos saber onde um raio encosta num retângulo. A ideia é olhar um eixo de cada vez.
+
+No eixo x, a caixa ocupa uma **faixa** entre a borda esquerda e a direita. O raio entra nessa faixa num `t` e sai em outro. Achamos os dois resolvendo uma equação simples: "em que `t` o x do raio chega na borda?":
+
+```
+origem.x + t × D.x = bordaEsquerda   →   t = (bordaEsquerda − origem.x) / D.x
+origem.x + t × D.x = bordaDireita    →   t = (bordaDireita − origem.x) / D.x
+```
+
+O menor dos dois é quando ele entra na faixa de x; o maior, quando sai. Fazemos o mesmo para a faixa de y.
+
+O raio só está **dentro da caixa** quando está dentro das duas faixas ao mesmo tempo. Então:
+
+- ele entra na caixa no **maior** dos dois tempos de entrada (precisa já ter entrado nas duas);
+- ele sai no **menor** dos dois tempos de saída (basta sair de uma);
+- se a entrada for depois da saída, as duas faixas nunca se sobrepõem: o raio passou ao lado.
+
+```
+                 faixa de x
+                 ├────────┤
+        ┌────────┬────────┬──── ┐
+        │        │ caixa  │     ├ faixa de y
+        └────────┴────────┴──── ┘
+   ●─────────────→ raio
+```
+
+```js
+function raioCaixa(ox, oy, dx, dy, p) {
+  let entra = 0, sai = Infinity;
+  for (const [o, d, min, max] of [[ox, dx, p.x - p.w / 2, p.x + p.w / 2], [oy, dy, p.y - p.d / 2, p.y + p.d / 2]]) {
+    if (Math.abs(d) < 1e-9) {                 // raio paralelo a este eixo
+      if (o < min || o > max) return Infinity; // fora da faixa para sempre
+      continue;                                // dentro da faixa para sempre
+    }
+    let t1 = (min - o) / d, t2 = (max - o) / d;
+    if (t1 > t2) [t1, t2] = [t2, t1];          // indo para a esquerda, entra pela direita
+    entra = Math.max(entra, t1);
+    sai = Math.min(sai, t2);
+    if (entra > sai) return Infinity;
+  }
+  return entra;
+}
+```
+
+Esse método se chama **slab method** (método das placas). No tiro, calculamos a distância até o inimigo mais próximo e até a parede mais próxima; a menor ganha. No jogo: `rayBox` em `shared/math.js`.
+
+O mesmo raio serve para outra coisa: **linha de visão**. "O inimigo me vê?" é a mesma pergunta que "um tiro dos olhos dele até os meus bate em alguma parede antes?". Vamos usar isso já, já.
 
 ---
 
-## 8. Aleatoriedade controlada
+# Parte 5. Inimigos que pensam
 
-### Semente (seed)
+## 5.1 Olhar para o jogador
 
-`Math.random()` dá números diferentes a cada execução. Para gerar mundo, quase sempre você quer o contrário: a **mesma** sequência a partir de um número inicial (semente), para que servidor e cliente gerem o mesmo detalhe sem trocar dados, ou para reproduzir um bug. `rng(seed)` em `math.js` implementa o mulberry32: um contador somado a uma constante e embaralhado com multiplicações e XOR. Não é criptográfico, mas é rápido e bem distribuído.
+O inimigo deve virar para o jogador. Já sabemos calcular o ângulo até ele com `atan2`. Se atribuirmos direto, o inimigo vira instantaneamente, o que parece um robô e é injusto (ele mira em você no mesmo quadro em que você aparece). Queremos que ele **gire aos poucos**, com uma velocidade máxima de giro.
 
-### Variação que não parece aleatória demais
+```js
+// tentativa (tem um problema)
+const alvo = Math.atan2(jogador.y - e.y, jogador.x - e.x);
+const diferenca = alvo - e.ang;
+e.ang += prender(diferenca, -3 * dt, 3 * dt);   // no máximo 3 rad/s
+```
 
-- **Dispersão da arma**: o ângulo do tiro varia uniformemente em `±sp`. Algumas armas têm **bloom**: a dispersão cresce enquanto você segura o gatilho e volta quando solta. Isso recompensa rajadas curtas.
-- **Pitch do som**: cada tiro toca a **mesma** gravação com velocidade ±5%. Variar demais (ou trocar a gravação) faz parecer outra arma.
-- **Sorteio com histórico**: os setores da fase procedural não repetem o anterior. Aleatoriedade pura produz repetições que o jogador percebe como "bug".
+Teste andando em volta do inimigo. Em certo ponto, ele dá uma volta inteira pelo lado errado. O motivo: ângulos "dão a volta". Se o inimigo olha para 170° e você está em −170°, a diferença calculada é −340°, mas na verdade você está só 20° ao lado dele.
+
+A correção é sempre trazer a diferença para o intervalo entre −π e π (−180° e 180°), que é o caminho mais curto:
+
+```js
+function difAngulo(a, b) {
+  let d = (a - b) % (Math.PI * 2);         // tira as voltas inteiras
+  if (d > Math.PI) d -= Math.PI * 2;       // passou de meia volta: é mais curto pelo outro lado
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+```
+
+No jogo, `angDiff` e `turn` (`shared/math.js`) fazem exatamente isso, numa linha só.
+
+## 5.2 Ver ou não ver
+
+Um inimigo que sabe onde você está o tempo todo, atrás de paredes, não é divertido. Ele só deveria reagir ao que vê. "Ver" tem três condições:
+
+1. **Distância**: perto o bastante.
+2. **Cone de visão**: você está na frente dele, não atrás. Calculamos o ângulo até você e comparamos com para onde ele olha: se `|difAngulo(anguloAteVoce, e.ang)| < 60°`, você está no cone.
+3. **Linha de visão**: nenhuma parede no meio. É o raio da Parte 4.5: um raio do inimigo até você, e vemos se alguma parede está mais perto que você.
+
+E há um detalhe que faz muita diferença na diversão: a percepção não precisa ser instantânea. O jogo usa uma **suspeita** de 0 a 1 que sobe enquanto o inimigo vê você e esfria quando não vê. Um vislumbre rápido mostra um "?" em cima dele; só quando a suspeita chega a 1 ele ataca. Isso dá ao jogador uma chance de se esconder, e é isso que torna a furtividade possível (`server/ai/Perception.js`).
+
+## 5.3 Organizando o comportamento: estados
+
+Comece escrevendo o comportamento com `if`s: se vê o jogador, atira; se está sem munição, recarrega; se está ferido, procura abrigo; se perdeu o jogador de vista, procura... Em pouco tempo vira uma árvore de `if`s em que cada mudança quebra outra coisa.
+
+A forma clássica de organizar isso é uma **máquina de estados**. O inimigo está sempre em **um** estado, e cada estado sabe duas coisas: o que fazer agora e quando passar para outro.
+
+```
+  ┌──────────┐ viu o jogador ┌────────────┐ chegou ┌───────────┐
+  │ parado   │──────────────→│ indo para  │───────→│ atrás do  │
+  │ vigiando │               │ o abrigo   │        │ abrigo    │
+  └──────────┘               └────────────┘        └─────┬─────┘
+                                   ↑   abrigo inútil     │ alterna esconder
+                                   └─────────────────────┘ e espiar atirando
+```
+
+```js
+function pensar(e, dt) {
+  switch (e.estado) {
+    case 'vigiando': if (vejoJogador(e)) e.estado = 'buscarAbrigo'; break;
+    case 'buscarAbrigo': e.abrigo = acharAbrigo(e); e.estado = e.abrigo ? 'indo' : 'avancando'; break;
+    case 'indo': andarAte(e, e.abrigo); if (chegou(e, e.abrigo)) e.estado = 'abrigado'; break;
+    // ...
+  }
+}
+```
+
+A grande vantagem é que, quando algo dá errado, a pergunta "em que estado ele estava?" quase sempre explica o problema. O atirador do jogo tem os estados `seek`, `move`, `flank`, `hold`, `push` e `downed` (`server/ai/GunmanBrain.js`).
+
+## 5.4 Achando um abrigo
+
+Como o inimigo descobre onde se esconder? Para cada caixote perto, queremos o ponto **atrás** dele, do lado oposto ao jogador.
+
+1. Vetor do jogador até o caixote: `(caixote − jogador)`. Normalizado, é a direção "do jogador para o caixote".
+2. Continuando nessa direção, a partir do centro do caixote, até sair dele (mais um pouco de folga), chegamos no ponto de abrigo. Ele está do outro lado.
+3. Conferimos com um raio: do jogador até esse ponto, a primeira coisa no caminho é o caixote? Então o abrigo funciona.
+
+Normalmente há vários abrigos possíveis. O inimigo dá uma **nota** para cada um (perto dele é bom, nem perto nem longe demais do jogador é bom, caixote baixo é bom porque dá para espiar por cima) e escolhe a melhor. Dar notas às opções e escolher a maior é uma técnica simples e poderosa de IA (`server/ai/Tactics.js`).
+
+### Dar a volta: o vetor perpendicular
+
+Para flanquear, o inimigo vai para o **lado** do jogador. Dado um vetor `(dx, dy)`, o vetor perpendicular (girado 90°) é `(−dy, dx)`. Troca as coordenadas e inverte o sinal de uma. Faça um desenho e confira: `(1, 0)` (direita) vira `(0, 1)` (baixo, no canvas). Então o ponto de flanco é "a posição do jogador, mais 7 metros na direção perpendicular".
 
 ---
 
-## 9. Armas, dano e ferimentos
+# Parte 6. Passando para 3D
 
-Arquivos: `shared/weapons.js`, `shared/wounds.js`, `server/systems/DamageSystem.js`.
+Até aqui, tudo foi 2D: posições `(x, y)` no plano, desenhadas no canvas. O jogo deste repositório é 3D, mas a maior parte da lógica **continua 2D**: o mundo é visto de cima, os personagens andam no chão. Só a imagem é 3D. Por isso fizemos tudo em 2D até agora: nada disso precisa mudar.
 
-### Armas como dados
+## 6.1 Por que uma biblioteca
 
-Cada arma é um objeto com números: dano, cadência, pente, alcance, dispersão, queda de dano, força do empurrão. O código de tiro é um só; o que muda a sensação é **a tabela**. Isso permite ajustar o jogo (o chamado *balanceamento*) sem tocar em lógica.
+Desenhar em 3D do zero exige conversar com a placa de vídeo pelo WebGL, que é bem trabalhoso. Usamos o **three.js**, que cuida disso. Ele organiza tudo assim:
 
-### Regiões do corpo
+- uma **cena** (`Scene`): o mundo 3D;
+- **malhas** (`Mesh`): objetos visíveis, feitos de uma **geometria** (os triângulos da forma) e um **material** (a cor e como a luz bate);
+- uma **câmera**: de onde olhamos;
+- um **renderizador**: transforma a cena vista pela câmera numa imagem.
 
-A altura do acerto escolhe a região (`hitZone`):
+O laço é o mesmo de sempre: `atualizar(dt)` e depois, em vez de pintar retângulos, `renderer.render(scene, camera)`.
 
-| Altura (em pé) | Região | Dano |
-|---|---|---|
-| < 0,84 m | perna | ×0,7, faz mancar |
-| 0,84 a 1,0 m | barriga | ×1,05 |
-| 1,0 a 1,36 m | peito | ×1, colete absorve 90% |
-| > 1,36 m | cabeça | ×2,4, mata na hora |
+## 6.2 O eixo que mudou de nome
 
-Agachado, as alturas são multiplicadas por 0,72 (o corpo encolhe). É uma tabela simples, mas cria escolhas: o policial de colete obriga a mirar mais abaixo.
+No three.js, o eixo **y aponta para cima**. O chão é o plano formado por **x** e **z**. Então o "y" que usamos no 2D passa a se chamar **z**. A lógica é a mesma, só troca o nome:
 
-### Estados do corpo
-
-Em vez de "vivo ou morto", cada personagem tem um pequeno conjunto de estados que se combinam: mancando (`leg` de 0 a 1, que reduz a velocidade e cura devagar), cambaleando (`stag`, alguns décimos de segundo sem agir), **caído** (`down`: ainda vivo, sangra `bleed` pontos de vida por segundo, pode atirar e se arrastar, pode ser levantado) e morto. Regras curtas, quando combinadas, produzem situações que parecem roteirizadas sem ser.
-
----
-
-## 10. Inteligência artificial
-
-Arquivos: `server/ai/*.js`.
-
-### Brain: um comportamento trocável
-
-Cada personagem controlado pelo computador tem um **brain**: um objeto com `update(personagem, dt)` que devolve para onde andar. Atirador, infectado, aliado e civil são brains diferentes. Recrutar um civil é só trocar o brain dele pelo de aliado. Isso é o padrão *Strategy*.
-
-### Máquina de estados
-
-O atirador (`GunmanBrain.js`) é uma **máquina de estados finitos**: `seek` (escolhe abrigo ou flanco), `move` (corre até o abrigo), `hold` (alterna esconder e espiar atirando), `flank` (contorna), `push` (avança sem abrigo), `downed` (caído). Cada estado sabe o que fazer e quando passar para outro. É a técnica mais usada para IA de jogo de ação por ser simples de entender e de depurar: sempre dá para perguntar "em que estado ele está?".
-
-### Percepção
-
-`Perception.js`. Um inimigo desatento só nota o jogador se:
-
-1. a distância é menor que o alcance (que depende de estar agachado, andando ou correndo);
-2. o jogador está no **cone de visão**: `|angDiff(ânguloAtéJogador, ânguloQueOlha)| < 60°`;
-3. há linha de visão (raio).
-
-E a percepção não é instantânea: uma **suspeita** de 0 a 1 sobe enquanto ele vê e esfria quando não vê. Só ao chegar em 1 ele entra em combate. Isso dá ao jogador uma janela para se esconder, que é o que torna a furtividade divertida. A percepção roda 5 vezes por segundo, não 30, porque é cara e ninguém nota a diferença.
-
-### Achando cobertura com vetores
-
-`Tactics.js`, `findCover`. Para cada prop perto:
-
-1. vetor do alvo até o prop, normalizado: `a = (prop − alvo) / |prop − alvo|`;
-2. o ponto de abrigo fica **atrás** do prop, andando do centro na direção `a` até sair da caixa (mais uma folga);
-3. o abrigo é válido se o raio do alvo até esse ponto bate no prop antes (`coverValid`);
-4. cada abrigo válido ganha uma **nota** (perto de mim, a ~9 m do alvo, cobertura baixa é melhor) e fica o de menor nota.
-
-Dar notas a opções e escolher a melhor (*utility scoring*) é uma forma poderosa e simples de IA.
-
-### Desatolar sem pathfinding
-
-O jogo não usa pathfinding completo (A*). Os personagens andam em linha reta até o objetivo e, se perceberem que não saíram do lugar em meio segundo, andam para um lado aleatório por um instante (`Brain.unstick`). Funciona bem num mapa aberto. Num labirinto você precisaria de A* sobre uma grade ou uma malha de navegação.
-
-### Diretor
-
-`DirectorSystem.js` não controla nenhum personagem: controla o **ritmo**. Ele manda hordas fora da vista dos jogadores, com intervalo menor e horda maior conforme o grupo avança. É a ideia de "diretor de IA": tensão e alívio alternados.
-
----
-
-## 11. Multiplayer: servidor autoritário, predição e interpolação
-
-Arquivos: `server/Game.js`, `server/net/Protocol.js`, `public/js/net/net.js`, `public/js/characters/interpolation.js`, `shared/movement.js`.
-
-### Servidor autoritário
-
-Se cada cliente decidisse o próprio dano e a própria posição, trapacear seria trivial. Então **só o servidor simula o jogo**. Os clientes mandam **entradas** ("apertei W, mirei a 1,2 rad, estou atirando") e recebem o **estado** (snapshot) 30 vezes por segundo. O cliente é, na prática, um desenhista com teclado.
-
-### O problema: latência
-
-A internet leva 50 a 200 ms para ir e voltar. Se o cliente esperasse o servidor para mover o próprio personagem, cada tecla teria esse atraso. Insuportável. Há duas técnicas complementares:
-
-#### Predição com reconciliação (para você)
-
-O cliente aplica a própria entrada **na hora**, usando exatamente a mesma função `stepPlayer` que o servidor usa, e guarda cada entrada numerada numa lista de pendentes. Quando chega o snapshot, ele diz: "esta é a sua posição oficial depois da entrada número 812". O cliente então:
-
-1. volta para a posição oficial;
-2. joga fora as entradas até a 812;
-3. reaplica as pendentes (813, 814...).
-
-Se a previsão estava certa, nada muda na tela. Se não (alguém te empurrou), a correção aparece. Para não dar um "salto", a diferença vira um deslocamento visual (`vOff`) que some aos poucos com o lerp exponencial. **Isso só funciona porque a função de movimento é compartilhada e determinística**: é o motivo de `shared/` existir.
-
-#### Interpolação (para os outros)
-
-Os outros personagens chegam a 30 Hz e a tela desenha a 60 ou mais. Em vez de mostrar a última posição recebida (que pularia), o cliente mostra o mundo **100 ms no passado**. Nesse instante ele já tem o snapshot de antes e o de depois, e faz um lerp entre eles. Você vê os outros com 100 ms de atraso, mas movendo-se lisos, mesmo se um pacote atrasar.
-
-Para isso o cliente precisa saber "que horas são no servidor". Cada snapshot traz o tempo do servidor; a diferença para o relógio local é suavizada com uma média móvel exponencial.
-
-### Pacotes compactos
-
-30 snapshots por segundo, para cada jogador, com dezenas de personagens: o tamanho importa. Por isso (`Protocol.js`):
-
-- arrays em vez de objetos (`[id, x, z, ...]` em vez de `{"id":..,"x":..}`): o nome dos campos não viaja;
-- números arredondados a 2 casas (centímetros);
-- booleanos agrupados num inteiro, **um bit cada** (`flags`). O cliente testa com o E bit a bit: `flags & 512` é "está caído";
-- **eventos** (tiro, acerto, morte, explosão) vão numa lista à parte, só quando acontecem.
-
-O mundo procedural também é mandado por partes (`chunk`), só quando um setor novo é criado.
-
-### Efeitos locais imediatos
-
-O som e o clarão do **seu** tiro tocam na hora, no cliente, sem esperar o servidor. O dano, porém, é decidido lá. É a mesma filosofia: o que é só sensação pode ser previsto; o que muda regras é do servidor.
-
----
-
-## 12. Gráficos 3D: câmera, matrizes e projeção
-
-Arquivos: `public/js/render/*`, `public/js/main.js`, `public/js/ui/hud.js`.
-
-### A cena
-
-O three.js organiza tudo numa **árvore**: a cena contém grupos, que contêm malhas (*meshes*). Uma malha é geometria (triângulos) + material (como a luz reage). Cada nó tem posição, rotação e escala **relativas ao pai**. Mover o grupo do personagem move tudo que está dentro: corpo, arma, anel no chão.
-
-### Matrizes, a intuição
-
-Cada transformação (mover, girar, escalar) é uma matriz 4×4. Multiplicar matrizes **combina** transformações. Para desenhar um vértice, a GPU calcula:
-
-```
-posição na tela = Projeção × Visão × Modelo × vértice
-```
-
-- **Modelo**: do espaço do objeto para o mundo (onde o objeto está);
-- **Visão**: do mundo para o espaço da câmera (o inverso da posição da câmera: mover a câmera para a direita é o mesmo que mover o mundo para a esquerda);
-- **Projeção**: da câmera para a tela, com **perspectiva** (dividir x e y pela profundidade: coisas longe ficam menores).
-
-Você raramente monta essas matrizes à mão, mas entender a ordem explica muita coisa. Por exemplo, `toScreen` em `hud.js` faz o caminho inteiro (`vector.project(camera)`) para pôr um rótulo HTML em cima de um personagem, e o raio do mouse faz o caminho **inverso** (tela → mundo).
-
-### A câmera top-down
-
-`main.js`: a câmera fica a uma altura `H` e recuada `0,82·H` do ponto que olha, sempre olhando para ele. O ângulo fica fixo em ~50°: vê-se o chão bem e ainda há noção de altura. O ponto olhado:
-
-- segue o jogador com lerp (câmera "elástica");
-- adianta na direção do cursor (você vê mais para onde mira);
-- recebe **tremor** (*screen shake*) em explosões e tiros, com intensidade ao quadrado: fraco fica bem fraco, forte fica forte.
-
-### Luz e estilo cartunesco
-
-O material **toon** (`MeshToonMaterial`) usa um mapa de gradiente com poucos tons: em vez de a luz variar suavemente, ela "pula" de tom em tom, como num desenho. Sombras vêm de um mapa de sombras (a cena é desenhada do ponto de vista da luz para saber o que está escondido dela).
-
-### Performance: draw calls
-
-O gargalo típico não é o número de triângulos, é o número de **pedidos de desenho** por quadro. Cada malha com material próprio é um pedido. Técnicas usadas:
-
-- **juntar geometrias** (`bake` em `world/kit.js`): o cenário estático de um trecho vira uma malha só por material;
-- **cores nos vértices**: cada personagem usa um único material para todas as partes; a cor vai em cada vértice;
-- **partículas como pontos** numa só geometria (`render/particles.js`): centenas de faíscas num pedido;
-- **pools**: efeitos de tiro reaproveitam malhas em vez de criar e destruir (criar objetos no meio do tiroteio causa engasgos do coletor de lixo).
-
----
-
-## 13. Rotação: Euler, matrizes de base e quaternions
-
-Girar em 3D é o assunto que mais confunde quem chega aos jogos. Há três representações, e este código usa as três.
-
-### Ângulos de Euler
-
-Três ângulos, um por eixo (`rotation.set(x, y, z)`). Intuitivos para uma rotação simples ("vira 30° para a esquerda"), mas a **ordem** importa (girar em x e depois em y é diferente de y e depois x) e eles sofrem de *gimbal lock* (em certas posições dois eixos se alinham e você perde um grau de liberdade). O grupo do personagem usa a ordem `'YXZ'`: primeiro vira para a mira (y), depois inclina (x, z), que é o que se espera de um corpo.
-
-### Matriz de base
-
-Uma rotação também pode ser descrita pelos três eixos já girados: para onde apontam o "direita" (X), o "cima" (Y) e o "frente" (Z) do objeto. Se você sabe para onde um osso deve apontar, monte esses três vetores e use `makeBasis(X, Y, Z)`:
-
-1. Y = direção do osso (normalizada);
-2. X = um vetor de referência, menos a parte dele que está na direção de Y (`X − Y·(X·Y)`), normalizado. Isso é **ortogonalização de Gram-Schmidt**: garante X perpendicular a Y;
-3. Z = X × Y (produto vetorial: o vetor perpendicular aos dois, pela regra da mão direita).
-
-É assim que o ragdoll (`boneQuat` em `ragdoll.js`) e o braço com IK (`reach` em `avatar.js`) giram os ossos.
-
-### Produto vetorial (3D)
-
-`a × b` dá um vetor perpendicular a `a` e `b`, com comprimento `|a||b| sin θ`. Usos: achar o terceiro eixo de uma base, achar a "frente" de um tronco a partir de "ombro a ombro" e "quadril ao pescoço", e o eixo de dobra de uma junta.
-
-### Quaternions
-
-Internamente o three.js guarda rotações como **quaternions** (4 números). Não precisa entender a álgebra para usá-los. O que importa:
-
-- multiplicar quaternions combina rotações (`q1 × q2`), e o inverso desfaz;
-- **slerp** (interpolação esférica) mistura duas rotações pelo caminho mais curto e com velocidade constante. Interpolar ângulos de Euler número a número produz giros tortos; slerp não;
-- não sofrem de gimbal lock.
-
-Para converter uma rotação "no mundo" para "relativa ao pai": `local = inverso(rotaçãoDoPai) × mundo`. O ragdoll faz isso para cada osso.
-
----
-
-## 14. Animação procedural e cinemática inversa
-
-Arquivo: `public/js/characters/avatar.js`.
-
-### Personagem por peças
-
-Em vez de um modelo com esqueleto e animações gravadas, o personagem é uma hierarquia de grupos: raiz > corpo > quadril > coxa > canela; corpo > peito > cabeça e ombro > cotovelo. Cada peça gira em torno da junta (a origem do grupo fica na junta). As poses são **calculadas** a cada quadro a partir do estado (velocidade, mira, agachado, recuo da arma). Isso se chama **animação procedural**.
-
-### O ciclo do passo com seno
-
-Andar é periódico, então usa-se uma fase `ph` que avança com a **distância percorrida** (não com o tempo):
-
-```
-ph += velocidade · dt / comprimentoDoPasso · π
-coxaEsquerda = −sin(ph) · amplitude
-coxaDireita  = +sin(ph) · amplitude
-```
-
-Avançar pela distância faz o pé não "patinar" no chão: andando devagar, o passo é lento; correndo, rápido. Seno e cosseno defasados criam o movimento alternado das pernas e o balanço oposto dos braços. O corpo sobe e desce com `|cos(ph)|`, duas vezes por ciclo, uma por passo.
-
-### Cinemática inversa (IK) com a lei dos cossenos
-
-Para as mãos segurarem a arma, sabemos **onde** a mão deve estar e precisamos dos **ângulos** do ombro e do cotovelo. Isso é cinemática inversa.
-
-Com dois ossos (braço `L1`, antebraço `L2`) e distância `d` do ombro até o alvo, o triângulo ombro-cotovelo-mão tem os três lados conhecidos. A **lei dos cossenos** (`c² = a² + b² − 2ab cos C`) dá os ângulos:
-
-```
-cos(ângulo no ombro)    = (L1² + d² − L2²) / (2 · L1 · d)
-cos(ângulo no cotovelo) = (L1² + L2² − d²) / (2 · L1 · L2)
-```
-
-Falta escolher **para que lado** o cotovelo aponta (o triângulo pode girar em volta da linha ombro→mão). Um vetor *pole* decide: o produto vetorial entre a direção do alvo e o pole dá o eixo da dobra. Antes de tudo, `d` é limitado ao alcance máximo (`L1 + L2`): se o alvo está longe demais, o braço estica o máximo possível em vez de quebrar a conta (`acos` de número maior que 1).
-
----
-
-## 15. Molas amortecidas: o tranco do tiro
-
-Arquivo: `public/js/characters/reactions.js`.
-
-Quando um personagem vivo leva um tiro, o tronco é jogado para trás e volta, a cabeça balança, a perna dobra. Isso não é uma animação gravada: é uma **mola amortecida** por região do corpo.
-
-```
-aceleração = −K · x − C · v
-v += aceleração · dt
-x += v · dt
-```
-
-- `x` é o desvio (ex.: quanto o tronco está inclinado além da pose normal);
-- `−K·x` puxa de volta para zero (a mola: os músculos segurando o corpo);
-- `−C·v` freia (o amortecimento: sem ele, o corpo balançaria para sempre);
-- o tiro **soma velocidade** (`v += impulso`), não posição. É o que dá a sensação de impacto: o corpo é empurrado e a mola o traz de volta.
-
-Com K = 170 e C = 13 o sistema volta em cerca de meio segundo com um leve balanço. Mudando a razão entre C e K você escolhe entre "duro e seco" (C alto: **criticamente amortecido**) e "mole e balançante" (C baixo: **subamortecido**).
-
-A direção do tiro é convertida para o espaço do personagem (girando o vetor pelo ângulo dele: `local = (dx·cos a − dz·sin a, dx·sin a + dz·cos a)`), para saber se o tiro veio da frente, de trás ou do lado e inclinar para o lado certo.
-
----
-
-## 16. Ragdoll: física de Verlet com músculos
-
-Arquivo: `public/js/characters/ragdoll.js`.
-
-Uma animação de morte gravada é sempre igual. Um **ragdoll** ("boneca de pano") deixa a física decidir como o corpo cai: depende de onde a bala pegou, de quanta força tinha, de ter uma parede atrás.
-
-### Pontos e ossos
-
-O corpo vira 16 **pontos** (quadril, joelhos, pés, ombros, cotovelos, mãos, pescoço, cabeça...) ligados por **restrições de distância** ("o joelho fica sempre a 38 cm do quadril"). O tronco é rígido: seus pontos são todos ligados entre si.
-
-### Integração de Verlet
-
-Em vez de guardar velocidade, guarda-se a posição atual `p` e a anterior `pp`. A velocidade é implícita: `p − pp`.
-
-```
-novo = p + (p − pp) · amortecimento + gravidade · dt²
-pp = p
-p = novo
-```
-
-Por que Verlet? Porque para corrigir uma restrição basta **mover o ponto**; a velocidade se ajusta sozinha (ela é a diferença de posições). Com Euler, cada correção de posição exigiria corrigir a velocidade também. Verlet é a técnica clássica de cordas, panos e ragdolls justamente por isso.
-
-### Resolvendo as restrições
-
-Para cada osso, se a distância atual entre os dois pontos é diferente da de repouso, mova cada ponto metade da diferença, um para cada lado:
-
-```
-diferença = (distânciaAtual − distânciaDeRepouso) / distânciaAtual
-a += (b − a) · diferença · 0,5
-b −= (b − a) · diferença · 0,5
-```
-
-Corrigir um osso estraga um pouco o vizinho, então repete-se o laço algumas vezes (aqui 6 iterações). Cada iteração aproxima todas as restrições ao mesmo tempo (método de **Gauss-Seidel**/relaxação). Mais iterações, ossos mais rígidos.
-
-O passo da simulação é fixo e pequeno (1/90 s, várias vezes por quadro), pelo mesmo motivo do servidor: estabilidade.
-
-### Colisão e atrito
-
-Cada ponto tem um raio. Se ficou abaixo do chão, sobe para o chão; se entrou numa caixa, sai pelo lado mais perto (a mesma resolução por penetração do capítulo 5, agora em 3D). **Atrito** em Verlet é aproximar `pp` de `p` na horizontal: reduz a velocidade implícita.
-
-### Músculos: lutando para ficar de pé
-
-Um ragdoll puro cai como um saco. Para parecer que os músculos lutam, cada ponto é puxado para onde estaria na **pose de pé** (em volta dos pés, virada para onde o personagem olhava). A força `s` começa em 1 e cai, tremendo, ao longo de 0,7 a 1,5 s. Ao mesmo tempo a pose-alvo vai mudando da pose de pé para uma pose "cedendo" (joelhos dobrando). O resultado: o tiro empurra, o corpo resiste, os joelhos cedem, e ele cai na direção em que foi empurrado.
-
-Cada puxão de músculo move o ponto e também parte do `pp`, de modo que só 30% vira velocidade: isso é uma mola amortecida (capítulo 15) escrita no estilo Verlet.
-
-Variações por ferimento:
-
-- **cabeça**: força quase zero na hora. O corpo desaba mole;
-- **perna**: os pontos das pernas usam força elevada a um expoente maior, então elas cedem antes;
-- **escopeta colada**: quase sem músculo e um empurrão em todos os pontos, inclusive para cima. O corpo é arremessado.
-
-### Equilíbrio: dar um passo
-
-Enquanto há força, o corpo verifica se o quadril saiu de cima dos pés (distância horizontal entre o quadril e o ponto médio dos pés). Se saiu, o pé que está "atrás" dá um passo rápido (uma curva de 0,2 s com meia onda de seno para levantar) em direção ao quadril. É o cambalear de quem foi atingido e tenta não cair, e é a mesma ideia do controle de equilíbrio de robôs bípedes (o centro de massa precisa ficar sobre a base de apoio).
-
-### A mão na parede
-
-Se há uma parede perto, uma mão é puxada até ela. Quando encosta, fica presa ali e escorrega para baixo, enquanto o resto do corpo desaba: o personagem se agarra na parede e cai.
-
-### Do ragdoll para uma pose
-
-Quem cai ferido (vivo) primeiro desaba no ragdoll, depois precisa ir para a pose deitada atirando. Para não pular de uma para outra:
-
-1. guarda a posição e a rotação (quaternion) de cada osso no fim do ragdoll;
-2. a cada quadro calcula a pose-alvo normalmente;
-3. mistura as duas: `lerp` nas posições e `slerp` nas rotações, com o peso indo de 0 a 1 em meio segundo (com smoothstep).
-
-Essa mistura de poses (*blending*) é como as engines passam de uma animação para outra.
-
-### Só visual
-
-O ragdoll roda **em cada cliente**, não no servidor. O servidor continua dono da posição do corpo (para itens que caem e regras). Física visual não precisa ser idêntica para todos; regras precisam.
-
----
-
-## 17. Efeitos, som e "juice"
-
-Arquivos: `public/js/fx/*`, `public/js/audio/*`.
-
-"Juice" é o nome que os desenvolvedores dão ao conjunto de pequenos exageros que fazem uma ação parecer boa: um tiro que só tira vida é sem graça; um tiro com clarão, coice, tremor da câmera, faísca, som com eco, cápsula quicando e marca na parede parece poderoso. Quase nada disso muda regras; tudo muda a sensação.
-
-- **Partículas** (capítulo 12): cada uma tem posição, velocidade, vida, tamanho inicial e final, cor inicial e final. A cada quadro integra-se o movimento (Euler) e interpola-se tamanho e cor pela fração da vida que passou;
-- **Decalques** (*decals*): imagens planas coladas numa superfície (sangue no chão, furo na parede). O furo é posicionado achando a **face** da caixa mais próxima do ponto de impacto e girando o plano para a normal dela (`fx/marks.js`). Ficam presos ao prop e somem com ele;
-- **Hitstop**: congelar o jogo por 50 ms num abate. Parece um defeito, mas dá peso ao golpe (truque clássico dos jogos de luta);
-- **Som espacial**: volume cai com a distância, um filtro passa-baixa tira os agudos de quem está longe (o ar absorve mais as frequências altas) e o pan estéreo usa a posição x relativa à câmera;
-- **Limpeza**: cápsulas e entulho somem depois de alguns segundos e há limites de quantidade. Efeitos que nunca somem matam o desempenho aos poucos.
-
----
-
-## 18. Fase procedural
-
-Arquivos: `shared/prefabs.js`, `shared/levels/procedural.js`, `shared/levels/sectors.js`.
-
-### Prefabs
-
-Um **prefab** é um pedaço de cenário reutilizável descrito como dados: "loja" é uma lista de paredes, vitrine, porta e balcão com posições relativas. Uma fase é uma lista de `[prefab, x, z, opções]`. Isso é exatamente o que um editor de fases geraria.
-
-### Setores que se encaixam
-
-A cidade é uma sequência de **setores** (posto, comércio, becos, avenida, praça, delegacia). Cada setor é um molde de comprimento fixo com faixas livres na entrada e na saída, então qualquer um encaixa depois de qualquer outro. O molde recebe um gerador com semente e varia carros, itens e inimigos.
-
-O **plano** (ordem dos setores e semente de cada um) é sorteado no começo; o **conteúdo** é gerado só quando o grupo chega a 110 m do fim do que existe. Gerar sob demanda mantém o servidor leve e permite fases longas.
-
-### Dificuldade crescente
-
-Vida dos inimigos e tamanho dos grupos crescem por setor. Uma curva de dificuldade simples (multiplicador por índice do setor) já dá sensação de progresso.
-
----
-
-## 19. Organizando o código como na indústria
-
-```
-shared/   regras e dados usados pelos dois lados (física, movimento, armas, ferimentos, fases)
-server/   simulação: Game (ordem do tick), World (estado), entities, ai (brains), systems (regras)
-public/   cliente: render, assets, world, characters, fx, audio, net, input, ui
-tests/    partidas simuladas sem rede
-```
-
-Princípios que você vê no código:
-
-- **Dados separados de comportamento.** Um prop é só dados (posição, tamanho, tipo). O tipo é descrito por **componentes** em `shared/props.js` (`explosive`, `flammable`, `interactable`...). Os **sistemas** leem os componentes e aplicam as regras (`DamageSystem`, `FireSystem`). Criar um tambor explosivo novo é adicionar uma linha de dados, não uma classe. Essa é a ideia do padrão **Entity-Component-System** (ECS), aqui numa versão leve.
-- **Um sistema, um assunto.** Combate, dano, explosão, fogo, interação, itens, percepção coletiva: cada um num arquivo. A ordem em que o `Game.tick` os chama é explícita.
-- **Estado em um lugar.** No cliente, o estado compartilhado fica em `S` (`core/state.js`), o resto são funções.
-- **Interfaces pequenas para extensão.** Uma interação nova é um objeto `{ name, find, use }` numa lista. Um item novo é uma entrada em `ITEMS` e um efeito em `COLLECT`.
-- **Testes de simulação.** Como o servidor não depende de rede para simular, os testes criam uma partida, injetam entradas e verificam resultados ("tiro na cabeça mata", "civil rasteja para longe"). Em jogos, testes assim pegam regressões de regra que seriam difíceis de achar jogando.
-- **Ferramentas de depuração.** `DEV=1` libera teleporte, modo deus, dar arma e criar boneco de teste; `__fxSlow` deixa os efeitos em câmera lenta.
-
----
-
-## 20. Roteiro: construindo em etapas
-
-Se você for refazer à mão, siga esta ordem. Cada etapa termina com algo jogável, o que é a forma mais saudável de fazer jogo.
-
-1. **Laço e quadrado.** Página com canvas e three.js, um cubo no chão, câmera de cima. Laço com `requestAnimationFrame` e `dt`. WASD move o cubo com `x += v·dt`.
-2. **Mira.** Raio do mouse contra o plano do chão; o cubo gira para o ponto com `atan2`.
-3. **Paredes.** Lista de caixas. Colisão círculo-caixa com ponto mais próximo e resolução por penetração. Teste deslizar na parede.
-4. **Inércia.** Lerp exponencial na velocidade. Corrida e agachar como multiplicadores.
-5. **Tiro hitscan.** Raio contra caixas. Desenhe uma linha do cano ao ponto atingido.
-6. **Inimigos.** Círculos com vida. Raio contra círculo. Brain simples: olha para você com `turn`, atira com dispersão.
-7. **Percepção e estados.** Cone de visão, linha de visão, suspeita. Máquina de estados com abrigo usando o capítulo 10.
-8. **Servidor.** Mova a simulação para o Node com passo fixo; o cliente só manda entradas e desenha snapshots. Vai ficar travado: adicione interpolação para os outros e predição com reconciliação para você. Ponha o código de movimento em `shared/`.
-9. **Personagem por peças.** Troque o cubo por grupos (quadril, peito, cabeça, braços, pernas). Ciclo de passo com seno. IK nos braços para segurar a arma.
-10. **Juice.** Partículas na GPU, decalques, tremor, coice, sons com variação de pitch.
-11. **Ferimentos.** Altura do tiro, regiões, mancar, cair ferido.
-12. **Ragdoll.** Pontos, ossos, Verlet, colisão com o chão. Depois os músculos e o equilíbrio.
-13. **Conteúdo.** Prefabs, setores, fase procedural com semente.
-
-Uma dica que vale para todas as etapas: **faça funcionar feio primeiro**. Caixas cinzas e linhas retas mostram se a mecânica é divertida. Arte e efeitos vêm depois, quando você sabe que vale a pena.
-
----
-
-## 21. Glossário
-
-| Termo | Significado |
+| 2D (até aqui) | 3D (no jogo) |
 |---|---|
-| AABB | caixa alinhada aos eixos; a forma de colisão mais barata |
-| atan2 | ângulo de um vetor, no quadrante certo |
-| autoritário (servidor) | só ele decide o estado do jogo |
-| bloom | dispersão que cresce segurando o gatilho |
-| decal | imagem plana colada numa superfície |
-| draw call | um pedido de desenho à GPU; o gargalo comum |
-| dt | segundos desde o último passo |
-| Euler (integração) | `v += a·dt; x += v·dt` |
-| Euler (ângulos) | rotação como três ângulos, um por eixo |
-| hitscan | tiro resolvido como raio instantâneo |
-| IK | cinemática inversa: ângulos a partir da posição desejada |
-| interpolação | valor intermediário entre dois (lerp, slerp) |
-| juice | exageros que dão sensação de impacto |
-| lerp exponencial | `v += (alvo − v)·(1 − e^(−k·dt))`, independente da taxa de quadros |
-| normal | vetor perpendicular a uma superfície, apontando para fora |
-| passo fixo | simular sempre em fatias iguais de tempo |
-| pool | reaproveitar objetos em vez de criar e destruir |
-| predição | o cliente aplica a própria entrada antes da resposta do servidor |
-| prefab | pedaço de cenário reutilizável descrito como dados |
-| produto escalar | `a·b`; cosseno do ângulo e projeção |
-| produto vetorial | `a×b`; vetor perpendicular aos dois |
-| quaternion | representação de rotação sem gimbal lock, boa para slerp |
-| ragdoll | corpo simulado por física em vez de animação |
-| raycast | testar o que uma semirreta acerta |
-| reconciliação | corrigir a predição quando chega o estado oficial |
-| restrição | regra que a física corrige a cada passo (distância fixa entre pontos) |
-| seed | semente de um gerador pseudoaleatório |
-| slerp | interpolação esférica entre rotações |
-| smoothstep | `k²(3 − 2k)`: interpolação que começa e termina devagar |
-| snapshot | estado do mundo num instante, mandado pela rede |
-| tick | um passo da simulação |
-| Verlet | integração que guarda a posição anterior em vez da velocidade |
+| `(x, y)` no chão | `(x, z)` no chão |
+| altura: não existia | `y` |
+
+Outra pequena diferença: o jogo escolheu que o ângulo 0 aponta para +z (e não para +x). Por isso a direção de um ângulo `a` no código do jogo é `(sin a, cos a)` e o ângulo de um vetor é `atan2(dx, dz)`. É só uma rotação de 90° na convenção. As contas são as mesmas da Parte 3.
+
+## 6.3 Objetos dentro de objetos
+
+No three.js, um objeto pode ter filhos. A posição e a rotação de um filho são **relativas ao pai**. Se você move o pai, os filhos vão junto.
+
+```js
+const personagem = new THREE.Group();
+const corpo = new THREE.Mesh(geometriaCorpo, material);
+const arma = new THREE.Mesh(geometriaArma, material);
+arma.position.set(0.2, 1.2, 0.4);   // 20 cm à direita, 1,2 m de altura, 40 cm à frente DO PERSONAGEM
+personagem.add(corpo, arma);
+scene.add(personagem);
+
+// no atualizar:
+personagem.position.set(jogador.x, 0, jogador.z);
+personagem.rotation.y = jogador.ang;   // a arma gira junto, sempre na mão
+```
+
+Isso se chama **hierarquia** (ou grafo de cena). Ela é a base da animação de personagem que vem na Parte 7.
+
+## 6.4 A câmera de cima
+
+A câmera fica no alto e um pouco atrás do jogador, olhando para ele:
+
+```js
+camera.position.set(alvo.x, alvo.y + 15, alvo.z + 12);
+camera.lookAt(alvo.x, alvo.y, alvo.z);
+```
+
+O `alvo` persegue o jogador com a mesma fórmula suave da Parte 2. A câmera é de **perspectiva**: coisas mais longe aparecem menores, como no olho humano.
+
+### Como um ponto 3D vira um pixel
+
+Vale entender a ideia, mesmo sem fazer a conta à mão. Para desenhar um ponto, a placa de vídeo faz três mudanças de "ponto de vista":
+
+1. do objeto para o mundo: aplica a posição e rotação do objeto (e de todos os pais);
+2. do mundo para a câmera: como se a câmera estivesse na origem, olhando para frente. Mover a câmera para a direita é o mesmo que mover o mundo para a esquerda;
+3. da câmera para a tela: a **projeção em perspectiva**. Basicamente, divide x e y pela distância até a câmera. Por isso o que está longe fica pequeno.
+
+Cada uma dessas etapas é guardada numa **matriz** 4×4, e o three.js cuida delas. O que importa saber: dá para fazer o caminho de ida (ponto 3D → pixel, usado para pôr o nome em cima de um personagem: `toScreen` em `public/js/ui/hud.js`) e o de volta (pixel → raio 3D, a seguir).
+
+## 6.5 O mouse em 3D: um raio saindo da tela
+
+No 2D, converter o mouse para o mundo era uma conta simples. Em 3D, um pixel da tela corresponde a uma **linha inteira** de pontos: tudo que está "atrás" daquele pixel, do mais perto ao mais longe. Essa linha é um raio que sai da câmera passando pelo pixel. O three.js calcula com `raycaster.setFromCamera(mouse, camera)`.
+
+Para saber onde o mouse aponta no chão, cruzamos esse raio com um plano horizontal. Um plano horizontal é "todos os pontos com y = h". O raio é `origem + t × direção`. Basta achar o `t` em que o y do raio vale h:
+
+```
+origem.y + t × direção.y = h      →      t = (h − origem.y) / direção.y
+```
+
+E o ponto no chão é `origem + t × direção`. A partir dele, o ângulo de mira é o `atan2` de sempre. No jogo, usamos um plano na altura do peito para a mira e outro no chão para o cursor (`public/js/main.js`).
+
+---
+
+# Parte 7. Um personagem que se mexe como gente
+
+## 7.1 Montado por peças
+
+O personagem do jogo é uma hierarquia de grupos: raiz > corpo > quadril > coxa > canela, e corpo > peito > cabeça e ombro > cotovelo. Cada peça tem a origem na **junta**: a coxa gira em torno do quadril, a canela em torno do joelho. Girar a coxa leva a canela junto, como numa perna de verdade.
+
+Em vez de animações gravadas, a pose é calculada a cada quadro a partir do estado (velocidade, mira, agachado). Isso se chama **animação procedural** (`public/js/characters/avatar.js`).
+
+## 7.2 Andar: seno de novo
+
+Andar é um movimento que se repete. O seno também. A primeira ideia:
+
+```js
+fase += dt * 8;
+coxaEsquerda.rotation.x = Math.sin(fase) * 0.6;
+coxaDireita.rotation.x  = -Math.sin(fase) * 0.6;   // ao contrário da esquerda
+```
+
+As pernas balançam alternadas. Mas ande devagar e depois rápido: as pernas balançam sempre no mesmo ritmo, e o pé parece **patinar** no chão. O passo tem que acompanhar o quanto o personagem andou de verdade.
+
+A correção é avançar a fase pela **distância percorrida**, não pelo tempo:
+
+```js
+fase += (velocidade * dt / tamanhoDoPasso) * Math.PI;
+```
+
+Uma passada (meia volta do seno) acontece a cada `tamanhoDoPasso` metros. Andando devagar, o passo é lento; correndo, é rápido. O pé para de escorregar. O corpo também sobe e desce um pouco com `|cos(fase)|`, que tem dois picos por volta, um por passo.
+
+## 7.3 As mãos na arma: cinemática inversa
+
+Até agora dissemos quanto cada junta gira e vimos onde a mão foi parar. Isso se chama **cinemática direta**. Para segurar a arma, queremos o contrário: sabemos **onde a mão deve estar** e precisamos descobrir quanto girar o ombro e o cotovelo. Isso é **cinemática inversa** (IK, de *inverse kinematics*).
+
+Com dois ossos, há uma solução exata. O braço mede `L1`, o antebraço `L2`, e a distância do ombro até onde a mão deve ir é `d`. Os três formam um triângulo:
+
+```
+  ombro ●
+         ╲  L1
+          ╲
+           ● cotovelo
+          ╱
+         ╱  L2
+  mão   ●
+  (d = distância ombro → mão)
+```
+
+Conhecendo os três lados de um triângulo, a **lei dos cossenos** dá os ângulos:
+
+```
+c² = a² + b² − 2ab × cos(C)        →        cos(C) = (a² + b² − c²) / (2ab)
+```
+
+Aplicando ao nosso triângulo:
+
+```
+cos(ângulo no ombro)    = (L1² + d² − L2²) / (2 × L1 × d)
+cos(ângulo no cotovelo) = (L1² + L2² − d²) / (2 × L1 × L2)
+```
+
+O `Math.acos` transforma o cosseno no ângulo. Dois cuidados:
+
+- se a mão estiver mais longe que `L1 + L2`, o triângulo não existe e o `acos` recebe um número maior que 1 (dá erro). Limitamos `d` ao alcance máximo: o braço estica o quanto pode;
+- o triângulo pode "girar" em volta da linha ombro→mão: o cotovelo pode apontar para baixo, para fora, para cima. Escolhemos com um vetor de referência chamado *pole* ("o cotovelo aponta mais ou menos para cá").
+
+No jogo, é a função `reach` em `avatar.js`. Com ela, a mão direita vai no cabo e a esquerda na frente do cano, em qualquer arma e em qualquer pose.
+
+---
+
+# Parte 8. Jogando com outras pessoas
+
+## 8.1 A ideia ingênua e por que ela falha
+
+A forma mais simples de multiplayer: cada jogador simula o próprio personagem e manda a posição para os outros. Funciona... até alguém abrir o console do navegador e mandar "estou do lado da saída, com 1000 de vida". Quem simula, decide. Se cada um decide por si, qualquer um trapaceia.
+
+## 8.2 Servidor autoritário
+
+A solução usada pelos jogos competitivos: **só o servidor simula o jogo**. Os jogadores mandam apenas o que estão apertando (as **entradas**): "tecla W, mira em 1,2 rad, atirando". O servidor roda o `atualizar` de todo mundo e manda de volta o estado do mundo (um **snapshot**, uma "foto" do instante) 30 vezes por segundo. Cada navegador só desenha o que recebeu.
+
+Lembra que separamos `atualizar` de `desenhar` na Parte 1? É por isso. O servidor (`server/`) roda o `atualizar` com passo fixo; o cliente (`public/`) roda o `desenhar`.
+
+## 8.3 O primeiro problema: o atraso
+
+Uma mensagem leva de 25 a 100 ms para ir até o servidor e o mesmo para voltar. Se o personagem só se mexer quando a resposta chegar, cada tecla tem um atraso de até 200 ms. Experimente: é como jogar debaixo d'água. Insuportável.
+
+### Prever o próprio movimento
+
+O navegador não precisa esperar: ele sabe o que você apertou e sabe como o personagem se move. Então ele **aplica a entrada na hora**, do mesmo jeito que o servidor vai aplicar. Isso é **predição**.
+
+Para isso funcionar, o navegador precisa rodar **exatamente** a mesma função de movimento que o servidor, com o mesmo passo. Por isso o jogo tem uma pasta `shared/`: o código de movimento (`shared/movement.js`) é carregado pelos dois lados. E por isso o passo fixo da Parte 4 era importante: com ele, a mesma entrada dá o mesmo resultado nos dois.
+
+### Corrigir quando a previsão errou
+
+Às vezes a previsão erra: outro jogador te empurrou, uma porta fechou. O servidor sempre tem razão. Então:
+
+1. cada entrada vai com um número (812, 813, 814...), e o navegador guarda as que mandou;
+2. o snapshot diz: "depois da entrada 812, você estava em (x, z)";
+3. o navegador volta para essa posição oficial, joga fora as entradas até a 812 e **reaplica** as que o servidor ainda não processou (813, 814...).
+
+Se a previsão estava certa, o resultado é o mesmo lugar onde você já estava e nada muda na tela. Se estava errada, aparece a correção. Para não dar um salto, a diferença é escondida num pequeno deslocamento visual que some aos poucos (a fórmula suave de sempre). Isso se chama **reconciliação** (`public/js/net/net.js`).
+
+## 8.4 O segundo problema: os outros andam aos trancos
+
+O servidor manda 30 snapshots por segundo, mas a tela desenha 60 ou mais. Se desenharmos cada outro jogador na última posição recebida, ele fica parado por dois quadros e pula, fica parado e pula.
+
+A solução é desenhar os outros **um pouquinho no passado**, uns 100 ms atrás. Nesse instante do passado, já recebemos o snapshot de antes e o de depois. Basta achar um ponto entre os dois:
+
+```
+k = (instante − tempoA) / (tempoB − tempoA)       (0 em A, 1 em B)
+posição = A + (B − A) × k
+```
+
+Essa conta, "um valor entre dois outros, na proporção k", se chama **interpolação linear** (ou *lerp*). Os outros jogadores ficam 100 ms atrasados, mas se movem lisos, mesmo se um pacote chegar fora de hora (`public/js/characters/interpolation.js`).
+
+Repare no acordo: **você** se vê no presente (predição) e vê **os outros** no passado (interpolação). É o que quase todo jogo online faz.
+
+## 8.5 Pacotes pequenos
+
+30 snapshots por segundo, para cada jogador, com dezenas de personagens dentro: o tamanho importa. Alguns truques (`server/net/Protocol.js`):
+
+- listas em vez de objetos: `[3, 1.25, 7.5]` em vez de `{"id":3,"x":1.25,"z":7.5}`. Os nomes dos campos não viajam; os dois lados combinam a ordem;
+- números com 2 casas decimais (centímetros bastam);
+- vários sim/não num único número, um **bit** para cada: morto vale 1, rolando vale 2, agachado vale 32, caído vale 512... O navegador testa com `flags & 512` ("o bit do 512 está ligado?");
+- acontecimentos (tiro, acerto, morte, explosão) vão numa lista à parte, só quando acontecem.
+
+---
+
+# Parte 9. Fazendo o jogo parecer bom
+
+## 9.1 "Juice"
+
+Compare dois tiros. No primeiro, o número de vida do inimigo diminui. No segundo, há um clarão no cano, a arma dá um coice, a tela treme de leve, a cápsula sai voando e quica no chão, o som ecoa, o inimigo dá um tranco, espirra sangue e fica um furo na parede. Os dois tiros fazem o mesmo dano. Só o segundo parece um tiro.
+
+Esse conjunto de exageros que não muda as regras, mas muda a sensação, se chama **juice** entre quem faz jogos. Quase tudo em `public/js/fx/` e `public/js/audio/` é isso.
+
+## 9.2 Muitas partículas sem travar
+
+Uma explosão solta centenas de faíscas e fumaça. A primeira ideia é criar um objeto 3D para cada partícula. O jogo trava. Por quê? O gargalo não é o número de triângulos, é o número de **pedidos de desenho** (*draw calls*) que o navegador faz para a placa de vídeo, um por objeto.
+
+A solução: todas as partículas de um tipo viram **pontos de uma única geometria**. Um pedido de desenho só. A cada quadro, o JavaScript atualiza uma lista de números (posição, cor, tamanho, transparência de cada ponto) e a placa de vídeo desenha todos de uma vez, com um pequeno programa (um *shader*) que transforma cada ponto num círculo suave (`public/js/render/particles.js`).
+
+O mesmo raciocínio vale para o cenário: as peças paradas de um trecho da cidade são unidas numa malha só, e os personagens usam um único material com a cor guardada em cada vértice.
+
+## 9.3 O tranco do tiro: uma mola
+
+Quando um personagem leva um tiro, o tronco vai para trás e volta. Gravar uma animação para isso daria sempre o mesmo movimento. Em vez disso, cada parte do corpo tem uma **mola** invisível:
+
+```
+aceleração = −rigidez × desvio − amortecimento × velocidade
+velocidade += aceleração × dt
+desvio     += velocidade × dt
+```
+
+- `desvio` é quanto o tronco está inclinado além do normal;
+- `−rigidez × desvio` puxa de volta (os músculos segurando);
+- `−amortecimento × velocidade` freia (sem isso, ele balançaria para sempre);
+- o tiro não muda o desvio diretamente: ele **soma velocidade**. É um empurrão, e a mola traz de volta.
+
+Repare que é a mesma integração da Parte 2: muda a velocidade, depois a posição. Com rigidez 170 e amortecimento 13, o tronco volta em meio segundo com um leve balanço. Mais amortecimento deixa o movimento seco; menos, mole (`public/js/characters/reactions.js`).
+
+## 9.4 Sem animação de morte: o ragdoll
+
+Animações de morte gravadas são sempre iguais. Depois de ver a mesma queda dez vezes, o jogador percebe. Um **ragdoll** ("boneca de pano") deixa a física decidir como o corpo cai, conforme onde a bala pegou, a força dela e o que há em volta (`public/js/characters/ragdoll.js`).
+
+### Pontos e varetas
+
+O corpo vira 16 pontos (quadril, joelhos, pés, ombros, cotovelos, mãos, pescoço, cabeça...) ligados por "varetas" de tamanho fixo: o joelho está sempre a 38 cm do quadril. Cada ponto cai com a gravidade, e as varetas mantêm o corpo inteiro.
+
+### Uma forma diferente de guardar velocidade
+
+Até agora guardamos posição e velocidade. Aqui fazemos diferente: guardamos a posição **atual** e a **anterior**. A velocidade fica implícita, é a diferença entre as duas:
+
+```
+nova      = atual + (atual − anterior) + gravidade × dt²
+anterior  = atual
+atual     = nova
+```
+
+Isso se chama **integração de Verlet**. A vantagem aparece já: quando uma vareta está esticada demais, só precisamos **mover** os pontos para corrigir. A velocidade se ajusta sozinha, porque ela é a diferença de posições. Com o jeito anterior, teríamos que corrigir a velocidade também.
+
+### Mantendo as varetas no tamanho
+
+Para cada vareta: se a distância entre os dois pontos está maior (ou menor) que o tamanho certo, movemos cada ponto metade da diferença, um em direção ao outro (ou para longe).
+
+Corrigir uma vareta estraga um pouco a vizinha. Então repetimos a volta por todas as varetas algumas vezes (6, no jogo). A cada volta, todas ficam mais perto do tamanho certo. Mais voltas, corpo mais rígido.
+
+Os pontos também batem no chão (se ficou abaixo, sobe para o chão e perde velocidade horizontal: atrito) e nas caixas (o mesmo empurrão para fora da Parte 4).
+
+### Músculos lutando
+
+Um ragdoll puro cai como um saco de batatas, na hora. Gente de verdade tenta não cair. Então cada ponto é puxado, como por uma mola, para onde estaria se o personagem estivesse de pé. A força desses "músculos" começa forte e vai sumindo, tremendo, em pouco mais de um segundo. Ao mesmo tempo, a pose que eles tentam manter vai cedendo (os joelhos dobram). O tiro empurra, o corpo resiste, as pernas cedem e ele cai para o lado em que foi empurrado.
+
+Com isso, cada ferimento vira uma queda diferente:
+
+- **tiro na cabeça**: os músculos desligam na hora, o corpo desaba mole;
+- **tiro na perna**: os músculos das pernas perdem força antes dos outros;
+- **escopeta de perto**: quase sem músculo e um empurrão forte em todos os pontos, o corpo é arremessado;
+- **quadril saiu de cima dos pés**: enquanto ainda há força, o pé de trás dá um passo rápido para recuperar o equilíbrio. É o cambalear;
+- **parede perto**: uma mão é puxada até ela, fica presa e escorrega até o chão.
+
+---
+
+# Parte 10. Onde está cada coisa neste projeto
+
+Agora que você conhece as ideias, este é o mapa para lê-las no código:
+
+| Ideia | Onde |
+|---|---|
+| Laço com passo fixo (servidor) | `server/index.js` |
+| Laço de desenho, câmera, mira com o mouse | `public/js/main.js` |
+| Teclado, mouse, toque e controle | `public/js/input/input.js` |
+| Vetores, ângulos, raios | `shared/math.js` |
+| Colisão com paredes, chão, linha de visão | `shared/physics.js` |
+| Movimento do jogador (servidor e navegador) | `shared/movement.js` |
+| Armas como dados | `shared/weapons.js` |
+| Tiro, ferimentos | `server/systems/CombatSystem.js`, `DamageSystem.js`, `shared/wounds.js` |
+| Inimigos (estados, percepção, abrigo) | `server/ai/` |
+| Rede: snapshots, predição, interpolação | `server/net/Protocol.js`, `public/js/net/net.js`, `public/js/characters/interpolation.js` |
+| Personagem por peças, passo, IK | `public/js/characters/avatar.js` |
+| Mola do tranco, ragdoll | `public/js/characters/reactions.js`, `ragdoll.js` |
+| Partículas, marcas, efeitos | `public/js/render/particles.js`, `public/js/fx/` |
+
+O mapa completo dos módulos está em [ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## Uma última dica
+
+Faça funcionar feio primeiro. Círculos e retângulos coloridos mostram se uma mecânica é divertida em minutos. Modelos 3D, sons e efeitos vêm depois, quando você já sabe que vale a pena investir neles. Este jogo foi construído exatamente nessa ordem.
