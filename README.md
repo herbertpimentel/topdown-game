@@ -28,4 +28,4 @@ Durante o jogo: `[` e `]` mudam a hora do dia, `L` troca o clima (limpo, neblina
 
 ## Aprender com o código
 
-[docs/TUTORIAL.md](docs/TUTORIAL.md) explica como fazer este jogo do zero, para quem programa mas nunca fez jogo, com foco na matemática (vetores, ângulos, raios, interpolação, colisão, rede, rotação, IK, molas e ragdoll). O mapa dos módulos está em [ARCHITECTURE.md](ARCHITECTURE.md).
+[docs/TUTORIAL.md](docs/TUTORIAL.md) ensina a fazer este jogo do zero, passo a passo, para quem programa mas nunca fez jogo: do game loop ao multiplayer, sempre mostrando o problema antes da solução. O mapa dos módulos está em [ARCHITECTURE.md](ARCHITECTURE.md).
