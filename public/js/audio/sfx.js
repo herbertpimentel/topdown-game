@@ -1,5 +1,8 @@
-// Som procedural (sem arquivos): cada arma tem estalo, corpo, grave, mecânica e cauda próprios;
-// cápsulas tilintam no chão; cada material tem seu som de impacto. Toda execução varia um pouco para não ficar repetitivo.
+// Sons gravados (CC0, ver assets/audio/CREDITS.md) tocados pela Web Audio API, com síntese como reserva se o arquivo
+// não carregou. Cada arma usa sempre a mesma gravação; só o pitch (playbackRate) e o volume variam um pouco.
+// Distância: o volume cai linearmente até zero em `fall` metros, e um filtro passa-baixa corta os agudos de quem está
+// longe (o ar e as paredes absorvem mais as frequências altas: tiro distante soa "abafado").
+// Pan estéreo: a posição x relativa à câmera manda o som mais para a caixa da esquerda ou da direita.
 let A = null, out = null, verb = null, verbIn = null, nz = null, pink = null;
 const R = (a, b) => a + Math.random() * (b - a);
 

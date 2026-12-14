@@ -1,10 +1,17 @@
 // Movimento do jogador: a MESMA função roda no servidor (autoridade) e no cliente (predição).
 // Inércia, corrida com estamina, rolamento, escalada contextual e deslizar.
+//
+// Por que a MESMA função nos dois lados? O servidor é a autoridade (evita trapaça), mas esperar a resposta dele
+// para mover o próprio personagem deixaria o controle com o atraso da internet (50 a 200 ms). Então o cliente
+// aplica a entrada na hora (predição) e guarda cada entrada numerada. Quando chega a posição oficial do servidor,
+// o cliente parte dela e reaplica as entradas que o servidor ainda não processou (reconciliação, em net.js).
+// Isso só funciona se as duas simulações forem idênticas: mesma função, mesmos dados, mesmo dt.
 import { PI } from './math.js';
 import { boxDist } from './math.js';
 import { LIMP, DOWN } from './wounds.js';
 import { STEP, passable, canVault, blocksAt, topAt, groundAt, collide, vstep, move } from './physics.js';
 
+// velocidades em m/s, tempos em s. ACC/DEC: "rigidez" da aceleração e da frenagem (ver o lerp exponencial abaixo)
 export const SPEED = 4.3, ROLL_T = .34, ROLL_SPEED = 11, ROLL_CD = .7, CROUCH = .5, ACC = 30, DEC = 26, SPRINT = 1.6, ROLL_COST = .22;
 export const VAULT_T = .42, SLIDE_T = .62, SLIDE_SPEED = 9.5, SLIDE_CD = 1;
 
@@ -64,12 +71,16 @@ export function stepPlayer(p, inp, dt, obs) {
     p.slide -= dt; const k = Math.max(0, p.slide / SLIDE_T), sp = SPEED + (SLIDE_SPEED - SPEED) * k;
     move(p, p.sdx, p.sdz, sp, dt, obs); p.vx = p.sdx * sp; p.vz = p.sdz * sp; p.crouch = true; return;
   }
-  // aceleração e frenagem suaves: o personagem tem peso, mas responde rápido
+  // Aceleração e frenagem suaves: o personagem tem peso, mas responde rápido.
+  // v += (alvo − v) × k, com k = 1 − e^(−taxa·dt): é um "lerp exponencial". A cada quadro a velocidade percorre uma
+  // fração fixa do caminho até o alvo, e usar e^(−taxa·dt) em vez de uma fração constante faz o resultado ser o mesmo
+  // com 30 ou 144 quadros por segundo (duas etapas de dt/2 dão exatamente uma etapa de dt).
   let mx = inp.mx, mz = inp.mz; const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
   const sp = SPEED * (p.slow || 1) * (p.down ? DOWN.speed.player : 1 - LIMP.slow * (p.leg || 0)) * (p.crouch ? CROUCH : p.sprint ? SPRINT : p.ex ? .8 : 1), k = 1 - Math.exp(-(m > .05 ? ACC : DEC) * dt);
   p.vx = (p.vx || 0) + (mx * sp - (p.vx || 0)) * k; p.vz = (p.vz || 0) + (mz * sp - (p.vz || 0)) * k;
   if (Math.abs(p.vx) < .01) p.vx = 0; if (Math.abs(p.vz) < .01) p.vz = 0;
   const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; collide(p, p.r || .42, obs);
+  // se a parede segurou o personagem, a velocidade guardada vira a que de fato aconteceu (senão ele "acumula" empurrão)
   if (dt > 0) { const ax = (p.x - ox) / dt, az = (p.z - oz) / dt; if (Math.abs(ax) < Math.abs(p.vx) - .05) p.vx = ax; if (Math.abs(az) < Math.abs(p.vz) - .05) p.vz = az; }
   vstep(p, dt, obs);
 }

@@ -1,4 +1,12 @@
 // Interpolação dos personagens remotos entre snapshots.
+//
+// O servidor manda o estado 30 vezes por segundo, mas a tela desenha 60 a 144. Se desenhássemos cada personagem
+// na última posição recebida, ele andaria aos trancos. A solução clássica: desenhar o passado. O cliente mostra
+// o mundo como ele estava ~100 ms atrás (rt = agora − 0,1 s, no relógio do servidor) e, como já tem os dois
+// snapshots em volta desse instante (a antes, b depois), interpola linearmente:
+//   posição = A + (B − A) × k,   k = (rt − tA) / (tB − tA)   (0 em A, 1 em B)
+// O custo é ver os outros com 100 ms de atraso; o ganho é movimento liso mesmo se um pacote chegar atrasado.
+// Ângulos usam angDiff para interpolar pelo lado curto da volta.
 import { S } from '../core/state.js';
 import * as THREE from 'three';
 import { GR, PI, angDiff, groundAt } from '/shared/core.js';

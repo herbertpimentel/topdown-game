@@ -144,6 +144,8 @@ function frame(now) {
     let mi = 0; for (const el of nameEls.values()) { const c = S.charMap.get(el.cid); if (!c || c.dead || mi >= 3) continue; const L = mates[mi++], a = c.ang; L.intensity = 1.6; L.position.set(c.x + Math.sin(a) * .6, 2.3, c.z + Math.cos(a) * .6); L.target.position.set(c.x + Math.sin(a) * 10, 0, c.z + Math.cos(a) * 10); }
     for (; mi < 3; mi++) mates[mi].intensity = 0;
     const port = camera.aspect < 1, H = (port ? 21 : 15) * (window.__dbgZoom || 1), look = window.__dbgZoom ? 0 : port ? 2 : 3;
+    // Câmera: fica acima e atrás do ponto olhado (altura H, recuo H × 0,82 = ângulo fixo de ~50°) e olha para ele.
+    // camLook persegue o alvo com lerp (suaviza); o tremor (shake) é ao quadrado para fraco ser bem fraco e forte ser forte.
     // câmera adianta na direção do cursor (quanto mais longe o cursor, mais ela mostra à frente), como nos shooters de mira livre
     let lx = s * look, lz = co * look; if (mode === 'mouse' && aimPt.ok && !window.__dbgZoom) { lx = Math.max(-5, Math.min(5, (aimPt.x - view.x) * .28)); lz = Math.max(-4, Math.min(4.5, (aimPt.z - view.z) * .28)); }
     camLook.lerp(v3.set(view.x + lx, vy * .6, view.z + lz), Math.min(1, rdt * 4)); camKick.multiplyScalar(Math.exp(-rdt * 12));

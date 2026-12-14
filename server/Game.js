@@ -139,6 +139,8 @@ export class Game {
   }
 
   /* ---------- tick ---------- */
+  // Um "tick" é um passo da simulação (1/30 s). A ORDEM importa: entradas antes do movimento, movimento antes da
+  // separação, e o snapshot por último, para o cliente receber o estado já resolvido daquele instante.
   tick(dt) {
     const W = this.world; W.t += dt;
     if (this.state !== 'play') { this.endT -= dt; if (this.endT <= 0) { this.reset(); return; } }

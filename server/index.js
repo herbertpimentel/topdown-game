@@ -32,6 +32,11 @@ io.on('connection', sock => {
   sock.on('disconnect', () => { if (p) game.leave(p); p = null; });
 });
 
+// Laço de jogo com passo FIXO (fixed timestep). O setInterval do Node não é pontual (atrasa, adianta), então em vez
+// de simular "o tempo que passou" de uma vez, acumulamos o tempo real em acc e gastamos em fatias iguais de 1/30 s.
+// Passo fixo deixa a física previsível (mesmo resultado sempre, igual ao cliente) e estável (passo grande demais
+// atravessa paredes). O teto de 0,25 s evita a "espiral da morte": se o servidor travar, não tenta recuperar
+// segundos inteiros de uma vez, o que o atrasaria ainda mais.
 const step = 1 / TICK;
 let last = performance.now(), acc = 0;
 setInterval(() => {

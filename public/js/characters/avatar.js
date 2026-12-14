@@ -165,7 +165,15 @@ export function buildAvatar(S, gradientMap) {
 
 /* ---------- animação procedural ---------- */
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), Dt = new THREE.Vector3(), Pole = new THREE.Vector3(), U = new THREE.Vector3(), mm = new THREE.Matrix4();
-// IK de dois ossos: aponta o braço (osso que pende em -y) para a mão alcançar o alvo; o cotovelo aponta para o "pole"
+// IK de dois ossos: aponta o braço (osso que pende em -y) para a mão alcançar o alvo; o cotovelo aponta para o "pole".
+// IK = cinemática inversa: em vez de dizer os ângulos das juntas (cinemática direta), dizemos onde a mão deve estar
+// e calculamos os ângulos. Com dois ossos (braço L1 e antebraço L2) e a distância d do ombro até o alvo, o triângulo
+// ombro-cotovelo-mão tem os três lados conhecidos, então a LEI DOS COSSENOS dá os ângulos:
+//   a = ângulo no ombro entre a reta ombro→alvo e o braço:     cos a = (L1² + d² − L2²) / (2·L1·d)
+//   b = quanto o cotovelo dobra (π menos o ângulo interno):    cos(π − b) = (L1² + L2² − d²) / (2·L1·L2)
+// Só falta escolher para que lado o cotovelo aponta (há infinitos triângulos girando em volta da reta ombro→alvo):
+// o vetor "pole" decide. X = Dt × Pole é o eixo da dobra; giramos a direção do alvo por a em volta de X e montamos
+// a base (X, Y, Z) do osso com makeBasis, que vira a rotação do ombro. É assim que as mãos seguram a arma.
 function reach(arm, tx, ty, tz, px, py, pz) {
   const L1 = DIM.upper, L2 = DIM.fore + .03, sp = arm.sh.position;
   Dt.set(tx - sp.x, ty - sp.y, tz - sp.z); let d = Dt.length(); Dt.divideScalar(d || 1); d = Math.min(Math.max(d, .12), L1 + L2 - .005);

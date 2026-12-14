@@ -3,6 +3,14 @@ import * as THREE from 'three';
 import { scene, PSCALE } from './renderer.js';
 
 /* ---------- partículas na GPU ---------- */
+// Por que na GPU? Uma explosão solta centenas de partículas. Se cada uma fosse um objeto 3D (Mesh), seriam centenas
+// de "draw calls" (pedidos de desenho) por quadro, o gargalo clássico. Aqui TODAS as partículas de um tipo são pontos
+// de uma única geometria: um draw call. A CPU só atualiza arrays de números (posição, cor, tamanho, transparência)
+// e a GPU desenha cada ponto como um quadradinho virado para a câmera (gl_PointSize), com o shader abaixo
+// transformando o quadrado num círculo suave (distância do centro → transparência).
+// psize × scale / −mv.z: o tamanho na tela cai com a distância da câmera (perspectiva), como um objeto real.
+// Aditivo (FSA) para fogo e faísca: cores se SOMAM e ficam mais claras onde se sobrepõem (parece luz).
+// Normal (FSN) para fumaça e poeira, que tapam o que está atrás.
 const VS = `attribute vec3 pcol;attribute float palpha;attribute float psize;uniform float scale;varying vec3 vC;varying float vA;
 void main(){vC=pcol;vA=palpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=psize*scale/-mv.z;gl_Position=projectionMatrix*mv;}`;
 const FSA = `varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.;float a=1.-smoothstep(0.,1.,d);a=a*a*vA;if(a<.004)discard;gl_FragColor=vec4(vC,a);}`;

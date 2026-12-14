@@ -43,6 +43,7 @@ function setRoster(r) {
 }
 sock.on('s', s => {
   if (!joined) return;
+  // diferença entre o relógio do servidor e o nosso, suavizada (média móvel exponencial): base da interpolação
   const now = performance.now() / 1000, est = s.t - now; timeOff = timeOff === null ? est : Math.abs(est - timeOff) > 1 ? est : timeOff + (est - timeOff) * .05;
   const cm = new Map(); for (const a of s.c) cm.set(a[0], a);
   S.snaps.push({ t: s.t, cm, gm: new Map(s.g.map(a => [a[0], a])), rm: new Map(s.r.map(a => [a[0], a])) }); if (S.snaps.length > 40) S.snaps.shift();
@@ -54,7 +55,12 @@ sock.on('s', s => {
   for (const e of s.e) handleEvent(e);
   const m = s.me; const prevMe = S.me; S.me = m;
   if (m && prevMe && m[10] >= 0 && prevMe[10] < 0) { const w = m[9][m[8]] || m[9][0]; reloadSfx(ORDER[w[0]], WD[ORDER[w[0]]].rl); }
-  // reconciliação do próprio movimento
+  // Reconciliação do próprio movimento (ver shared/movement.js):
+  //   1. parte da posição oficial do servidor (m[1], m[2]...), que já inclui as entradas até a de número m[0];
+  //   2. descarta as entradas pendentes que o servidor já processou;
+  //   3. reaplica as restantes, chegando à posição "prevista agora".
+  // Se a previsão estava certa, nada muda na tela. Se errou (empurrão, colisão com outro jogador), a diferença vira
+  // um deslocamento visual (vOff) que some aos poucos, em vez de um salto.
   if (m && !m[13]) {
     const ox = pred.x + vOff.x, oz = pred.z + vOff.z;
     Object.assign(pred, { down: m[25], leg: m[26], x: m[1], z: m[2], roll: m[3], rollCd: m[4], rdx: m[5], rdz: m[6], vx: m[15], vz: m[16], sta: m[17], staD: m[18], ex: m[19], y: m[20], vy: m[21], slideCd: m[24] });

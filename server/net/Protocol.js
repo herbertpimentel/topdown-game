@@ -1,4 +1,8 @@
 // Formato da rede (compacto, arrays em vez de objetos). Tudo o que sai do servidor passa por aqui.
+// Por que arrays? Um personagem como objeto {"id":3,"x":1.25,...} repete o nome de cada campo em todo pacote, 30 vezes
+// por segundo, para cada jogador. Como array [3,1.25,...] só vão os valores, e os dois lados combinam a posição de
+// cada campo. Flags booleanas vão juntas num inteiro, um bit cada (charFlags): 1 = morto, 2 = rolando, 4 = desatento...
+// e o cliente testa com `flags & 512`. Números são arredondados a 2 casas (centímetros bastam).
 import { round2 as r2 } from '../../shared/math.js';
 import { WIDS, ORDER, WD } from '../../shared/weapons.js';
 import { covered } from '../../shared/physics.js';
