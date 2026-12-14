@@ -12,7 +12,7 @@ import { nameEls } from '../world/worldState.js';
 import { buildObs } from '../world/propViews.js';
 import { initWorld } from '../world/worldView.js';
 import { makeChar, setKind, setGun, playOnce, killChar } from '../characters/characterView.js';
-import { tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup } from '../fx/effects.js';
+import { bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup } from '../fx/effects.js';
 import { dv, pv, sound } from '../audio/audio.js';
 import { toast } from '../ui/hud.js';
 
@@ -69,7 +69,7 @@ function handleEvent(e) {
     if (cid === S.myChar) return; // o próprio tiro já foi tocado localmente
     S.FY = y; muzzleFx(mx, mz, a, wd.fx || 1); if (!wd.rocket) casingFx(mx - Math.sin(a) * .9, mz - Math.cos(a) * .9, a, wd.shell);
     const L = c && c.kind === 1 ? ef : pf; L.position.set(mx, y + 1.3, mz); L.intensity = 18 * (wd.fx || 1);
-    gunSfx(w || 'enemy', dv(mx, mz), pv(mx));
+    gunSfx(w || 'enemy', dv(mx, mz), pv(mx), cid);
   } else if (k === 's') {
     const [, mx, mz, ex, ez, tw, hit, dx, dz, y = 0] = e; S.FY = y; tracer(mx, mz, ex, ez, tw); if (hit && hit !== 1) impactFx(hit, ex, ez, dx, dz);
     // bala de outro passando perto de você: zunido
@@ -80,9 +80,7 @@ function handleEvent(e) {
   }
   else if (k === 'h') {
     const [, id, hx, hz, dx, dz, src] = e, c = S.charMap.get(id), y = c ? c.y || 0 : 0; S.FY = y;
-    for (let i = 0; i < 5; i++) particle('blood', hx, y + 1.1, hz, dx * R(1, 4) + R(-1, 1), R(.5, 2.5), dz * R(1, 4) + R(-1, 1));
-    for (let i = 0; i < 2; i++) SM.emit(hx, y + 1.1, hz, dx * R(.5, 2) + R(-.4, .4), R(0, .5), dz * R(.5, 2) + R(-.4, .4), R(.3, .5), .25, R(.7, 1.1), C.blood0, C.blood1, .75, 3);
-    if (Math.random() < .6) decal(hx + dx * R(.4, 1.4), hz + dz * R(.4, 1.4), R(.35, .8));
+    bloodFx(hx, y, hz, dx, dz, c && c.kind === 1 && c.col === 2);
     if (c) { c.pop = .14; c.hitT = .2; }
     if (src === S.myChar && id !== S.myChar) S.hitmark = .1;
     if (id === S.myChar) { S.hurtV = Math.min(1, S.hurtV + .35); S.stress += 8; S.shake = Math.min(1, S.shake + .15); }

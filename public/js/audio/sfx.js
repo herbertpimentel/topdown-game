@@ -5,8 +5,8 @@ const R = (a, b) => a + Math.random() * (b - a);
 
 export function initSfx(ctx) {
   A = ctx; loadSamples();
-  const comp = A.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = .002; comp.release.value = .18; comp.connect(A.destination);
-  out = A.createGain(); out.gain.value = .9; out.connect(comp);
+  const comp = A.createDynamicsCompressor(); comp.threshold.value = -4; comp.knee.value = 2; comp.ratio.value = 12; comp.attack.value = .001; comp.release.value = .12; comp.connect(A.destination);
+  out = A.createGain(); out.gain.value = .75; out.connect(comp);
   // cauda/eco gerado: ruído com decaimento exponencial (soa como rua entre prédios)
   const len = A.sampleRate * 1.6 | 0, ir = A.createBuffer(2, len, A.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * (i < 900 ? i / 900 : 1); }
@@ -138,23 +138,27 @@ function dry(v, dist, pan) {
 function play(k, vol, dist, pan, { rate = 1, at = 0, fall = 60, i, cut } = {}) {
   const b = pickBuf(k, i); if (!b) return false; const v = vol * Math.max(0, 1 - dist / fall); if (v < .01) return true;
   const s = A.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; const o = dry(v, dist, pan), t = A.currentTime + at;
-  if (cut) { const g = A.createGain(); g.gain.setValueAtTime(1, t + cut * .6); g.gain.linearRampToValueAtTime(0, t + cut); s.connect(g).connect(o); s.start(t); s.stop(t + cut + .02); } else { s.connect(o); s.start(t); }
-  return true;
+  const g = A.createGain(); s.connect(g).connect(o); s.start(t);
+  if (cut) { g.gain.setValueAtTime(1, t + cut * .6); g.gain.linearRampToValueAtTime(0, t + cut); s.stop(t + cut + .02); }
+  return { s, g, t };
 }
 const GVOL = { pistol: .75, smg: .6, rifle: .75, shotgun: .95, sniper: 1, lmg: .8, enemy: .6, ally: .55, rpg: .9 };
 const lastShot = {};
-export function gunSfx(w, dist = 0, pan = 0) {
+// Tiro: SEMPRE a mesma gravação da arma (índice 0), com variação pequena de pitch e volume.
+// Cada atirador (emitter) tem uma voz: o tiro novo abafa a cauda do anterior, para não embolar e
+// não mudar o timbre conforme as caudas se somam.
+const voices = {};
+export function gunSfx(w, dist = 0, pan = 0, emitter = 'me') {
   if (!A) return; const k = FILES[w] ? w : 'enemy', v = GVOL[k] || .7, now = A.currentTime;
-  // rajada rápida: corta a cauda do disparo anterior para não embolar
-  const auto = k === 'smg' || k === 'lmg' || k === 'rifle' || k === 'enemy' || k === 'ally', gap = now - (lastShot[k] || 0); lastShot[k] = now;
-  const cut = auto && gap < .2 ? .35 : undefined, far = Math.min(1, Math.max(0, (dist - 14) / 22));
-  // sempre a MESMA gravação da arma; cada disparo varia só um pouco de pitch e volume
-  const rate = R(.95, 1.05), vv = v * R(.88, 1);
-  let ok = play(k, vv * (1 - far * .7), dist, pan, { rate, fall: 80, cut, i: 0 });
-  if (FILES[k + '_far'] && far > 0) play(k + '_far', vv * far, 0, pan, { rate, fall: 140, cut, i: 0 });
-  if (!ok) return gunSynth(w, dist, pan);
-  if (k === 'shotgun') play('pump', .7, dist, pan, { at: .32, fall: 25 });
-  if (k === 'sniper') play('bolt', .7, dist, pan, { at: .45, fall: 25 });
+  const far = Math.min(1, Math.max(0, (dist - 14) / 22)), rate = R(.975, 1.025), vv = v * R(.94, 1);
+  const prev = voices[emitter];
+  if (prev) for (const vo of prev) { vo.g.gain.cancelScheduledValues(now); vo.g.gain.setValueAtTime(vo.g.gain.value, now); vo.g.gain.linearRampToValueAtTime(0, now + .05); vo.s.stop(now + .06); }
+  const cur = [], a = play(k, vv * (1 - far * .7), dist, pan, { rate, fall: 80, i: 0 }); if (a && a.s) cur.push(a);
+  if (FILES[k + '_far'] && far > 0) { const b = play(k + '_far', vv * far, 0, pan, { rate, fall: 140, i: 0 }); if (b && b.s) cur.push(b); }
+  voices[emitter] = cur;
+  if (!a) return gunSynth(w, dist, pan);
+  if (k === 'shotgun') play('pump', .7, dist, pan, { at: .32, fall: 25, i: 0 });
+  if (k === 'sniper') play('bolt', .7, dist, pan, { at: .45, fall: 25, i: 0 });
 }
 // cápsula caindo: um tilintar curto e baixo, com um quique mais fraco logo depois; some com a distância
 export function casingSfx(shell, vol, dist, pan) {

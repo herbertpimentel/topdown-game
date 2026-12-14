@@ -52,13 +52,36 @@ function label(text, follow, x, z, dur, cls) {
 }
 // impacto de bala conforme o material atingido
 const DEB = { wood: ['#8d6c45', '#a8763f'], brick: ['#a95a42', '#c27358'], concrete: ['#b9b4aa', '#8f8a80'], metal: ['#4a5058', '#7d838a'], sheet: ['#5b6168', '#2f6a45'], glass: ['#cfeaf6', '#9fd0e8'], chain: ['#8a8f94'], solid: ['#8a8480', '#6f6a66'] };
+// impacto de bala por material: lascas, poeira, faíscas e clarão, sempre voltando contra a direção do tiro
+const DUST = { wood: [[.55, .42, .28], [.42, .32, .2]], brick: [[.66, .42, .32], [.52, .34, .27]], concrete: [[.66, .64, .6], [.52, .5, .47]], solid: [[.62, .6, .56], [.5, .48, .45]] };
+const IMPACT = {
+  wood: { chips: 6, size: .08, up: 3.5, dust: 4, dustS: [.25, .9], sparks: 0 },
+  brick: { chips: 6, size: .09, up: 3, dust: 6, dustS: [.3, 1.4], sparks: 2 },
+  concrete: { chips: 5, size: .08, up: 3, dust: 7, dustS: [.3, 1.6], sparks: 3 },
+  solid: { chips: 4, size: .07, up: 3, dust: 6, dustS: [.3, 1.4], sparks: 3 },
+  metal: { chips: 0, sparks: 16, flash: .55 },
+  sheet: { chips: 0, sparks: 11, flash: .4 },
+  chain: { chips: 0, sparks: 5, flash: .25 },
+  glass: { chips: 12, size: .05, up: 4.5, sparks: 0, glint: 1 }
+};
 function impactFx(m, x, z, dx, dz) {
-  const deb = DEB[m] || DEB.solid, chip = (n, s, up = 3) => { for (let i = 0; i < n; i++) particle('chunk', x, S.FY + R(.5, 1.5), z, -dx * R(1, 4) + R(-1.5, 1.5), R(1, up), -dz * R(1, 4) + R(-1.5, 1.5), mat(pick(deb)), s); };
-  if (m === 'wood') { chip(2, .09); puff(x, S.FY + 1, z, 2, C.dust0, C.dust1, .3, 1, .6, .4); }
-  else if (m === 'brick' || m === 'concrete' || m === 'solid') { chip(m === 'solid' ? 1 : 2, .07); puff(x, S.FY + 1.2, z, 3, C.dust0, C.dust1, .3, 1.3, .8, .5, .8); sparks(x, S.FY + 1.2, z, dx, dz, 2); }
-  else if (m === 'glass') { chip(5, .05, 4); }
-  else { sparks(x, S.FY + 1.1, z, dx, dz, 6); chip(1, .05); }
+  const I = IMPACT[m] || IMPACT.solid, deb = DEB[m] || DEB.solid, y = S.FY + R(.9, 1.4);
+  for (let i = 0; i < I.chips; i++) particle('chunk', x, y, z, -dx * R(1.5, 5) + R(-1.8, 1.8), R(1, I.up), -dz * R(1.5, 5) + R(-1.8, 1.8), m === 'glass' ? glassChip : mat(pick(deb)), I.size);
+  if (I.dust) { const [c0, c1] = DUST[m] || DUST.solid; for (let i = 0; i < I.dust; i++) SM.emit(x - dx * .2, y, z - dz * .2, -dx * R(.6, 2.2) + R(-.5, .5), R(.1, .8), -dz * R(.6, 2.2) + R(-.5, .5), R(.6, 1.1), I.dustS[0], I.dustS[1], c0, c1, .6, 2.2, -.2); }
+  if (I.sparks) sparks(x, y, z, dx, dz, I.sparks);
+  if (I.flash) FX.emit(x - dx * .1, y, z - dz * .1, 0, 0, 0, .07, I.flash, .15, C.white, C.spark0, 1, 0, 0);
+  if (I.glint) for (let i = 0; i < 6; i++) FX.emit(x, y, z, -dx * R(1, 3) + R(-1, 1), R(.5, 2.5), -dz * R(1, 3) + R(-1, 1), R(.15, .3), .09, .02, C.white, [.7, .9, 1], 1, 4, 2);
   impactSfx(m, dv(x, z), pv(x));
+}
+// acerto em personagem: jato de sangue na direção do tiro, névoa, gotas e mancha no chão (infectado sangra escuro)
+const GORE = { red: [[.45, 0, 0], [.22, 0, 0]], dark: [[.22, .2, .04], [.1, .09, .02]] };
+function bloodFx(hx, y, hz, dx, dz, dark) {
+  const [c0, c1] = dark ? GORE.dark : GORE.red;
+  for (let i = 0; i < 10; i++) particle('blood', hx, y + 1.1, hz, dx * R(1.5, 5) + R(-1.2, 1.2), R(.5, 3), dz * R(1.5, 5) + R(-1.2, 1.2));
+  for (let i = 0; i < 5; i++) SM.emit(hx, y + 1.1, hz, dx * R(.8, 2.8) + R(-.5, .5), R(0, .6), dz * R(.8, 2.8) + R(-.5, .5), R(.35, .6), .3, R(.8, 1.3), c0, c1, .8, 3);
+  for (let i = 0; i < 3; i++) SM.emit(hx, y + 1.1, hz, -dx * R(.5, 1.5) + R(-.4, .4), R(0, .4), -dz * R(.5, 1.5) + R(-.4, .4), R(.25, .4), .2, .6, c0, c1, .6, 3);
+  FX.emit(hx, y + 1.1, hz, 0, 0, 0, .06, .35, .1, [1, .6, .5], c0, .9, 0, 0);
+  decal(hx + dx * R(.4, 1.6), hz + dz * R(.4, 1.6), R(.4, .9), true, dark ? scorchMats : bloodMats);
 }
 function explodeFx(x, z, r, sc) {
   FX.emit(x, S.FY + .8, z, 0, 0, 0, .14, r * 2.2 * sc, r * 2.8 * sc, C.white, C.fire0, 1);
@@ -109,4 +132,4 @@ function addPickup(id, kind, x, z, y = 0) {
   g.rotation.y = R(0, TAU); g.position.set(x, y, z); wAdd(g); S.pickMap.set(id, { g, ring, item, x, z, y, t: R(0, 6) });
 }
 
-export { tracer, particle, decal, puff, muzzleFx, ringFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup };
+export { bloodFx, tracer, particle, decal, puff, muzzleFx, ringFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup };
