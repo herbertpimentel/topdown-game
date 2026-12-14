@@ -25,7 +25,7 @@ import './characters/interpolation.js';
 import './fx/fxUpdate.js';
 import './input/grenadeArc.js';
 import { gunSfx, dryFire } from './audio/sfx.js';
-import { WD, ORDER, ZONES, stepPlayer, angDiff, isLow, boxDist, groundAt } from '/shared/core.js';
+import { WD, ORDER, ZONES, stepPlayer, angDiff, isLow, boxDist, groundAt, hitZone, CROUCH_K } from '/shared/core.js';
 import { $, R, isTouch } from './core/util.js';
 import { renderer, scene, camera } from './render/renderer.js';
 import { sun, SUN_DIR, spot, mates, aura, pf, ef, xf } from './render/lights.js';
@@ -46,6 +46,20 @@ import { interpChars } from './characters/interpolation.js';
 import { updateFx } from './fx/fxUpdate.js';
 import { drawArc, nearInteract } from './input/grenadeArc.js';
 
+// mira no corpo: o raio do mouse acerta o cilindro do personagem embaixo do cursor e diz a altura (perna, barriga, peito, cabeça)
+const ZONE_TXT = (z, c) => z === 'chest' && c.kind === 1 && c.col === 0 ? ['colete', 'vest'] : [{ legs: 'perna', belly: 'barriga', chest: 'peito', head: 'cabeça' }[z], z];
+function aimBody(r) {
+  let best = null, bt = 1e9, bh = 0; const o = r.origin, d = r.direction, dl = Math.hypot(d.x, d.z) || 1e-6;
+  for (const c of S.charMap.values()) {
+    if (c.dead || c.id === S.myChar || c.kind === 3 || c.kind === 0) continue;
+    const top = c.flags & 512 ? .55 : c.flags & 32 ? 1.86 * CROUCH_K : 1.86, y0 = c.y || 0;
+    // ponto do raio mais perto do eixo do personagem (no plano xz): a altura ali é onde o cursor está no corpo
+    const fx = o.x - c.x, fz = o.z - c.z, a = d.x * d.x + d.z * d.z, t = -(fx * d.x + fz * d.z) / (a || 1e-6); if (t <= 0 || t >= bt) continue;
+    if (Math.hypot(fx + d.x * t, fz + d.z * t) > .42) continue; const y = o.y + d.y * t; if (y < y0 - .1 || y > y0 + top + .1) continue;
+    bt = t; best = c; bh = Math.max(.05, Math.min(top - .05, y - y0));
+  }
+  S.aimC = best; S.aimH = best ? bh : undefined; S.aimZone = best ? (best.flags & 512 ? 'chest' : hitZone(bh, !!(best.flags & 32))) : null;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const rdt = Math.min(.1, (now - (frame.last || now)) / 1000); frame.last = now;
@@ -71,6 +85,7 @@ function frame(now) {
       aimPlane.constant = -((pred.y || 0) + 1.2); floorPlane.constant = -(pred.y || 0); ndc.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
       if (ray.ray.intersectPlane(aimPlane, hit3)) { S.aimAng = Math.atan2(hit3.x - px, hit3.z - pz); S.aimDist = Math.hypot(hit3.x - px, hit3.z - pz); }
       if (ray.ray.intersectPlane(floorPlane, hit3)) { aimPt.x = hit3.x; aimPt.z = hit3.z; aimPt.ok = true; }
+      aimBody(ray.ray);
       if (mouse.down) firing = true;
     }
     const m = Math.hypot(mv.x, mv.z); if (m > 1) { mv.x /= m; mv.z /= m; } lastMv.x = mv.x; lastMv.z = mv.z;
@@ -80,7 +95,7 @@ function frame(now) {
     // padrão de twin-stick: o corpo olha para a mira; correndo (sem atirar), vira para onde está indo
     const runFace = sprint && Math.hypot(mv.x, mv.z) > .3 && !firing && !gAim && pred.sta > 0 && !pred.ex;
     S.faceAng = runFace ? S.faceAng + Math.max(-rdt * 14, Math.min(rdt * 14, angDiff(Math.atan2(mv.x, mv.z), S.faceAng))) : S.aimAng;
-    const inp = { s: ++S.seq, dt: rdt, mx: mv.x, mz: mv.z, a: S.faceAng, f: firing && alive, r: S.rollReq && alive, c: S.crouch && alive, sp: !!sprint && alive, sl: S.slideReq && alive };
+    const inp = { s: ++S.seq, dt: rdt, h: mode === 'mouse' ? S.aimH : undefined, mx: mv.x, mz: mv.z, a: S.faceAng, f: firing && alive, r: S.rollReq && alive, c: S.crouch && alive, sp: !!sprint && alive, sl: S.slideReq && alive };
     S.rollReq = false; S.fireTap = false; S.slideReq = false;
     if (alive) { stepPlayer(pred, inp, rdt, S.obsList); if (pred.sprint) S.stress += rdt * 5; S.pending.push(inp); if (S.pending.length > 120) S.pending.shift(); }
     sock.emit('in', inp);
@@ -110,7 +125,7 @@ function frame(now) {
     const mine = S.charMap.get(S.myChar);
     if (mine && alive) {
       mine.x = pred.x + vOff.x; mine.z = pred.z + vOff.z; mine.ang = S.faceAng; const peek = now - S.lastShot < 500, cov = S.crouch && !peek && S.obsList.some(o => isLow(o, pred.y || 0) && boxDist(o, pred.x, pred.z) < .9);
-      mine.flags = (pred.roll > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.roll > 0) ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0);
+      mine.flags = (mine.srvFlags & (512 | 1024 | 2048 | 4096)) | (pred.roll > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.roll > 0) ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0);
       mine.y = pred.y || 0; mine.floorY = groundAt(mine.x, mine.z, mine.y, S.obsList); if (firing && !gAim && S.me && S.me[10] < 0) mine.shotT = .15;
       if (pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
     }
@@ -140,6 +155,7 @@ function frame(now) {
     const alerted = S.snaps.length && [...S.snaps[S.snaps.length - 1].cm.values()].some(a => a[6] === 1 && !(a[5] & 5));
     const target = 72 + Math.min(70, S.stress) + (100 - (S.me ? S.me[7] : 100)) * .4 + (alerted ? 12 : 0); S.bpm += (target - S.bpm) * Math.min(1, rdt * .8); S.bpm = Math.max(55, Math.min(190, S.bpm));
     const xh = $('xh'); xh.style.display = 'block'; const p = mode === 'mouse' ? [mouse.x, mouse.y] : toScreen(view.x + s * 6, 1.2, view.z + co * 6); xh.style.left = p[0] + 'px'; xh.style.top = p[1] + 'px';
+    const xz = $('xz'), zt = mode === 'mouse' && S.aimC ? ZONE_TXT(S.aimZone, S.aimC) : null; xz.style.display = zt ? 'block' : 'none'; if (zt) { xz.textContent = zt[0]; xz.className = zt[1]; xz.style.left = p[0] + 'px'; xz.style.top = p[1] + 'px'; }
     const n = alive ? nearInteract() : null, tip = $('tip');
     if (n) { const q = toScreen(n.x, (n.y ?? 2), n.z); tip.style.display = 'block'; tip.style.left = q[0] + 'px'; tip.style.top = q[1] + 'px'; tip.textContent = isTouch ? (n.touch ? n.touch + ' · ' : '') + n.t : (mode === 'pad' ? (n.pad || 'A') + ' · ' : (n.key || 'E') + ' · ') + n.t; } else tip.style.display = 'none';
     $('bRec').style.display = n && !n.key ? 'block' : 'none'; if (n) $('bRec').textContent = n.t;
@@ -169,4 +185,4 @@ $('go').onclick = () => {
   initAudio(); $('start').style.display = 'none'; $('net').textContent = 'Conectando…'; $('net').style.display = 'block';
   if (sock.connected) sock.emit('join', S.myName); else sock.connect();
 };
-window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock, renderer };
+window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock, renderer, toScreen };

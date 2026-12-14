@@ -35,7 +35,7 @@ function initWorld(d) {
   for (let i = 0; i < (city ? 0 : 35); i++) { const m = new THREE.Mesh(planeGeo, pick(grimeMats)); const s = R(1.2, 3.5); m.scale.set(s, s, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .008, R(-79, 79)); m.receiveShadow = true; wAdd(m); }
   addContent(d);
   for (const f of d.fires) S.fireMap.set(f[0], { x: f[1], z: f[2], s: f[3] });
-  for (const [id, x, z, ang, kind, col, y = 0, skin = 0] of d.dead) { const c = makeChar(id, kind, kind === 0 ? col : skin); Object.assign(c, { x, z, y, px: x, pz: z, ang }); killChar(c, 0); c.fvy = 0; c.fy = 0; }
+  for (const [id, x, z, ang, kind, col, y = 0, skin = 0] of d.dead) { const c = makeChar(id, kind, kind === 0 ? col : skin); Object.assign(c, { x, z, y, px: x, pz: z, ang }); killChar(c, 0, 'static'); c.fvy = 0; c.fy = 0; }
   setRoster(d.roster); $('over').style.display = 'none';
 }
 

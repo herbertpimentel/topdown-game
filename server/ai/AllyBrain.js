@@ -17,7 +17,8 @@ export class AllyBrain extends Brain {
       if (ai.tg && !had) G.bark(a, 'Contato!', 6);
     }
     if (ai.tg && ai.tg.dead) ai.tg = null;
-    let [mx, mz] = owner ? this.formation(a, owner) : [0, 0];
+    let [mx, mz] = owner && !a.down ? this.formation(a, owner) : [0, 0];
+    if (a.stag > 0) mx = mz = 0;
     for (const g of W.grenades) { const gd = Math.hypot(g.x - a.x, g.z - a.z); if (g.src.team === 'e' && gd < GR + .5) { mx = (a.x - g.x) / (gd || 1); mz = (a.z - g.z) / (gd || 1); } }
     if (a.rl > 0) { a.rl -= dt; if (a.rl <= 0) a.mag = 24; }
     else if (ai.tg) {

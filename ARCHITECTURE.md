@@ -55,6 +55,12 @@ A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD)
 
 **Prédios** (`building`) são só uma caixa de colisão no servidor. No cliente, na cidade, `kayBlock` (`world/kit.js`) enche o quarteirão com os prédios do KayKit City Builder Bits (escala 6, andar de 3 m), em fileiras viradas para a rua; quarteirões fundos ganham uma segunda fileira de costas. Carros, postes, lixeiras, hidrantes, bancos, semáforos e caçambas também vêm do KayKit. O antigo `modularBlock` monta a caixa com o kit Modular Buildings na escala dos personagens (módulo de 4,8 m, andar de 3 m, porta de 2,4 m): fachada em toda a borda, térreo de loja ou de casa, andares de cima com janelas e sacadas, telhado com caixas de ar. Depois `bake` une as peças em uma malha por material, e a decoração do mapa inteiro também é unida em trechos de 40 m.
 
+**Ferimentos** (`shared/wounds.js` + `DamageSystem`): a bala chega numa altura do corpo (o jogador escolhe com o cursor; `main.js` mede onde o cursor está no corpo do alvo e manda `h` na entrada; NPCs miram no tronco com variação). A altura vira região: perna, barriga, peito ou cabeça, cada uma com multiplicador de dano. Policiais (`skin 0`) têm colete (`c.vest`) que segura quase todo tiro no peito até ceder: o cliente mostra faísca e estalo metálico. Perna atingida faz mancar (`c.leg`: mais lento, sem correr; kit médico cura). Com a vida zerada, atiradores, aliados, civis e jogadores podem **cair feridos** (`c.down`) em vez de morrer: sangram até morrer, atiradores continuam atirando deitados e se arrastam para trás (`GunmanBrain.downed`), civis rastejam para longe de quem atirou (`CivilianBrain.crawl`), e qualquer um do time pode levantar o ferido com E (`revive` em `InteractionSystem`). Cabeça, explosão e escopeta colada matam na hora. Escopeta de perto multiplica o empurrão (`closeBlast`). Empurrado contra a parede, o personagem cambaleia (`c.stag`, evento `wl`). Balas também acertam civis no caminho.
+
+**Ragdoll ativo** (`public/js/characters/ragdoll.js`): nenhuma animação de morte pronta. Ao morrer (ou cair ferido), o corpo vira 16 pontos ligados por ossos (Verlet), começando da pose em que estava. Os músculos puxam cada ponto para a pose de pé, que vai cedendo (joelhos dobrando) enquanto a força cai tremendo; enquanto há força, o corpo dá passos para recuperar o equilíbrio. Tiro na cabeça desliga os músculos na hora; tiro na perna faz a perna ceder primeiro; escopeta colada arremessa o corpo. Se há parede perto, uma mão procura a parede, se agarra e escorrega até o chão. O ragdoll é só visual (cada cliente simula o seu); o servidor continua dono da posição do corpo. Caído vivo: depois do ragdoll, `captureBlend`/`applyBlend` misturam para a pose deitada (`downPose`, de costas com a arma apontada, ou `crawlPose`, de bruços). Personagem vivo atingido leva um tranco por molas (`reactions.js`: tronco, cabeça, perna que dobra), manca e ganha marcas de bala no corpo.
+
+**Marcas** (`public/js/fx/marks.js`): cada tiro que para num prop deixa um furo conforme o material (concreto lascado, madeira, metal amassado, vidro rachado); sangue espirra na parede atrás de quem foi atingido; quem rasteja deixa rastro. As marcas ficam presas ao prop e somem quando ele é destruído. Com `DEV=1`, `act 'dummy'` cria um boneco parado para testar (`police`, `civ`, `down`, `hp`, `dist`).
+
 ## server/ (simulação)
 
 ```
@@ -71,7 +77,7 @@ ai/                      brains (comportamentos) dos NPCs
   GunmanBrain.js         máquina de estados: seek, move, flank, hold (hide/peek), push
   InfectedBrain.js       vaga, ouve barulho, persegue, ataca e esmurra portas
   AllyBrain.js           segue o dono em formação e dá cobertura
-  CivilianBrain.js       espera ser recrutado
+  CivilianBrain.js       espera ser recrutado; ferido, rasteja para longe
 systems/                 regras do jogo (cada uma num lugar)
   CombatSystem.js        disparo, perfuração, supressão, soco e chute
   DamageSystem.js        ferir, queimar, morrer; dano por material em props e destruição

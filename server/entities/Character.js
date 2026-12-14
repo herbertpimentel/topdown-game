@@ -10,6 +10,8 @@ export class Character {
     this.x = x; this.z = z; this.y = 0; this.vy = 0; this.ang = 0; this.r = .42;
     // Health
     this.hp = hp; this.max = hp; this.dead = false;
+    // ferimentos (shared/wounds.js): caído, sangrando, mancando, colete, cambaleando
+    this.down = false; this.bleed = 0; this.leg = 0; this.legSide = 1; this.vest = 0; this.stag = 0;
     // Arma (NPCs: pente e recarga; jogadores usam o inventário da sessão)
     this.cd = 0; this.mag = 24; this.rl = 0;
     // estado de ação e fala

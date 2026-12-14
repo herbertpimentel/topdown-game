@@ -3,8 +3,14 @@
 import { rand, pick, boxDist } from '../../shared/math.js';
 import { TAU } from '../../shared/math.js';
 import { LOOT, rollLoot } from '../../shared/items.js';
+import { REVIVE_HP } from '../../shared/wounds.js';
 
 const INTERACTIONS = [
+  { // levantar quem está caído (colega, aliado ou civil ferido)
+    name: 'revive',
+    find: (g, c) => g.world.chars.find(o => o !== c && o.down && !o.dead && o.team !== 'e' && Math.hypot(o.x - c.x, o.z - c.z) < 1.9),
+    use(g, p, o) { g.damage.revive(o, REVIVE_HP); g.bark(o, 'Valeu!', 0); p.toast('Levantou o ferido'); }
+  },
   { // abate silencioso: inimigo desprevenido ao alcance (não faz barulho)
     name: 'takedown',
     find: (g, c) => g.world.chars.find(e => e.team === 'e' && !e.dead && e.ai.idle && Math.hypot(e.x - c.x, e.z - c.z) < 2.1),
@@ -15,7 +21,7 @@ const INTERACTIONS = [
   },
   { // recrutar civil: vira aliado que segue e atira
     name: 'recruit',
-    find: (g, c) => g.world.chars.find(n => n.team === 'n' && !n.dead && Math.hypot(n.x - c.x, n.z - c.z) < 2.4),
+    find: (g, c) => g.world.chars.find(n => n.team === 'n' && !n.dead && !n.down && Math.hypot(n.x - c.x, n.z - c.z) < 2.4),
     use(g, p, n) { g.makeAlly(n, p); g.bark(n, 'Tô contigo!', 0); p.toast('Aliado recrutado'); }
   },
   { // baú de suprimentos: espalha itens em volta

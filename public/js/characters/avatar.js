@@ -38,6 +38,8 @@ export function specFor(kind, col, id) {
     top: pickH(['tee', 'tank', 'hoodie'], id, 3), topC: pickH(['#6a5a4a', '#5a6a7a', '#7a4a4a', '#9a9a8a'], id, 4), pants: pickH(['jeans', 'cargo', 'shorts'], id, 5), pantsC: pickH(['#3a4250', '#4a4436', '#2e2e30'], id, 6),
     shoeC: '#2a2622', mouth: 'open', eyes: 'wide', scar: pickH(['none', 'cheek', 'brow'], id, 7), torn: 1
   };
+  // col 0: policial (farda azul-marinho e colete à prova de balas no peito); col 1: miliciano de verde
+  if (kind === 1 && col === 0) return { skin: pickH([0, 1, 2, 3, 4], id, 1), hair: 'buzz', hairC: 7, hat: 'cap', hatC: '#1d2738', top: 'tee', topC: '#2b3b58', pants: 'cargo', pantsC: '#1f2633', shoeC: '#111111', mouth: 'flat', eyes: 'sleepy', scar: pickH(['none', 'none', 'brow'], id, 2), armor: 1 };
   if (kind === 1) return { skin: pickH([0, 1, 2, 3, 4], id, 1), hair: 'buzz', hairC: 7, hat: 'helmet', hatC: col ? '#4a5236' : '#3a3e44', top: 'vest', topC: col ? '#4f5a3a' : '#2c3036', pants: 'cargo', pantsC: col ? '#3d4430' : '#25282c', shoeC: '#1a1a1a', mouth: 'flat', eyes: 'sleepy', scar: pickH(['none', 'none', 'brow'], id, 2) };
   return {
     skin: pickH([0, 1, 2, 3, 4, 5], id, 1), hair: pickH(OPTIONS.hair.slice(1), id, 2), hairC: pickH([0, 1, 2, 3, 4], id, 3), hat: pickH(['none', 'none', 'cap', 'beanie'], id, 4), hatC: pickH(['#c84a3a', '#3a78c8', '#e0b84a'], id, 5),
@@ -109,11 +111,15 @@ function headGeo(S) {
   });
 }
 function chestGeo(S) {
-  return cached('c' + JSON.stringify([S.skin, S.top, S.topC, S.extra, S.torn]), () => {
+  return cached('c' + JSON.stringify([S.skin, S.top, S.topC, S.extra, S.torn, S.armor]), () => {
     const T = S.topC || '#eee', sk = S.skin, p = [];
     p.push(P(cap(.165, .16), T, 0, .2, 0, 1, 1, .78));                                 // tronco
     if (S.top === 'tank') { p.push(P(SPH, sk, 0, .37, .015, .13, .06, .1)); p.push(P(BOX, T, -.1, .36, 0, .05, .1, .2), P(BOX, T, .1, .36, 0, .05, .1, .2)); }
     if (S.top === 'vest') { p.push(P(cap(.178, .12), shade(T, .8), 0, .21, 0, 1, 1, .82)); for (const sx of [-1, 1]) p.push(P(BOX, shade(T, .65), sx * .09, .16, .14, .08, .07, .03)); p.push(P(BOX, '#2a2a2a', 0, .04, 0, .36, .04, .3)); }
+    if (S.armor) {   // colete balístico: placa grossa no peito e nas costas (só o peito; a barriga fica de fora)
+      p.push(P(BOX, '#1c2128', 0, .27, 0, .35, .25, .3), P(BOX, '#2a3038', 0, .27, .152, .3, .2, .02), P(BOX, '#b8a23a', 0, .33, .163, .22, .025, .01));
+      for (const sx of [-1, 1]) p.push(P(BOX, '#1c2128', sx * .12, .4, 0, .07, .04, .26));
+    }
     if (S.top === 'hoodie') { p.push(P(SPH, shade(T, .85), 0, .38, -.1, .14, .09, .1), P(BOX, shade(T, .85), 0, .1, .135, .18, .08, .02)); }
     if (S.torn) p.push(P(SPH, shade(sk, .9), .07, .14, .125, .05, .04, .02), P(SPH, '#6a2a22', -.06, .25, .13, .03, .04, .015));
     p.push(P(CYL, sk, 0, .39, 0, .05, .14, .05));                                      // pescoço
@@ -234,4 +240,35 @@ export function deadPose(A, k) {
   for (const a of A.arms) { a.sh.rotation.set(-.3 * e, 0, a.sx * (.3 + 1.1 * e)); a.el.rotation.set(-.3 * e, 0, 0); }
   A.legs[0].th.rotation.set(0, 0, -.25 * e); A.legs[1].th.rotation.set(-.2 * e, 0, .3 * e); A.legs[0].kn.rotation.x = .2 * e; A.legs[1].kn.rotation.x = .5 * e;
   A.head.rotation.set(-.2 * e, 0, .4 * e); A.hips.rotation.y = 0; A.chest.rotation.set(0, 0, 0);
+}
+
+/* ---------- caído (ainda vivo) ---------- */
+// de costas, tronco meio erguido, pés para a mira, arma apontada; se arrasta empurrando com as pernas
+export function downPose(A, st, dt) {
+  const sp = Math.hypot(st.vx, st.vz); if (sp > .2) A.ph += dt * sp * 9; const s = Math.sin(A.ph), moving = sp > .2 ? 1 : 0;
+  A.body.rotation.set(-1.22, 0, 0); A.body.position.set(0, -.08, .72); A.hips.rotation.set(0, 0, 0); A.hips.position.y = DIM.hip;
+  const [L, R] = A.legs;
+  L.th.rotation.set(-.8 - s * .35 * moving, 0, -.12); L.kn.rotation.x = 1.25 + s * .4 * moving;
+  R.th.rotation.set(-.4 + s * .35 * moving, 0, .1); R.kn.rotation.x = .35 - s * .3 * moving;
+  A.chest.rotation.set(.42, 0, Math.sin(performance.now() / 260) * .03); A.head.rotation.set(.45, 0, 0);
+  const [AL, AR] = A.arms, g = A.gunHold.position;
+  if (st.gun) {
+    // braços esticados segurando a arma na linha da mira (compensa o tronco inclinado)
+    A.gunHold.rotation.x = .8 - (st.recoil || 0) * 1.5; A.gunHold.position.set(DIM.gun[0], DIM.gun[1] + .02, DIM.gun[2] + .06);
+    const ca = Math.cos(A.gunHold.rotation.x), sa = Math.sin(A.gunHold.rotation.x), fwd = Math.min(.36, st.gun * .55);
+    reach(AR, g.x + .02, g.y - .05, g.z - .06, 1, -1.2, -.6); reach(AL, g.x, g.y - .02 - sa * fwd, g.z + ca * fwd - .06, -1, -1.2, -.4);
+  } else {
+    // sem arma: uma mão aperta a ferida, a outra apoia no chão
+    AL.sh.rotation.set(.5, 0, .9); AL.el.rotation.set(-.4, 0, 0); AR.sh.rotation.set(-.6, 0, -.3); AR.el.rotation.set(-1.6, 0, 0);
+  }
+}
+// rastejando de bruços, puxando o corpo com os braços e arrastando as pernas
+export function crawlPose(A, st, dt) {
+  const sp = Math.hypot(st.vx, st.vz); A.ph += dt * (sp > .15 ? 2.2 + sp * 4 : .4); const s = Math.sin(A.ph), c = Math.cos(A.ph);
+  A.body.rotation.set(1.42, 0, s * .06); A.body.position.set(0, .1, -.74); A.hips.rotation.set(0, 0, s * .1);
+  const [L, R] = A.legs; L.th.rotation.set(.05 + s * .12, 0, -.15); L.kn.rotation.x = .25 + Math.max(0, s) * .6; R.th.rotation.set(.05 - s * .12, 0, .15); R.kn.rotation.x = .25 + Math.max(0, -s) * .6;
+  A.chest.rotation.set(-.32 - Math.abs(c) * .06, 0, -s * .08); A.head.rotation.set(-.75, 0, s * .1);
+  const [AL, AR] = A.arms;
+  AL.sh.rotation.set(-2.55 + s * .5, 0, -.35); AL.el.rotation.set(-.25 - Math.max(0, -s) * .9, 0, 0);
+  AR.sh.rotation.set(-2.55 - s * .5, 0, .35); AR.el.rotation.set(-.25 - Math.max(0, s) * .9, 0, 0);
 }

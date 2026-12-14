@@ -8,7 +8,7 @@ import { KIND } from '../entities/Character.js';
 // prop: [id, x, z, w, d, h, tipo, semente visual, y0, eixo, direção, aberto, dobradiça, material]
 export const propRow = o => [o.id, r2(o.x), r2(o.z), r2(o.w), r2(o.d), r2(o.h), o.t, o.vs, r2(o.y0 || 0), o.ax || 0, o.dir || 0, o.open ? 1 : 0, o.hinge || 0, o.m || 'solid'];
 
-const charFlags = c => (c.dead ? 1 : 0) | (c.roll > 0 ? 2 : 0) | (c.ai.idle ? 4 : 0) | (c.rl > 0 ? 8 : 0) | (covered(c) ? 16 : 0) | (c.crouch ? 32 : 0) | (c.vault ? 64 : 0) | (c.slide > 0 ? 128 : 0) | (c.sprint ? 256 : 0);
+const charFlags = c => (c.dead ? 1 : 0) | (c.roll > 0 ? 2 : 0) | (c.ai.idle ? 4 : 0) | (c.rl > 0 ? 8 : 0) | (covered(c) ? 16 : 0) | (c.crouch ? 32 : 0) | (c.vault ? 64 : 0) | (c.slide > 0 ? 128 : 0) | (c.sprint ? 256 : 0) | (c.down ? 512 : 0) | (c.leg > .2 ? 1024 : 0) | (c.legSide > 0 ? 2048 : 0) | (c.stag > 0 ? 4096 : 0);
 const weaponIndex = (c, p) => p ? WIDS.indexOf(p.inventory.current.id) : c.inf ? -1 : c.team === 'e' ? 7 : c.kind === 'civ' ? -1 : 8;
 
 export function roster(players) { return [...players.values()].map(p => [p.id, p.name, p.col, p.char ? p.char.id : 0]); }
@@ -42,7 +42,7 @@ export function sendSnapshots(game) {
     const c = p.char, inv = p.inventory;
     p.sock.emit('s', {
       ...shared, me: [p.seq, r2(c.x), r2(c.z), r2(c.roll), r2(c.rollCd), r2(c.rdx || 0), r2(c.rdz || 0), Math.ceil(Math.max(0, c.hp)), inv.cur,
-        inv.slots.map(v => [ORDER.indexOf(v.id), v.mag, v.res === Infinity ? -1 : v.res]), inv.reloadT > 0 ? r2(1 - inv.reloadT / inv.def.rl) : -1, p.gren, p.scrap, c.dead ? 1 : 0, r2(Math.max(0, p.respawn)), r2(c.vx || 0), r2(c.vz || 0), r2(c.sta ?? 1), r2(c.staD || 0), c.ex ? 1 : 0, r2(c.y || 0), r2(c.vy || 0), c.vault ? [r2(c.vault.t), r2(c.vault.x0), r2(c.vault.z0), r2(c.vault.y0), r2(c.vault.x1), r2(c.vault.z1), r2(c.vault.y1)] : 0, c.slide > 0 ? [r2(c.slide), r2(c.sdx), r2(c.sdz)] : 0, r2(c.slideCd || 0)]
+        inv.slots.map(v => [ORDER.indexOf(v.id), v.mag, v.res === Infinity ? -1 : v.res]), inv.reloadT > 0 ? r2(1 - inv.reloadT / inv.def.rl) : -1, p.gren, p.scrap, c.dead ? 1 : 0, r2(Math.max(0, p.respawn)), r2(c.vx || 0), r2(c.vz || 0), r2(c.sta ?? 1), r2(c.staD || 0), c.ex ? 1 : 0, r2(c.y || 0), r2(c.vy || 0), c.vault ? [r2(c.vault.t), r2(c.vault.x0), r2(c.vault.z0), r2(c.vault.y0), r2(c.vault.x1), r2(c.vault.z1), r2(c.vault.y1)] : 0, c.slide > 0 ? [r2(c.slide), r2(c.sdx), r2(c.sdz)] : 0, r2(c.slideCd || 0), c.down ? 1 : 0, r2(c.leg || 0)]
     });
   }
   W.events = [];

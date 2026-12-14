@@ -10,7 +10,7 @@ export class InfectedBrain extends HostileBrain {
     if (ai.idle) return this.wander(e, dt);
     // alvo: jogador mais perto (diferença de altura pesa: não sobe atrás de quem está no mezanino)
     ai.losT = (ai.losT || 0) - dt;
-    if (ai.losT <= 0 || !ai.tg || ai.tg.dead) { ai.losT = .3; let bd = 1e9; ai.tg = null; for (const c of W.chars) { if (c.team !== 'p' || c.dead) continue; const d = Math.hypot(c.x - e.x, c.z - e.z) + Math.abs((c.y || 0) - e.y) * 3; if (d < bd) { bd = d; ai.tg = c; } } }
+    if (ai.losT <= 0 || !ai.tg || ai.tg.dead) { ai.losT = .3; let bd = 1e9; ai.tg = null; for (const c of W.chars) { if (c.dead || (c.team !== 'p' && !(c.team === 'n' && !c.down && Math.hypot(c.x - e.x, c.z - e.z) < 9))) continue; const d = Math.hypot(c.x - e.x, c.z - e.z) + Math.abs((c.y || 0) - e.y) * 3; if (d < bd) { bd = d; ai.tg = c; } } }
     const tg = ai.tg; if (!tg) return [0, 0];
     const dx = tg.x - e.x, dz = tg.z - e.z, d = Math.hypot(dx, dz) || 1;
     if (d < 1.25 && Math.abs((tg.y || 0) - e.y) < 1) {   // ataque corpo a corpo

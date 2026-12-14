@@ -15,7 +15,7 @@ export class ExplosionSystem {
       const d = Math.hypot(c.x - x, c.z - z, ((c.y || 0) - y) * 1.3); if (d > r) continue;
       const ux = d > .01 ? (c.x - x) / d : rand(-1, 1), uz = d > .01 ? (c.z - z) / d : rand(-1, 1);
       if (c.dead) { if (c.fly) { c.fly.vx += ux * 8; c.fly.vz += uz * 8; } continue; }   // corpos são arremessados
-      if (c.team === 'n') continue; if (d > 1.2 && !los(x, z, c.x, c.z, W.obs, y - .9, (c.y || 0))) continue;
+      if (d > 1.2 && !los(x, z, c.x, c.z, W.obs, y - .9, (c.y || 0))) continue;
       G2.damage.hurt(c, dmg * Math.pow(1 - d / r, .6) + 5, ux, uz, src, c.x, c.z, .6 * (1 - d / r), 9);
     }
     for (const o of [...W.obs]) {

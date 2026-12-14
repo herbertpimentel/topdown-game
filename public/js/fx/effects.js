@@ -80,7 +80,8 @@ function impactFx(m, x, z, dx, dz) {
 }
 // acerto em personagem: jato de sangue na direção do tiro, névoa, gotas e mancha no chão (infectado sangra escuro)
 const GORE = { red: [[.45, 0, 0], [.22, 0, 0]], dark: [[.22, .2, .04], [.1, .09, .02]] };
-function bloodFx(hx, y, hz, dx, dz, dark) {
+function bloodFx(hx, y, hz, dx, dz, dark, hy = 1.1) {
+  y += hy - 1.1;   // altura do acerto (perna, barriga, peito, cabeça)
   sparkFx(hx, y + 1.1, hz, .55, dark ? 0xc8ff90 : 0xffc0a0);
   const [c0, c1] = dark ? GORE.dark : GORE.red;
   for (let i = 0; i < 10; i++) particle('blood', hx, y + 1.1, hz, dx * R(1.5, 5) + R(-1.2, 1.2), R(.5, 3), dz * R(1.5, 5) + R(-1.2, 1.2));
@@ -138,4 +139,4 @@ function addPickup(id, kind, x, z, y = 0) {
   g.rotation.y = R(0, TAU); g.position.set(x, y, z); wAdd(g); S.pickMap.set(id, { g, ring, item, x, z, y, t: R(0, 6) });
 }
 
-export { bloodFx, tracer, particle, decal, puff, muzzleFx, ringFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup };
+export { sparks, bloodFx, tracer, particle, decal, puff, muzzleFx, ringFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup };

@@ -120,7 +120,7 @@ const FILES = {
   rl_ak: [...Z('reload_ak_out', 1), ...Z('reload_ak_in', 1), ...Z('reload_ak_bolt', 1)],
   casing: Z('casing', 4), shell: Z('hull', 2),
   wood: Z('impact_wood', 4), stone: Z('impact_dirt', 3), metal: Z('impact_metal', 4), glass: Z('impact_glass', 3), flesh: Z('impact_flesh', 6), helmet: Z('helmet', 2),
-  punch: Z('land', 2), whoosh: Z('whoosh', 2),
+  punch: Z('land', 2), whoosh: Z('whoosh', 2), hurt: Z('hurt', 3),
   boom: Z('boom', 1), boomFar: Z('boom_far', 1), boomBig: Z('boom_big', 1), boomBigFar: Z('boom_big_far', 1),
   breakGlass: ['world/glass_break.ogg'], breakStone: ['world/concrete_break.ogg'], breakWood: ['world/wood_break.ogg']
 };
@@ -169,6 +169,9 @@ export function casingSfx(shell, vol, dist, pan) {
 const IMP = { wood: 'wood', brick: 'stone', concrete: 'stone', solid: 'stone', metal: 'metal', sheet: 'metal', glass: 'glass', chain: 'metal' };
 export function impactSfx(m, dist, pan) { if (!A) return; const k = IMP[m] || 'stone'; if (!play(k, .5, dist, pan, { rate: R(.95, 1.05), fall: 35 })) impactSynth(m, dist, pan); }
 export function fleshSfx(dist, pan) { if (!A) return; if (!play('flesh', .6, dist, pan, { fall: 35 })) fleshSynth(dist, pan); }
+// gemido de quem cai ferido; bala no colete (estalo metálico seco)
+export function hurtSfx(dist, pan) { if (!A) return; play('hurt', .55, dist, pan, { rate: R(.92, 1.06), fall: 30 }); }
+export function vestSfx(dist, pan) { if (!A) return; if (!play('helmet', .6, dist, pan, { rate: R(.95, 1.08), fall: 35 })) impactSynth('metal', dist, pan); }
 export function meleeSfx(hit, dist, pan) { if (!A) return; play('whoosh', .5, dist, pan, { fall: 25 }); if (hit) play(hit === 2 ? 'wood' : 'punch', .7, dist, pan, { at: .05, fall: 30 }); }
 export function crumbleSfx(m, dist, pan) { if (!A) return; const k = m === 'glass' ? 'breakGlass' : m === 'wood' ? 'breakWood' : m === 'metal' || m === 'sheet' ? 'metal' : 'breakStone'; if (!play(k, .9, dist, pan, { rate: k === 'metal' ? .7 : 1, fall: 55 })) crumbleSynth(m, dist, pan); }
 export function explosionSfx(dist, big = 1) { if (!A) return false; const far = dist > 28, k = big > 1.2 ? (far ? 'boomBigFar' : 'boomBig') : (far ? 'boomFar' : 'boom'); return play(k, Math.min(1.2, .95 * big), far ? 0 : dist * .5, 0, { fall: 140 }); }

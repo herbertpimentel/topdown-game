@@ -31,6 +31,7 @@ export class HostileBrain extends Brain {
     const ai = e.ai; e.bark -= dt; if (ai.sup > 0) ai.sup -= dt;
     if (e.rl > 0) { e.rl -= dt; if (e.rl <= 0) e.mag = 24; }
     if (ai.stun > 0) { ai.stun -= dt; e.crouch = false; return [0, 0]; }
+    if (e.stag > 0) return [0, 0];   // cambaleando contra a parede
     return this.think(e, dt);
   }
   think(e, dt) { return [0, 0]; }

@@ -11,4 +11,5 @@ export * from './materials.js';
 export * from './props.js';
 export * from './physics.js';
 export * from './movement.js';
+export * from './wounds.js';
 export { genWorld } from './levels/galpao.js';

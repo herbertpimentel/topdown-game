@@ -18,6 +18,7 @@ export class GunmanBrain extends HostileBrain {
     const ai = e.ai, G = this.game, W = this.W;
     if (ai.idle) return perceive(G, e, dt);
     this.pickTarget(e, dt);
+    if (e.down) return this.downed(e, dt);
     const tg = ai.tg; if (!tg) { e.crouch = false; return [0, 0]; }
     if (ai.vis) { ai.kx = tg.x; ai.kz = tg.z; ai.lost = 0; } else ai.lost = (ai.lost || 0) + dt;
     // posição conhecida do alvo (a última vista)
@@ -54,6 +55,13 @@ export class GunmanBrain extends HostileBrain {
   grenade(e, dt, { tg, kx, kz, bd, ta }) {
     const ai = e.ai; ai.gcd = (ai.gcd ?? rand(5, 10)) - dt;
     if (ai.gcd <= 0 && bd > 5 && bd < 13 && (ai.lost > 1.5 || covered(tg))) { ai.gcd = rand(10, 18); e.ang = ta; this.game.explosions.throwGrenade(e, kx + rand(-1.2, 1.2), kz + rand(-1.2, 1.2)); this.game.bark(e, 'Granada!', 2); }
+  }
+  // caído de costas: continua atirando no alvo e se arrasta para longe dele
+  downed(e, dt) {
+    const ai = e.ai, tg = ai.tg; e.crouch = false; if (!tg) return [0, 0];
+    const d = Math.hypot(tg.x - e.x, tg.z - e.z) || 1, dx = (tg.x - e.x) / d, dz = (tg.z - e.z) / d;
+    if (ai.vis) this.shoot(e, dt, { ta: Math.atan2(dx, dz) }, .12); else e.ang = turn(e.ang, Math.atan2(dx, dz), dt * 3);
+    return d < 9 ? [-dx, -dz] : [0, 0];
   }
   walk(e, x, z, sp, dt) { return this.goTo(e, x, z, sp, dt, { face: !e.ai.vis }); }
 

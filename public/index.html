@@ -28,6 +28,8 @@ html,body{margin:0;height:100%;background:#0d0707;overflow:hidden;touch-action:n
 #xh:after{transform:rotate(-45deg)}
 #xh.hit:before,#xh.hit:after{background:#ff4a3a}
 #xh.kill{transform:scale(1.6)}
+#xz{position:fixed;pointer-events:none;display:none;margin:16px 0 0 14px;font:600 11px Oswald,sans-serif;letter-spacing:.5px;text-transform:uppercase;padding:0 5px;border-radius:3px;background:rgba(12,10,10,.7);color:#f4efe8;text-shadow:0 1px 2px #000}
+#xz.head{color:#ff6a4a}#xz.vest{color:#9fb3c8}#xz.legs{color:#ffd36b}#xz.belly{color:#ffb08a}
 #xh.kill:before,#xh.kill:after{background:#ff2a1a;width:3px}
 #tip{position:fixed;transform:translate(-50%,-100%);background:rgba(12,10,10,.8);padding:4px 10px;border-radius:6px;font-size:14px;pointer-events:none;display:none;white-space:nowrap}
 #chip{position:fixed;left:0;top:0;background:rgba(12,10,10,.82);padding:4px 9px;border-radius:999px;font-size:12px;pointer-events:none;display:none;white-space:nowrap}
@@ -81,7 +83,7 @@ body.touch #ping{display:none}
 <div class="pill" id="rp"><svg id="heart" viewBox="0 0 24 22"><path d="M12 21.6 10.3 20C4.2 14.5.2 10.9.2 6.4.2 2.8 3 0 6.6 0c2 0 4 1 5.4 2.5C13.4 1 15.4 0 17.4 0 21 0 23.8 2.8 23.8 6.4c0 4.5-4 8.1-10.1 13.6z"/></svg><canvas id="ecg"></canvas><b id="bpm" style="margin:0">72</b>BPM</div>
 <div class="pill" id="hp">Vida<b id="hpv" style="margin:0">100</b></div>
 <div class="pill" id="ammo"><span id="wn">Pistola</span><b id="am" style="margin:0">12</b><small id="res">/ ∞</small><small id="gn">Granadas 3</small></div>
-<div id="xh"></div><div id="tip">E · Interagir</div><div id="stn"><span></span><i><b></b></i></div><div id="chip"></div><div id="toast"></div><div id="net"></div><div id="ping"></div>
+<div id="xh"></div><div id="xz"></div><div id="tip">E · Interagir</div><div id="stn"><span></span><i><b></b></i></div><div id="chip"></div><div id="toast"></div><div id="net"></div><div id="ping"></div>
 <div id="ext" style="position:fixed;transform:translate(-50%,-100%);color:#7dffae;font-size:15px;pointer-events:none;display:none;text-shadow:0 1px 4px #000">Extração</div>
 <div class="joy" id="jl"><i></i></div><div class="joy" id="jr"><i></i></div>
 <div id="btns"><button id="bRec">Interagir</button><button id="bSw">Trocar</button><button id="bRl">Recarregar</button><button id="bGr">Granada</button><button id="bRo">Rolar</button><button id="bCr">Agachar</button><button id="bMl">Golpe</button><button id="bKk">Chute</button><button id="bFire">Atirar</button></div>

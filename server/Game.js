@@ -7,6 +7,7 @@
 import { rand, PI, TAU } from '../shared/math.js';
 import { GMAX, MAX_PLAYERS } from '../shared/config.js';
 import { WD } from '../shared/weapons.js';
+import { VEST, LIMP, DOWN, AIM_DEFAULT } from '../shared/wounds.js';
 import { stepPlayer } from '../shared/movement.js';
 import { collide, vstep, move } from '../shared/physics.js';
 import { World, LEVELS } from './World.js';
@@ -53,6 +54,7 @@ export class Game {
     for (const e of L.enemies) {
       const c = W.spawnChar(TEAM.ENEMY, 'enemy', e.x, e.z, e.hp); c.ang = e.ang; c.ai.idle = true; c.y = e.y || 0;
       c.inf = !!e.inf; c.skin = e.inf ? 2 : Math.random() < .5 ? 0 : 1; if (c.inf) c.spd = rand(1.9, 2.7);
+      if (c.skin === 0) c.vest = VEST.hp;   // skin 0 = policial: colete no peito
       c.brain = c.inf ? this.brains.infected : this.brains.gunman;
     }
     for (const f of L.fires || []) this.fire.add(f.x, f.z, 1e9, f.s);
@@ -115,9 +117,14 @@ export class Game {
     if (a.k === 'lvl') { const L = Object.keys(LEVELS); this.levelName = L.includes(a.l) ? a.l : L[(L.indexOf(this.levelName) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
     if (a.k === 'god' && process.env.DEV && p.char) { p.char.god = !p.char.god; return; }
     if (a.k === 'give' && process.env.DEV && WD[a.w]) { p.inventory.addWeapon(a.w); p.inventory.cur = p.inventory.has(a.w); return; }
+    // boneco de teste parado (sem IA) na frente do jogador: { police, civ, dist }
+    if (a.k === 'dummy' && process.env.DEV && p.char) {
+      const c = p.char, d = +a.dist || 3, civ = !!a.civ, e = this.world.spawnChar(civ ? TEAM.NEUTRAL : TEAM.ENEMY, civ ? 'civ' : 'enemy', c.x + Math.sin(c.ang) * d, c.z + Math.cos(c.ang) * d, +a.hp || 100);
+      e.ang = c.ang + PI; e.y = c.y || 0; e.skin = a.police ? 0 : 1; if (a.police) e.vest = VEST.hp; e.brain = civ ? this.brains.civilian : null; e.forceDown = !!a.down; return;
+    }
     if (a.k === 'tp' && process.env.DEV && p.char) { p.char.x = +a.x; p.char.z = +a.z; p.char.y = +a.y || 0; return; }
     if (this.state !== 'play' || !p.alive) return;
-    const c = p.char;
+    const c = p.char; if (c.down && a.k !== 'rl' && a.k !== 'sw') return;   // caído: só atira, recarrega e troca de arma
     switch (a.k) {
       case 'rl': p.inventory.startReload(); break;
       case 'sw': p.inventory.select(a.i); break;
@@ -148,15 +155,16 @@ export class Game {
     const c = p.char, W = this.world, inv = p.inventory; p.bank = Math.min(.35, p.bank + dt);
     // aplica as entradas na ordem; o "bank" limita o tempo simulado (anti speed-hack)
     for (const inp of p.inputs) {
-      p.seq = inp.s; p.firing = inp.f; p.aim = inp.a;
+      p.seq = inp.s; p.firing = inp.f; p.aim = inp.a; c.aimH = inp.h;
       if (c.dead || this.state !== 'play') continue;
       const d = Math.min(inp.dt, p.bank); p.bank -= d; if (d <= 0) continue;
-      c.slow = inv.def.slow || 1; stepPlayer(c, inp, d, W.obs); c.ang = inp.a;
+      c.slow = inv.def.slow || 1; stepPlayer(c, inp, d, W.obs); c.ang = inp.a;   // caído e mancando: stepPlayer lê c.down e c.leg
     }
     p.inputs.length = 0;
     if (c.dead) { p.respawn -= dt; if (p.respawn <= 0 && this.state === 'play') this.respawn(p); return; }
     if (this.state !== 'play') return;
     c.cd -= dt; p.grenCd -= dt; p.melCd -= dt;
+    if (this.wounds(c, dt)) return;
     if (inv.reloadT > 0) inv.update(dt);
     else if (p.firing && !(c.roll > 0) && !c.vault && !(inv.def.semi && p.semiLock)) {
       // automática: atira enquanto segura; semiautomática (pistola, escopeta, precisão): um tiro por clique
@@ -166,7 +174,7 @@ export class Game {
     if (!p.firing) p.semiLock = false;
     if (c.bloom) c.bloom = Math.max(0, c.bloom - dt * (p.firing ? .05 : .4));   // a dispersão volta ao soltar o gatilho
     if (!p.firing || inv.reloadT > 0) c.cd = Math.max(c.cd, 0);
-    p.regenT -= dt; if (p.regenT <= 0 && c.hp < 100) c.hp = Math.min(100, c.hp + 3 * dt);   // vida volta devagar fora de combate
+    p.regenT -= dt; if (p.regenT <= 0 && c.hp < 100 && !c.down) c.hp = Math.min(100, c.hp + 3 * dt);   // vida volta devagar fora de combate
     this.loot.update(p);
     if (Math.hypot(c.x - W.exit.x, c.z - W.exit.z) < 2) this.end(true, p);
   }
@@ -177,17 +185,26 @@ export class Game {
     for (const c of W.chars) {
       if (c.peek > 0) c.peek -= dt; if (c.actT > 0) { c.actT -= dt; if (c.actT <= 0) c.act = 0; }
       if (c.dead) { this.ragdoll(c, dt); continue; }
+      if (!c.pid && this.wounds(c, dt)) continue;
       if (this.state !== 'play' || !c.brain) continue;
       if (c.kind === 'ally') c.slot = slot[c.owner] = (slot[c.owner] || 0) + 1;
       if (c.team === 'e' && !awake.some(p => Math.abs(p.z - c.z) < SLEEP && Math.abs(p.x - c.x) < SLEEP)) continue;
       const r = c.brain.update(c, dt); if (!r) continue;
-      move(c, r[0], r[1], r[2] || c.brain.speed, dt, W.obs);
+      move(c, r[0], r[1], (r[2] || c.brain.speed) * this.woundSpeed(c), dt, W.obs);
     }
   }
+  // ferimentos ao longo do tempo: sangrar no chão, a perna melhorando, o cambaleio passando. true = morreu agora
+  wounds(c, dt) {
+    if (c.stag > 0) c.stag -= dt;
+    if (c.leg > 0) c.leg = Math.max(0, c.leg - LIMP.heal * dt);
+    if (c.down && !c.god) { c.hp -= c.bleed * dt; if (c.hp <= 0) { this.damage.kill(c, 0, 0, c.lastSrc, .4); return true; } }
+    return false;
+  }
+  woundSpeed(c) { return (c.down ? DOWN.speed[c.kind === 'enemy' ? 'gunman' : c.kind] || .5 : 1) * (1 - LIMP.slow * (c.leg || 0)) * (c.stag > 0 ? .3 : 1); }
   // corpo arremessado desliza, gira e para
   ragdoll(c, dt) {
     const f = c.fly; if (!f || Math.abs(f.vx) + Math.abs(f.vz) <= .02) return;
-    c.x += f.vx * dt; c.z += f.vz * dt; const k = Math.max(0, 1 - dt * 2.2); f.vx *= k; f.vz *= k;
+    c.x += f.vx * dt; c.z += f.vz * dt; const k = Math.max(0, 1 - dt * 4.5);   // perto de onde o ragdoll do cliente para f.vx *= k; f.vz *= k;
     collide(c, .3, this.world.obs); vstep(c, dt, this.world.obs); c.ang += f.spin * dt; f.spin *= Math.max(0, 1 - dt * 3);
   }
   // personagens vivos não se sobrepõem

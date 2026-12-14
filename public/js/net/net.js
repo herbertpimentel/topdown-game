@@ -1,6 +1,6 @@
 // Rede: conexão Socket.IO, snapshots, predição do jogador local e eventos do servidor.
 import { S } from '../core/state.js';
-import { gunSfx, fleshSfx, whizSfx, reloadSfx, meleeSfx } from '../audio/sfx.js';
+import { gunSfx, fleshSfx, whizSfx, reloadSfx, meleeSfx, hurtSfx, vestSfx } from '../audio/sfx.js';
 import { io } from '/socket.io/socket.io.esm.min.js';
 import { WD, WIDS, ORDER, stepPlayer } from '/shared/core.js';
 import { $, R, PCOLS } from '../core/util.js';
@@ -11,9 +11,11 @@ import { WEATHER, setEnv } from '../render/environment.js';
 import { nameEls } from '../world/worldState.js';
 import { buildObs } from '../world/propViews.js';
 import { initWorld, addChunk } from '../world/worldView.js';
-import { makeChar, setKind, setGun, playOnce, killChar } from '../characters/characterView.js';
+import { makeChar, setKind, setGun, playOnce, killChar, downChar, hitChar } from '../characters/characterView.js';
+import { bulletHole, bloodOnWall, clearMarks } from '../fx/marks.js';
+import { BODY_ZONES } from '/shared/core.js';
 import { boltFx } from '../fx/gunFx.js';
-import { bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup } from '../fx/effects.js';
+import { sparks, bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup } from '../fx/effects.js';
 import { dv, pv, sound } from '../audio/audio.js';
 import { toast } from '../ui/hud.js';
 
@@ -46,7 +48,7 @@ sock.on('s', s => {
   S.snaps.push({ t: s.t, cm, gm: new Map(s.g.map(a => [a[0], a])), rm: new Map(s.r.map(a => [a[0], a])) }); if (S.snaps.length > 40) S.snaps.shift();
   for (const a of s.c) {
     let c = S.charMap.get(a[0]); if (!c) { c = makeChar(a[0], a[6], a[7]); c.x = c.px = a[1]; c.z = c.pz = a[2]; c.y = a[9] || 0; }
-    setKind(c, a[6]); c.hp = a[4]; c.flags = a[5]; if (!c.dead) setGun(c, a[8]); if (a[5] & 1 && !c.dead) killChar(c, 1);
+    setKind(c, a[6]); c.hp = a[4]; c.flags = c.srvFlags = a[5]; if (!c.dead) setGun(c, a[8]); if (a[5] & 1 && !c.dead && !s.e.some(e => e[0] === 'k' && e[1] === a[0])) killChar(c, 1);   // o evento de morte (com a direção do tiro) vem logo abaixo
   }
   teamKills = s.k;
   for (const e of s.e) handleEvent(e);
@@ -55,7 +57,7 @@ sock.on('s', s => {
   // reconciliação do próprio movimento
   if (m && !m[13]) {
     const ox = pred.x + vOff.x, oz = pred.z + vOff.z;
-    Object.assign(pred, { x: m[1], z: m[2], roll: m[3], rollCd: m[4], rdx: m[5], rdz: m[6], vx: m[15], vz: m[16], sta: m[17], staD: m[18], ex: m[19], y: m[20], vy: m[21], slideCd: m[24] });
+    Object.assign(pred, { down: m[25], leg: m[26], x: m[1], z: m[2], roll: m[3], rollCd: m[4], rdx: m[5], rdz: m[6], vx: m[15], vz: m[16], sta: m[17], staD: m[18], ex: m[19], y: m[20], vy: m[21], slideCd: m[24] });
     const v = m[22]; pred.vault = v ? { t: v[0], x0: v[1], z0: v[2], y0: v[3], x1: v[4], z1: v[5], y1: v[6] } : null;
     const sl = m[23]; if (sl) { pred.slide = sl[0]; pred.sdx = sl[1]; pred.sdz = sl[2]; } else pred.slide = 0;
     S.pending = S.pending.filter(p => p.s > m[0]);
@@ -76,7 +78,7 @@ function handleEvent(e) {
     const L = c && c.kind === 1 ? ef : pf; L.position.set(mx, y + 1.3, mz); L.intensity = 18 * (wd.fx || 1);
     gunSfx(w || 'enemy', dv(mx, mz), pv(mx), cid);
   } else if (k === 's') {
-    const [, mx, mz, ex, ez, tw, hit, dx, dz, y = 0] = e; S.FY = y; boltFx(mx, mz, ex, ez, y + 1.2, tw); if (hit && hit !== 1) impactFx(hit, ex, ez, dx, dz);
+    const [, mx, mz, ex, ez, tw, hit, dx, dz, y = 0, ey = y + 1.2] = e; S.FY = y; boltFx(mx, mz, ex, ez, y + 1.2, tw); if (hit && hit !== 1) { impactFx(hit, ex, ez, dx, dz); bulletHole(ex, ez, ey, hit); }
     // bala de outro passando perto de você: zunido
     if (dv(mx, mz) > 3 && S.me && !S.me[13]) { const lx = ex - mx, lz = ez - mz, L2 = lx * lx + lz * lz || 1, k = Math.max(0, Math.min(1, ((view.x - mx) * lx + (view.z - mz) * lz) / L2)), d = Math.hypot(mx + lx * k - view.x, mz + lz * k - view.z); if (d < 1.8 && k > .05 && k < .98) whizSfx(pv(mx + lx * k)); }
     // rastro de fumaça fino que fica pairando um instante no caminho da bala
@@ -84,19 +86,25 @@ function handleEvent(e) {
     for (let i = 0; i < n; i++) { const t = (i + Math.random()) / n, x = mx + (ex - mx) * t, z = mz + (ez - mz) * t; SM.emit(x, y + 1.2 + R(-.05, .05), z, R(-.15, .15), R(.05, .3), R(-.15, .15), R(.5, 1.1) * (1 - t * .4), .1 * tw, R(.35, .6) * tw, C.gun0, C.gun1, .16 * (1 - t * .5), 2, -.1); }
   }
   else if (k === 'h') {
-    const [, id, hx, hz, dx, dz, src, dmg] = e, c = S.charMap.get(id), y = c ? c.y || 0 : 0; S.FY = y;
-    bloodFx(hx, y, hz, dx, dz, c && c.kind === 1 && c.col === 2);
-    if (c) { c.pop = .14; c.hitT = .2; }
+    const [, id, hx, hz, dx, dz, src, dmg, zi = -1, hy = 1.1, armor = 0, force = 2] = e, c = S.charMap.get(id), y = c ? c.y || 0 : 0, zone = BODY_ZONES[zi] || null; S.FY = y;
+    if (armor) {
+      // colete segurou: faísca e estalo metálico no peito, sem sangue
+      sparks(hx - dx * .3, y + hy, hz - dz * .3, dx, dz, 12); vestSfx(dv(hx, hz), pv(hx));
+      if (armor === 2 && c) label('colete', c, 0, 0, .8, 'q');
+    } else { bloodFx(hx, y, hz, dx, dz, c && c.kind === 1 && c.col === 2, hy); bloodOnWall(hx, hz, y + hy, dx, dz, force > 6 || dmg >= 50); }
+    if (c) { c.pop = armor ? .06 : .14; c.hitT = armor ? .08 : .2; hitChar(c, zone, dx, dz, dmg, armor); }
     if (src === S.myChar && id !== S.myChar) { S.hitmark = .1; if (dmg) label(String(dmg), null, hx + R(-.35, .35), hz + R(-.2, .2), .75, dmg >= 60 ? 'dmg big' : dmg < 14 ? 'dmg low' : 'dmg'); }
     if (id === S.myChar) { S.hurtV = Math.min(1, S.hurtV + .35); S.stress += 8; S.shake = Math.min(1, S.shake + .15); }
   } else if (k === 'u') { const c = S.charMap.get(e[1]); if (c) c.pop = .08; if (e[1] === S.myChar) { S.hurtV = Math.min(1, S.hurtV + .15); S.stress += 3; } }
   else if (k === 'k') {
-    const [, id, dx, dz, force, src] = e, c = S.charMap.get(id); if (!c) return;
-    killChar(c, force);
-    const y = c.y || 0; setTimeout(() => { S.FY = y; decal(c.x, c.z, R(1.4, 2), true); S.FY = 0; }, 350);
+    const [, id, dx, dz, force, src, zi = -1] = e, c = S.charMap.get(id); if (!c) return;
+    killChar(c, force, { dx, dz, force, zone: BODY_ZONES[zi] || null });
     if (c.kind === 1) { label('', null, c.x, c.z, 1.4, 'sk'); if (src === S.myChar) { S.killmark = .22; S.hitstop = Math.max(S.hitstop, .05); } }
     if (id === S.myChar) toast('Você caiu');
-  } else if (k === 'a') { const c = S.charMap.get(e[1]); if (c) label('!', c, 0, 0, .9, 'al'); }
+  } else if (k === 'dn') { const c = S.charMap.get(e[1]); if (c) { downChar(c, e[2], e[3]); hurtSfx(dv(c.x, c.z), pv(c.x)); } if (e[1] === S.myChar) toast('Você está caído: continue atirando e espere ajuda (E levanta)'); }
+  else if (k === 'up') { const c = S.charMap.get(e[1]); if (c) c.pop = .1; if (e[1] === S.myChar) toast('De pé de novo'); }
+  else if (k === 'wl') { const c = S.charMap.get(e[1]); if (c) { c.wallT = .9; const s = Math.sin(c.ang), co = Math.cos(c.ang); c.wallSide = (e[2] - c.x) * co - (e[3] - c.z) * s > 0 ? 1 : 0; } }
+  else if (k === 'a') { const c = S.charMap.get(e[1]); if (c) label('!', c, 0, 0, .9, 'al'); }
   else if (k === 'q') { const c = S.charMap.get(e[1]); if (c) label('?', c, 0, 0, 1.1, 'q'); }
   else if (k === 'tk') {
     const a = S.charMap.get(e[1]), v = S.charMap.get(e[2]);
@@ -113,7 +121,7 @@ function handleEvent(e) {
   else if (k === 'dr') { const o = S.obsMap.get(e[1]); if (o) { o.open = !!e[2]; if (e[3]) { o.kick = 1; puff(o.x, 1.2, o.z, 8, C.dust0, C.dust1, .4, 1.6, .9, .5, 2); sound([.9, 600, .5], Math.hypot(o.x - view.x, o.z - view.z)); if (Math.hypot(o.x - view.x, o.z - view.z) < 8) S.shake = Math.min(1, S.shake + .25); } else sound([.25, 1200, .6], Math.hypot(o.x - view.x, o.z - view.z)); } }
   else if (k === 'b') { const c = S.charMap.get(e[1]); if (c) label(e[2], c, 0, 0, 1.5); }
   else if (k === 'x') { S.FY = e[5] || 0; explodeFx(e[1], e[2], e[3], e[4]); }
-  else if (k === 'd') { const o = S.obsMap.get(e[1]); S.FY = o ? o.y0 || 0 : 0; destroyFx(e[1], e[2], e[3]); }
+  else if (k === 'd') { clearMarks(e[1]); const o = S.obsMap.get(e[1]); S.FY = o ? o.y0 || 0 : 0; destroyFx(e[1], e[2], e[3]); }
   else if (k === 'o+') { buildObs(e[1]); decal(e[1][1], e[1][2], 4.5, false, scorchMats); }
   else if (k === 'f+') S.fireMap.set(e[1], { x: e[2], z: e[3], s: e[4] });
   else if (k === 'f-') S.fireMap.delete(e[1]);

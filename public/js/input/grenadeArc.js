@@ -24,8 +24,10 @@ function drawArc(t) {
   const pulse = .4 + .15 * Math.sin(performance.now() / 90); arcRing.position.x = arcDisc.position.x = lx; arcRing.position.z = arcDisc.position.z = lz; arcRing.material.opacity = pulse;
 }
 function nearInteract() {
+  if (S.me && S.me[25]) return null;   // caído não interage
+  for (const c of S.charMap.values()) if (c.id !== S.myChar && c.kind !== 1 && !c.dead && (c.flags & 512) && Math.hypot(c.x - pred.x, c.z - pred.z) < 1.9) return { t: 'Levantar', x: c.x, z: c.z };
   for (const c of S.charMap.values()) if (c.kind === 1 && !c.dead && (c.flags & 4) && Math.hypot(c.x - pred.x, c.z - pred.z) < 2) return { t: 'Abater', x: c.x, z: c.z };
-  for (const c of S.charMap.values()) if (c.kind === 2 && !c.dead && Math.hypot(c.x - pred.x, c.z - pred.z) < 2.4) return { t: 'Recrutar', x: c.x, z: c.z };
+  for (const c of S.charMap.values()) if (c.kind === 2 && !c.dead && !(c.flags & 512) && Math.hypot(c.x - pred.x, c.z - pred.z) < 2.4) return { t: 'Recrutar', x: c.x, z: c.z };
   for (const o of S.obsList) if (o.t === 'cache' && !o.open && Math.hypot(o.x - pred.x, o.z - pred.z) < 1.9) return { t: 'Abrir', x: o.x, z: o.z };
   for (const o of S.doorList) if (S.obsMap.has(o.id) && Math.abs(pred.y || 0) < 1 && boxDist(o, pred.x, pred.z) < 1.6) return { t: o.open ? 'Fechar porta' : 'Abrir porta', x: o.x, z: o.z, y: 1.6 };
   const m = Math.hypot(lastMv.x, lastMv.z), dx = m > .1 ? lastMv.x / m : Math.sin(S.aimAng), dz = m > .1 ? lastMv.z / m : Math.cos(S.aimAng), v = findVault(pred, dx, dz, S.obsList);

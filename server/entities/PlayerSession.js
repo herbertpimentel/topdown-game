@@ -21,6 +21,6 @@ export class PlayerSession {
   // entrada do cliente (validada): fica na fila até o próximo tick
   pushInput(a) {
     if (!a || typeof a !== 'object' || this.inputs.length > 40) return;
-    this.inputs.push({ s: a.s | 0, dt: Math.min(.1, Math.max(0, +a.dt || 0)), mx: clamp1(a.mx), mz: clamp1(a.mz), a: Number.isFinite(+a.a) ? +a.a : 0, f: !!a.f, r: !!a.r, c: !!a.c, sp: !!a.sp, sl: !!a.sl });
+    this.inputs.push({ s: a.s | 0, dt: Math.min(.1, Math.max(0, +a.dt || 0)), mx: clamp1(a.mx), mz: clamp1(a.mz), a: Number.isFinite(+a.a) ? +a.a : 0, f: !!a.f, r: !!a.r, c: !!a.c, sp: !!a.sp, sl: !!a.sl, h: Number.isFinite(+a.h) ? Math.max(.1, Math.min(1.9, +a.h)) : undefined });
   }
 }

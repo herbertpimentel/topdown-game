@@ -1,13 +1,15 @@
 // Personagens: monta o avatar, troca a arma na mão e anima (andar, mirar, golpes, morte).
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { buildAvatar, poseAvatar, deadPose, specFor, avatarMaterial } from './avatar.js';
+import { buildAvatar, poseAvatar, deadPose, downPose, crawlPose, specFor, avatarMaterial } from './avatar.js';
+import { Ragdoll, captureBlend, capturePose, applyBlend, resetRig } from './ragdoll.js';
+import { hitImpulse, applyReactions, addWound } from './reactions.js';
 import { WIDS, PI, TAU } from '/shared/core.js';
 import { R, PCOLS } from '../core/util.js';
 import { GRAD, mat, blobGeo, blobMat, ringGeo } from '../render/materials.js';
 import { wAdd } from '../world/worldState.js';
 import { GUN_LEN, ASSETS } from '../assets/assets.js';
-import { particle } from '../fx/effects.js';
+import { particle, decal } from '../fx/effects.js';
 
 const HIT_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function makeChar(id, kind, col) {
@@ -34,21 +36,47 @@ function setGun(c, wid) {
 // ações curtas (soco, chute, arremesso, usar)
 const ACT = { 'attack-melee-right': ['punch', .32], 'attack-kick-right': ['kick', .45], 'interact-right': ['throw', .5] };
 function playOnce(c, name) { const a = ACT[name]; if (!a || c.dead) return; c.actN = a[0]; c.actD = a[1]; c.actT = 0; }
-function killChar(c, force = 1) {
+// morte: o corpo vira ragdoll a partir da pose em que estava (de pé, correndo ou caído no chão)
+// info: { dx, dz, force, zone } do evento de morte; sem info (snapshot perdido) cai com um empurrão leve
+function killChar(c, force = 1, info = null) {
   if (c.dead) return; c.dead = true; c.deathT = 0; c.ring.visible = false; c.fy = .01; c.fvy = Math.min(4, (force || 1) * .45);
   if (c.gun) { c.gunHold.remove(c.gun); S.FY = c.y || 0; particle('chunk', c.x, S.FY + 1, c.z, R(-2, 2), R(2, 4), R(-2, 2), mat('#2a2a2a'), .2); S.FY = 0; }
+  c.blend = null; if (info === 'static') return;   // corpo que já estava no chão quando você entrou
+  c.g.position.set(c.x, c.y || 0, c.z); c.g.rotation.y = c.ang;
+  c.rag = new Ragdoll(c, { dx: info ? info.dx : -Math.sin(c.ang), dz: info ? info.dz : -Math.cos(c.ang), force: info ? info.force : force, zone: info ? info.zone : null, down: false });
+}
+// caiu ferido (vivo): ragdoll com músculos até assentar no chão; depois mistura para a pose de caído
+function downChar(c, dx, dz) {
+  if (c.dead || c.downMode) return; c.downMode = true; c.blend = null; c.lastTrail = null;
+  if (c.gun) c.gun.visible = false;
+  c.rag = new Ragdoll(c, { dx, dz, force: 3, zone: c.lastZone || null, down: true });
+  S.FY = c.y || 0; decal(c.x, c.z, R(.9, 1.4), true); S.FY = 0;
+}
+// tiro em personagem vivo: tranco no corpo e marca no lugar do acerto
+function hitChar(c, zone, dx, dz, dmg, armor) {
+  c.lastZone = zone; const s = Math.sin(c.ang), co = Math.cos(c.ang);
+  if (!c.dead && !c.downMode) hitImpulse(c, zone, dx * co - dz * s, dx * s + dz * co, dmg, armor);
+  if (zone) addWound(c, zone, dx, dz, armor === 1);
 }
 const ST = {};
 function animChar(c, dt) {
   const ivx = (c.x - c.px) / Math.max(dt, 1e-4), ivz = (c.z - c.pz) / Math.max(dt, 1e-4); c.px = c.x; c.pz = c.z;
   const gy = c.y || 0;
   c.blob.position.set(c.x, (c.floorY ?? gy) + .02, c.z); c.blob.material.opacity = .3;
+  if (c.dead && c.rag) {
+    c.rag.update(dt); c.rag.apply(); c.blob.visible = false;
+    if (!c.pooled && c.rag.t > 1.1) { c.pooled = true; const p = c.rag.pelvis; S.FY = c.floorY ?? gy; decal(p.x, p.z, R(1.4, 2.1), true); S.FY = 0; }
+    return;
+  }
   if (c.dead) {
     c.deathT = Math.min(3, (c.deathT || 0) + dt);
     if (c.fy > 0 || c.fvy > 0) { c.fvy -= 20 * dt; c.fy = Math.max(0, c.fy + c.fvy * dt); if (c.fy === 0) c.fvy = 0; }
     if (c.deathT < 1) deadPose(c.A, c.deathT / .42);
     c.g.scale.set(1, 1, 1); c.g.rotation.set(0, c.ang, 0); c.g.position.set(c.x, gy + c.fy, c.z); c.blob.visible = false; return;
   }
+  if ((c.flags & 512) && !c.downMode) { c.downMode = true; c.rigDirty = true; if (c.gun) c.gun.visible = false; }   // já estava caído (entrou agora)
+  if (c.downMode) { if (c.flags & 512) return animDown(c, dt, ivx, ivz, gy); standUp(c); }
+  if (c.rigDirty || c.blend) { resetRig(c.A); c.rigDirty = false; }
   // velocidade suavizada: guia passos, inclinação e balanço do corpo
   const kv = 1 - Math.exp(-dt * 12); c.vx = (c.vx || 0) + (Math.max(-12, Math.min(12, ivx)) - (c.vx || 0)) * kv; c.vz = (c.vz || 0) + (Math.max(-12, Math.min(12, ivz)) - (c.vz || 0)) * kv;
   const sp = Math.hypot(c.vx, c.vz), s = Math.sin(c.ang), co = Math.cos(c.ang), fw = c.vx * s + c.vz * co, sd = c.vx * co - c.vz * s;
@@ -60,6 +88,8 @@ function animChar(c, dt) {
   // a pose é calculada no espaço do personagem (que já olha para a mira): a velocidade vai para o espaço local
   const lvx = c.vx * co - c.vz * s, lvz = c.vx * s + c.vz * co; ST.vx = lvx; ST.vz = lvz;
   poseAvatar(c.A, ST, dt);
+  applyReactions(c, c.A, dt, sp > .35);
+  if (c.blend) { c.blend.t += dt * 3; applyBlend(c, c.blend, Math.min(1, c.blend.t)); if (c.blend.t >= 1) c.blend = null; }
   // acerto: o corpo pisca branco por um instante (clássico dos arcades)
   if ((c.hitT || 0) > 0 || c.flashOn) {
     c.hitT = (c.hitT || 0) - dt; const on = c.hitT > .12 && !c.dead;
@@ -76,4 +106,29 @@ function animChar(c, dt) {
   c.blob.visible = true; const air = Math.max(0, gy - (c.floorY ?? gy)); c.blob.scale.setScalar(Math.max(.4, 1 - air * .25));
 }
 
-export { makeChar, setKind, setGun, playOnce, killChar, animChar };
+// caído: primeiro o ragdoll (o corpo desaba lutando), depois a pose deitada; civil rasteja de bruços
+const DS = {};
+function animDown(c, dt, ivx, ivz, gy) {
+  c.blob.visible = false; c.ring.position.y = .04; c.ring.visible = !c.rag && c.kind !== 1;
+  if (c.rag) {
+    c.rag.update(dt); c.rag.apply(); if (!c.rag.settled) return;
+    c.rag = null; c.blend = captureBlend(c, c.x, gy, c.z, c.ang); c.rigDirty = true;
+  }
+  const kv = 1 - Math.exp(-dt * 8); c.vx = (c.vx || 0) + (Math.max(-4, Math.min(4, ivx)) - (c.vx || 0)) * kv; c.vz = (c.vz || 0) + (Math.max(-4, Math.min(4, ivz)) - (c.vz || 0)) * kv;
+  c.g.position.set(c.x, gy, c.z); c.g.rotation.set(0, c.ang, 0); c.g.scale.set(1, 1, 1);
+  resetRig(c.A); c.rigDirty = false;   // as poses deitadas partem do esqueleto neutro a cada quadro
+  const crawl = c.kind === 2; DS.vx = c.vx; DS.vz = c.vz; DS.gun = c.gun && !crawl ? c.gunLen : 0; DS.recoil = c.recoil || 0;
+  if (c.gun) c.gun.visible = !crawl && !c.blend;
+  if (crawl) crawlPose(c.A, DS, dt); else downPose(c.A, DS, dt);
+  if (c.id !== S.myChar && c.recoil) c.recoil = Math.max(0, c.recoil - dt * 1.6);
+  if (c.blend) { c.blend.t += dt * 2.2; applyBlend(c, c.blend, Math.min(1, c.blend.t)); if (c.blend.t >= 1) c.blend = null; }
+  // rastro de sangue de quem se arrasta
+  const L = c.lastTrail || (c.lastTrail = { x: c.x, z: c.z });
+  if (Math.hypot(c.x - L.x, c.z - L.z) > .4) { L.x = c.x; L.z = c.z; S.FY = c.floorY ?? gy; decal(c.x + R(-.15, .15), c.z + R(-.15, .15), R(.25, .5)); S.FY = 0; }
+}
+// levantou (reanimado): mistura da pose deitada para a de pé
+function standUp(c) {
+  c.downMode = false; c.rag = null; c.ring.visible = true; c.blend = capturePose(c); c.rigDirty = true; if (c.gun) c.gun.visible = true; c.react = null;
+}
+
+export { makeChar, setKind, setGun, playOnce, killChar, downChar, hitChar, animChar };

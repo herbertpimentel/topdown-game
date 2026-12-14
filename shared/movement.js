@@ -2,6 +2,7 @@
 // Inércia, corrida com estamina, rolamento, escalada contextual e deslizar.
 import { PI } from './math.js';
 import { boxDist } from './math.js';
+import { LIMP, DOWN } from './wounds.js';
 import { STEP, passable, canVault, blocksAt, topAt, groundAt, collide, vstep, move } from './physics.js';
 
 export const SPEED = 4.3, ROLL_T = .34, ROLL_SPEED = 11, ROLL_CD = .7, CROUCH = .5, ACC = 30, DEC = 26, SPRINT = 1.6, ROLL_COST = .22;
@@ -28,6 +29,9 @@ export function findVault(p, dx, dz, obs) {
 
 // inp: { mx, mz (direção -1..1), a (mira), f (atirando), r (rolar/escalar), c (agachar), sp (correr), sl (deslizar) }
 export function stepPlayer(p, inp, dt, obs) {
+  // caído: só se arrasta (sem correr, rolar, escalar, deslizar ou agachar). Perna ferida: sem correr.
+  if (p.down) inp = { ...inp, sp: false, r: false, sl: false, c: false };
+  else if ((p.leg || 0) > LIMP.noSprint) inp = { ...inp, sp: false };
   p.rollCd = (p.rollCd || 0) - dt; p.slideCd = (p.slideCd || 0) - dt;
   p.crouch = !!inp.c; if (p.sta === undefined) p.sta = 1;
   // pulo/escalada contextual: tem algo escalável à frente? escala. Senão, rola.
@@ -62,7 +66,7 @@ export function stepPlayer(p, inp, dt, obs) {
   }
   // aceleração e frenagem suaves: o personagem tem peso, mas responde rápido
   let mx = inp.mx, mz = inp.mz; const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
-  const sp = SPEED * (p.slow || 1) * (p.crouch ? CROUCH : p.sprint ? SPRINT : p.ex ? .8 : 1), k = 1 - Math.exp(-(m > .05 ? ACC : DEC) * dt);
+  const sp = SPEED * (p.slow || 1) * (p.down ? DOWN.speed.player : 1 - LIMP.slow * (p.leg || 0)) * (p.crouch ? CROUCH : p.sprint ? SPRINT : p.ex ? .8 : 1), k = 1 - Math.exp(-(m > .05 ? ACC : DEC) * dt);
   p.vx = (p.vx || 0) + (mx * sp - (p.vx || 0)) * k; p.vz = (p.vz || 0) + (mz * sp - (p.vz || 0)) * k;
   if (Math.abs(p.vx) < .01) p.vx = 0; if (Math.abs(p.vz) < .01) p.vz = 0;
   const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; collide(p, p.r || .42, obs);
