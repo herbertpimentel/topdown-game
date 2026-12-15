@@ -47,13 +47,39 @@ A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD)
 
 **Cidade procedural** (`levels/procedural.js` + `levels/sectors.js`): a fase padrão sorteia um plano com posto, 7 setores do meio (comércio, becos, avenida, contêineres, praça, sem repetir em seguida, alguns espelhados em x) e a delegacia. Cada setor é um molde com comprimento fixo e faixas livres na entrada e na saída, então qualquer um encaixa depois de qualquer outro; o molde recebe um sorteador e varia carros, itens, cobertura e inimigos. O servidor monta só o posto e o setor seguinte; o `DirectorSystem` monta o próximo quando alguém chega a 110 m do fim do que existe e o envia aos clientes (`chunk`). Vida e tamanho dos grupos crescem a cada setor (`difficulty`). A fase fixa antiga continua como `cidade_fixa`.
 
-**Diretor** (`systems/DirectorSystem.js`): além de montar setores, manda hordas de infectados fora da vista dos jogadores, com intervalo menor e hordas maiores conforme o grupo avança.
+**Diretor** (`systems/DirectorSystem.js`): monta os setores conforme o grupo avança. Não manda hordas: o objetivo é progredir até a delegacia. O código das hordas continua lá, desligado; `HORDES=1` liga.
 
 **Armas** (`shared/weapons.js`): cada arma tem dano, cadência, alcance, queda de dano com a distância (`falloff`), semiautomática ou automática, dispersão que cresce segurando o gatilho (`bloom`) e atordoamento (`stun`). O cliente mostra o dano de cada acerto na tela.
 
 **Efeitos de tiro** (`public/js/fx/gunFx.js`): clarão em estrela com labareda no cano, projétil brilhante que viaja e deixa faixa de fumaça, faísca em estrela com anel de choque no impacto; tudo em pools de malhas. O personagem pisca branco ao ser atingido, a arma sobe com o coice e o cano solta fumaça depois da rajada. `window.__fxSlow = .05` deixa os efeitos em câmera lenta para depurar.
 
 **Prédios** (`building`) são só uma caixa de colisão no servidor. No cliente, na cidade, `kayBlock` (`world/kit.js`) enche o quarteirão com os prédios do KayKit City Builder Bits (escala 6, andar de 3 m), em fileiras viradas para a rua; quarteirões fundos ganham uma segunda fileira de costas. Carros, postes, lixeiras, hidrantes, bancos, semáforos e caçambas também vêm do KayKit. O antigo `modularBlock` monta a caixa com o kit Modular Buildings na escala dos personagens (módulo de 4,8 m, andar de 3 m, porta de 2,4 m): fachada em toda a borda, térreo de loja ou de casa, andares de cima com janelas e sacadas, telhado com caixas de ar. Depois `bake` une as peças em uma malha por material, e a decoração do mapa inteiro também é unida em trechos de 40 m.
+
+**Balística e altura do tiro** (`CombatSystem.cast`, `public/js/input/aim.js`): a bala tem trajetória em três dimensões, do cano até o ponto mirado. O cursor escolhe a altura: em cima de alguém, vai na parte do corpo sob o cursor; em cima de um prop, naquele ponto. `Z` (mira baixa) e `X` (mira alta) fixam pernas ou cabeça em qualquer lugar; gamepad e toque alternam com um botão. O cliente manda `h` (altura no corpo, sempre como se o alvo estivesse de pé; o servidor ajusta para agachado) e `ph`/`pd` (altura e distância de um ponto do cenário). Tiro alto demais passa por cima, tiro baixo bate no chão (`'floor'`), e um caixote baixo protege as pernas mas não o peito.
+
+**Ferimentos** (`shared/wounds.js` + `DamageSystem`): a altura do acerto vira região (perna, barriga, peito ou cabeça), cada uma com multiplicador de dano. Policiais (`skin 0`) têm colete (`c.vest`), que segura quase todo tiro no peito até ceder: só faísca e estalo metálico. Atiradores usam capacete (`c.helmet`): o primeiro tiro na cabeça arranca o capacete (evento `hm`) e atordoa, o seguinte mata. Perna atingida faz mancar (`c.leg`: mais lento, sem correr; kit médico cura). Com a vida zerada, atiradores, aliados, civis e jogadores podem **cair feridos** (`c.down`) em vez de morrer: sangram até morrer, atiradores continuam atirando de costas no chão (agenda `LutarCaido`), civis rastejam para longe de quem atirou (`CivilianBrain.crawl`), e qualquer um do time pode levantar o ferido com E (`revive` em `InteractionSystem`). Escopeta de perto (`KNOCK`: 4 ou mais chumbos a até 3,4 m) arremessa; quem sobrevive, por causa do colete, fica caído uns 3 s e levanta (evento `up`). Empurrado contra a parede, o personagem cambaleia (`c.stag`, evento `wl`). Balas também acertam civis no caminho.
+
+**Armas dos inimigos** (`shared/weapons.js`): `ARMORY` sorteia a arma de cada atirador por grupo (polícia ou milícia); metralhadora pesada e sniper só a partir do terceiro setor. `npcWeapon(id)` dá o perfil da arma na mão de um NPC (dano, rajada, pausa, distância preferida; escopeta avança). Ao **morrer**, ele larga a arma com a munição que restou (`LootSystem.dropWeapon`, evento `p+`); caído ferido, ainda a usa. No editor de fases, a opção `w` do `gunman` fixa a arma.
+
+**Ragdoll ativo** (`public/js/characters/ragdoll.js`): nenhuma animação de morte pronta. Ao morrer (ou cair ferido), o corpo vira 16 pontos ligados por ossos (Verlet), começando da pose em que estava. Os músculos puxam cada ponto para a pose de pé, que vai cedendo (joelhos dobrando) enquanto a força cai tremendo; enquanto há força, o corpo dá passos para recuperar o equilíbrio. Tiro na cabeça desliga os músculos na hora; tiro na perna faz a perna ceder primeiro; escopeta colada arremessa o corpo; quem morre já caído só amolece. Se há parede perto, uma mão procura a parede, se agarra e escorrega até o chão. O ragdoll é só visual (cada cliente simula o seu); o servidor continua dono da posição do corpo. Caído vivo: depois do ragdoll, `captureBlend`/`applyBlend` misturam para a pose deitada (`downPose`, de costas com a arma apontada, ou `crawlPose`, de bruços). Personagem vivo atingido leva um tranco por molas (`reactions.js`: tronco, cabeça, perna que dobra), manca e ganha marcas de bala no corpo.
+
+**Marcas** (`public/js/fx/marks.js`): cada tiro deixa um furo conforme o material (concreto ou tijolo lascado, madeira, metal amassado, vidro rachado, raspão no asfalto). Sangue sai em jato na direção da bala e mancha o que estiver atrás (parede, carro, caixote, chão), escorrendo nas superfícies em pé; quem rasteja deixa rastro. A marca é colada na malha do modelo (raio contra a malha), não na caixa de colisão. Dura um tempo e some, como as cápsulas (`LIFE`: furo 14 a 18 s, sangue 24 a 32 s), ou junto com o prop destruído. Com `DEV=1`, `act 'dummy'` cria um boneco para testar (`police`, `civ`, `down`, `hp`, `dist`, `ai`, `w`) e `act 'clear'` tira todos os NPCs.
+
+**Facções e fogo amigo** (`Character.faction`, `FRIENDLY_FIRE` em `shared/config.js`): jogadores e aliados, atiradores e infectados são três lados. Infectados atacam soldados, e soldados se defendem; a briga só começa com um jogador a menos de 30 m. A bala fere quem estiver na frente: entre companheiros vale `FRIENDLY_FIRE.p` (50%), entre inimigos `FRIENDLY_FIRE.e` (100%). NPC não atira com amigo na linha (`friendAhead`). Mortes causadas por NPC não contam no placar.
+
+**Desmembramento** (`SEVER` em `shared/wounds.js`, `DamageSystem.sever`, `public/js/characters/gore.js`): cada membro acumula dano próprio; passou do limite (ou tiro de escopeta de perto, ou explosão), é arrancado. `c.gone` guarda os membros perdidos (bits na ordem de `LIMBS`) e vai no snapshot; o evento `gb` dispara o visual: a peça voa, o toco esguicha. Infectado sem perna rasteja; atirador sem braço larga a arma e foge. Jogadores, aliados e civis só perdem membros ao morrer.
+
+**Mancar** (`limpPose` em `avatar.js`): passada própria, com tempo quebrado (rápido sobre a perna ferida, demorado sobre a boa), perna dura arrastada por fora, tronco tombando para o lado ferido e a mão de apoio na coxa quando não está atirando.
+
+**Decalques moldados** (`public/js/fx/project.js`): sangue e furos são projetados nas malhas dentro de uma caixa e recortados por ela, então dobram nas quinas, sobem na calçada e acabam na beira da superfície. Malha com `userData.mark` (a própria marca) ou `userData.void` (janela sem vidro) não recebe mancha.
+
+**Veículos** (`public/js/world/vehicles.js`): os triângulos de vidro do modelo viram painéis separados. Vidro lateral estoura no primeiro tiro; o para-brisa trinca e cai no segundo. Pneu atingido fura e o carro arria naquele canto. Explosão e golpe também quebram. É visual e local: quem entra depois vê o carro inteiro.
+
+**Oclusão** (`public/js/world/occlusion.js`): raios da câmera até seis pontos do corpo, contra a malha de cada peça (prédio, toldo, parede). A peça só fica translúcida quando tapa mesmo o jogador.
+
+**IA dos inimigos** (`shared/npcs.js` + `server/ai`): soldados, polícia, milícia, rebeldes e infectados usam o mesmo cérebro; o que muda é o arquétipo (corpo, armas, sentidos, temperamento, esquadrão, falas e pacotes de comportamento). Cada NPC só sabe o que percebeu ou o que um colega contou, com confiança que cai com o tempo. O esquadrão divide informação e limita quantos atacam, flanqueiam ou lançam granada ao mesmo tempo. A fase pode pôr pontos (`ai_point`) e encontros coordenados (`encounter`). Tudo em `docs/IA.md`.
+
+**Telhados** (`public/js/world/roofs.js`): todo prefab composto com `room: { x, z, w, d, h }` (loja, ônibus, delegacia) vira um ambiente, enviado em `rooms` no pacote inicial e em cada setor. De fora o telhado é opaco e a mira não passa por ele; com o personagem dentro, ele some por completo, junto com a placa da fachada; com o personagem atrás, fica translúcido e o conteúdo (móveis, itens, gente) some para não entregar o interior. Usa a transição e os raios da oclusão. É só visual (sem colisão) e vale para cada jogador conforme o próprio personagem. `tests/telhados.test.mjs` garante que a volta de cada loja é fechada.
 
 ## server/ (simulação)
 
@@ -64,14 +90,16 @@ entities/
   Character.js           corpo no mundo: transform, vida, time, memória da IA e o brain
   PlayerSession.js       conexão do jogador: nome, entradas, placar, inventário
   Inventory.js           armas, pente, reserva, troca e recarga
-ai/                      brains (comportamentos) dos NPCs
+ai/                      comportamento dos NPCs (detalhes em docs/IA.md)
   Brain.js               base: update(c, dt) -> [mx, mz, velocidade]; andar com desvio
-  Perception.js          cone de visão e suspeita de quem ainda não foi alertado
-  Tactics.js             achar abrigo e ponto de flanco
-  GunmanBrain.js         máquina de estados: seek, move, flank, hold (hide/peek), push
-  InfectedBrain.js       vaga, ouve barulho, persegue, ataca e esmurra portas
+  core/                  motor genérico: condições, tarefas, agendas, memória, reservas, esquadrão, falas
+  index.js               AiSystem: cria NPCs e esquadrões a partir dos arquétipos e atualiza tudo
+  NpcBrain.js            o cérebro único dos inimigos: sentidos, memória, estado, escolha, tarefa
+  Senses.js, states.js, conditions.js, schedules/, tasks/, voices.js   as peças do jogo que o motor usa
+  Nav.js, Points.js, Encounters.js, Tactics.js   caminhos, pontos, encontros, abrigo e flanco
+  Debug.js               registro e tela de depuração (tecla J, só com DEV=1)
   AllyBrain.js           segue o dono em formação e dá cobertura
-  CivilianBrain.js       espera ser recrutado
+  CivilianBrain.js       espera ser recrutado; ferido, rasteja para longe
 systems/                 regras do jogo (cada uma num lugar)
   CombatSystem.js        disparo, perfuração, supressão, soco e chute
   DamageSystem.js        ferir, queimar, morrer; dano por material em props e destruição
@@ -79,14 +107,14 @@ systems/                 regras do jogo (cada uma num lugar)
   FireSystem.js          fogo que fere, espalha e esquenta tambores
   InteractionSystem.js   Interactables (tecla E): abate silencioso, recrutar, baú, porta
   LootSystem.js          Collectables: itens no chão e o efeito de cada um
-  AwarenessSystem.js     barulho e alerta em grupo
+  AwarenessSystem.js     sons do mundo (tiro, passo, porta, grito), que os NPCs ouvem
 net/Protocol.js          formato compacto da rede (init e snapshots)
 ```
 
 ### Ordem do tick (`Game.tick`)
 
 1. Entradas de cada jogador → `stepPlayer` (movimento), tiro, recarga, coleta e extração.
-2. Personagens: cada NPC roda o seu brain e anda (`move`); mortos deslizam (ragdoll simples).
+2. IA compartilhada (`ai.update`): sons, esquadrões, reservas, encontros. Depois, os personagens: cada NPC roda o seu brain e anda (`move`); mortos deslizam (ragdoll simples).
 3. Separação entre personagens.
 4. Ações agendadas (explosões em cadeia), fogo e projéteis.
 5. Snapshot para cada jogador (`net/Protocol.js`).
@@ -94,7 +122,7 @@ net/Protocol.js          formato compacto da rede (init e snapshots)
 ### Como estender
 
 - **Nova arma**: adicione em `WD` (`shared/weapons.js`) e o modelo e som no cliente.
-- **Novo inimigo**: crie um brain em `server/ai` (estenda `HostileBrain`), registre em `Game.brains` e use no spawn.
+- **Novo inimigo**: crie um arquétipo em `shared/npcs.js` herdando de outro (`defineNpc`) e um prefab em `prefabs.js`. Comportamento novo é uma agenda em `server/ai/schedules`. Receitas em `docs/IA.md`.
 - **Nova interação** (alavanca, computador...): adicione um objeto `{ name, find, use }` em `INTERACTIONS` (`InteractionSystem.js`).
 - **Novo item**: adicione em `ITEMS` (`shared/items.js`) e o efeito em `COLLECT` (`LootSystem.js`).
 - **Novo prop**: componente em `PROPS`, prefab em `prefabs.js`, visual no cliente.
@@ -108,9 +136,9 @@ core/        util.js (DOM, aleatório), state.js (estado compartilhado S: mundo 
 render/      renderer, texturas, luzes, partículas na GPU, ambiente (hora e clima), materiais
 assets/      biblioteca de modelos (kits Kenney, armas), carregamento e conversão para toon
 world/       worldView (monta o mundo do init), propViews (visual de cada prop), decoViews,
-             kit (encaixe de modelos pela caixa), worldAnim (portas, transparência), visibility (visão e pegadas)
-characters/  avatar.js (personagem por peças), characterView (arma na mão, animação), interpolation
-fx/          effects (impacto por material, explosão, destruição), fxUpdate (partículas, cápsulas que somem)
+             kit (encaixe de modelos pela caixa), worldAnim (portas), occlusion (transparência), roofs (telhado dos ambientes), vehicles (vidros e pneus), visibility (visão e pegadas)
+characters/  avatar.js (personagem por peças), characterView (arma na mão, animação), ragdoll, reactions, gore (membros), interpolation
+fx/          effects (impacto por material, explosão, destruição), fxUpdate (partículas, cápsulas que somem), marks (furos e sangue), project (decalque moldado)
 audio/       sfx.js (sons gravados: uma gravação por arma, variação só de pitch e volume), audio.js
 net/         net.js (Socket.IO, snapshots, predição e eventos do servidor)
 input/       input.js (teclado, mouse, toque, gamepad), grenadeArc.js

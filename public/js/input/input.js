@@ -6,6 +6,7 @@ import { cv } from '../render/renderer.js';
 import { WEATHER, envState } from '../render/environment.js';
 import { sock, joined, pred } from '../net/net.js';
 import { toast } from '../ui/hud.js';
+import { setAimLevel, cycleAim } from './aim.js';
 
 /* ---------- entrada ---------- */
 const keys = {}, mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false }; let mode = isTouch ? 'touch' : 'mouse'; S.aimAng = PI; S.rollReq = false; const aimPt = { x: 0, z: 70, ok: false };
@@ -33,6 +34,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; if (e.repeat) return;
   if (e.code === 'KeyR') reload(); if (e.code === 'KeyQ') swap(); if (e.code === 'KeyE') interact(); if (e.code === 'KeyG') grenadeStart('g');
   if (e.code === 'KeyC' || e.code === 'ControlLeft') { e.preventDefault(); crouchOrSlide(); }
+  if (e.code === 'KeyZ') setAimLevel(-1); if (e.code === 'KeyX') setAimLevel(1);   // mira baixa (pernas) e alta (cabeça)
   if (e.code === 'KeyF') melee(); if (e.code === 'KeyV') kick();
   if (e.code === 'Space') { e.preventDefault(); roll(); }
   if (e.code === 'Escape') grenadeCancel();
@@ -63,7 +65,7 @@ bF.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(
 addEventListener('pointermove', e => { if (e.pointerId !== touchFire) return; const dx = e.clientX - fo.x, dy = e.clientY - fo.y; if (Math.hypot(dx, dy) > 12) { S.aimAng = Math.atan2(dx, dy); mode = 'touch'; } });
 const fUp = e => { if (e.pointerId === touchFire) { touchFire = null; bF.classList.remove('on'); } }; addEventListener('pointerup', fUp); addEventListener('pointercancel', fUp);
 tapBtn('bRl', reload); tapBtn('bSw', () => swap()); tapBtn('bRec', interact); tapBtn('bRo', roll);
-tapBtn('bCr', crouchOrSlide); tapBtn('bMl', melee); tapBtn('bKk', kick);
+tapBtn('bCr', crouchOrSlide); tapBtn('bMl', melee); tapBtn('bKk', kick); tapBtn('bAl', cycleAim);
 // celular: segura o botão Granada e arrasta para escolher direção e distância; solta para lançar
 const bG = $('bGr'); let gTouch = null, go = { x: 0, y: 0 };
 bG.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (gTouch !== null) return; gTouch = e.pointerId; go = { x: e.clientX, y: e.clientY }; grenadeStart('t'); if (gAim) { gAim.a = S.aimAng; gAim.d = 7; } });
@@ -77,7 +79,7 @@ function readPad(mv) {
   const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed); let f = false; if (b(7) || b(5)) { f = true; mode = 'pad'; }
   padSprint = b(6);
   const edge = (i, fn, upFn) => { if (b(i) && !padPrev[i]) fn(); else if (!b(i) && padPrev[i] && upFn) upFn(); padPrev[i] = b(i); };
-  edge(2, reload); edge(3, () => swap()); edge(0, interact); edge(1, roll); edge(10, crouchOrSlide); edge(11, melee); edge(13, kick);
+  edge(2, reload); edge(3, () => swap()); edge(0, interact); edge(1, roll); edge(10, crouchOrSlide); edge(11, melee); edge(13, kick); edge(12, cycleAim);
   edge(4, () => { grenadeStart('p'); if (gAim) { gAim.a = S.aimAng; gAim.d = 9; } }, () => grenadeEnd('p'));
   if (gAim && gAim.src === 'p') { const m = Math.hypot(rx, ry); gAim.a = S.aimAng; if (m > .3) gAim.d = 2 + (m - .3) / .7 * (GMAX - 2); }
   return f;

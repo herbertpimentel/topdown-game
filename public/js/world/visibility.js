@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { PI, TAU, los } from '/shared/core.js';
 import { scene } from '../render/renderer.js';
 import { view } from '../net/net.js';
+import { tucked } from './roofs.js';
 
 /* ---------- visão real e passos ouvidos ---------- */
 // Inimigo só aparece se você tem linha de visão até ele (parede, prédio e porta fechada escondem; vidro e alambrado não).
@@ -43,6 +44,7 @@ function updateVis(dt, mine) {
     }
   }
 }
-function applyVis() { for (const c of S.charMap.values()) { const v = c.seen !== false; c.g.visible = v; if (!v) c.blob.visible = false; } }
+// c.tucked: dentro de um ambiente fechado cujo conteúdo está escondido (roofs.js)
+function applyVis() { for (const c of S.charMap.values()) { c.tucked = c.id !== S.myChar && tucked(c.x, c.z, c.y || 0); const v = c.seen !== false && !c.tucked; c.g.visible = v; if (!v) c.blob.visible = false; } }
 
 export { updateFeet, updateVis, applyVis };

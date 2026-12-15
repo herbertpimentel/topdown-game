@@ -63,19 +63,21 @@ export function los(ax, az, bx, bz, obs, ay = 0, by = ay) {
 // Prop baixo: quem está de pé atira e é atingido por cima dele; agachado atrás, fica protegido.
 export const isLow = (o, y = 0) => canVault(o) && o.h - y <= 1.7 && o.h > y && (o.y0 || 0) <= y + .1;
 export const covered = c => !!c.crouch && !(c.peek > 0) && !(c.roll > 0);
-// a bala sai do peito de A e vai até o peito de B; o prop só bloqueia se a bala cruza a altura dele
-export function shotBlock(o, t, ax, az, ay, bh, target) {
+// a bala sai do peito de A e vai até o peito de B; o prop só bloqueia se a bala cruza a altura dele.
+// As facilidades de abrigo baixo não valem para quem atira rente ao chão ou mira no próprio prop (fromLow)
+// nem para tiro mirado abaixo da cintura (atLow): aí vale a geometria.
+export function shotBlock(o, t, ax, az, ay, bh, target, fromLow = false, atLow = false) {
   if (passable(o) || propType(o).shootThrough) return false;
   if (bh < (o.y0 || 0) || bh > o.h) return false;
   if (isLow(o, ay)) {
-    if (t < 1.1 && boxDist(o, ax, az) < 1.1) return false;
-    if (target && !(covered(target) && boxDist(o, target.x, target.z) < 1.4)) return false;
+    if (!fromLow && t < 1.1 && boxDist(o, ax, az) < 1.1) return false;
+    if (target && !atLow && !((covered(target) || target.down) && boxDist(o, target.x, target.z) < 1.4)) return false;
   }
   return true;
 }
 export function shotClear(a, b, obs) {
   const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1e-3) return true;
-  const ux = dx / d, uz = dz / d, h0 = (a.y || 0) + 1.2, h1 = (b.y || 0) + 1.1;
-  for (const o of obs) { const t = rayBox(a.x, a.z, ux, uz, o); if (t >= d) continue; if (shotBlock(o, t, a.x, a.z, a.y || 0, h0 + (h1 - h0) * t / d, b)) return false; }
+  const ux = dx / d, uz = dz / d, h0 = (a.y || 0) + (a.down ? .45 : 1.2), h1 = (b.y || 0) + (b.down ? .3 : 1.1);
+  for (const o of obs) { const t = rayBox(a.x, a.z, ux, uz, o); if (t >= d) continue; if (shotBlock(o, t, a.x, a.z, a.y || 0, h0 + (h1 - h0) * t / d, b, !!a.down)) return false; }
   return true;
 }

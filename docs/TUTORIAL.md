@@ -801,7 +801,7 @@ Um inimigo que sabe onde você está o tempo todo, atrás de paredes, não é di
 2. **Cone de visão**: você está na frente dele, não atrás. Calculamos o ângulo até você e comparamos com para onde ele olha: se `|difAngulo(anguloAteVoce, e.ang)| < 60°`, você está no cone.
 3. **Linha de visão**: nenhuma parede no meio. É o raio da Parte 4.5: um raio do inimigo até você, e vemos se alguma parede está mais perto que você.
 
-E há um detalhe que faz muita diferença na diversão: a percepção não precisa ser instantânea. O jogo usa uma **suspeita** de 0 a 1 que sobe enquanto o inimigo vê você e esfria quando não vê. Um vislumbre rápido mostra um "?" em cima dele; só quando a suspeita chega a 1 ele ataca. Isso dá ao jogador uma chance de se esconder, e é isso que torna a furtividade possível (`server/ai/Perception.js`).
+E há um detalhe que faz muita diferença na diversão: a percepção não precisa ser instantânea. O jogo usa uma **suspeita** de 0 a 1 que sobe enquanto o inimigo vê você e esfria quando não vê. Um vislumbre rápido mostra um "?" em cima dele; só quando a suspeita chega a 1 ele ataca. Isso dá ao jogador uma chance de se esconder, e é isso que torna a furtividade possível (`server/ai/Senses.js`).
 
 ## 5.3 Organizando o comportamento: estados
 
@@ -829,7 +829,7 @@ function pensar(e, dt) {
 }
 ```
 
-A grande vantagem é que, quando algo dá errado, a pergunta "em que estado ele estava?" quase sempre explica o problema. O atirador do jogo tem os estados `seek`, `move`, `flank`, `hold`, `push` e `downed` (`server/ai/GunmanBrain.js`).
+A grande vantagem é que, quando algo dá errado, a pergunta "em que estado ele estava?" quase sempre explica o problema. Os inimigos do jogo têm os estados `inativo`, `patrulhando`, `alerta`, `investigando`, `combate`, `procurando`, `reagrupando` e `incapacitado` (`server/ai/states.js`). O estado diz quais comportamentos são possíveis; qual deles usar é decidido por pontuação, como explica o `docs/IA.md`.
 
 ## 5.4 Achando um abrigo
 

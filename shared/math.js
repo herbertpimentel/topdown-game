@@ -19,15 +19,18 @@ export const turn = (a, b, k) => { const d = angDiff(b, a); return a + Math.max(
 export const boxDist = (o, x, z) => Math.hypot(Math.max(Math.abs(x - o.x) - o.w / 2, 0), Math.max(Math.abs(z - o.z) - o.d / 2, 0));
 
 // raio x caixa alinhada aos eixos: devolve a distância até a entrada (ou Infinity)
-export function rayBox(ox, oz, dx, dz, o) {
+export function rayBox(ox, oz, dx, dz, o) { return raySpan(ox, oz, dx, dz, o)[0]; }
+// o mesmo, com entrada e saída: [t0, t1]
+const MISS = [Infinity, Infinity];
+export function raySpan(ox, oz, dx, dz, o) {
   let t0 = 0, t1 = 1e9;
   const ax = [[ox, dx, o.x - o.w / 2, o.x + o.w / 2], [oz, dz, o.z - o.d / 2, o.z + o.d / 2]];
   for (const [oo, dd, mn, mx] of ax) {
-    if (Math.abs(dd) < 1e-9) { if (oo < mn || oo > mx) return Infinity; continue; }
+    if (Math.abs(dd) < 1e-9) { if (oo < mn || oo > mx) return MISS; continue; }
     let a = (mn - oo) / dd, b = (mx - oo) / dd; if (a > b) [a, b] = [b, a];
-    t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return Infinity;
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return MISS;
   }
-  return t0;
+  return [t0, t1];
 }
 // raio x círculo (personagem)
 export function rayCircle(ox, oz, dx, dz, cx, cz, r) {

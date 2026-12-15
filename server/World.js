@@ -3,6 +3,7 @@
 import { genWorld } from '../shared/levels/galpao.js';
 import { genCity } from '../shared/levels/cidade.js';
 import { genProcedural, buildSector } from '../shared/levels/procedural.js';
+import { setupInteract } from '../shared/interactables.js';
 import { START } from '../shared/config.js';
 import { Character } from './entities/Character.js';
 
@@ -12,9 +13,8 @@ export class World {
   constructor(levelName, seed = Math.random() * 1e9 | 0) {
     const L = this.level = LEVELS[levelName](seed);
     this.name = levelName; L.start = L.start || START;
-    this.obs = L.obs.map(o => ({ ...o }));                       // props (obstáculos)
+    this.obs = L.obs.map(o => setupInteract({ ...o }));         // props (obstáculos), com o estado do que abre
     this.pickups = new Map(L.pickups.map(p => [p.id, { ...p }])); // Collectables no chão
-    this.caches = L.caches.map(c => ({ ...c, open: false }));     // baús (Interactable)
     this.chars = []; this.grenades = []; this.rockets = []; this.fires = []; this.delayed = [];
     this.events = [];                                              // eventos do tick, enviados no snapshot
     this.ids = { char: 1, proj: 1, fire: 1, prop: L.nextObs, pickup: L.nextPk };
@@ -29,11 +29,11 @@ export class World {
     const L = this.level; if (this.complete) return null;
     const p = L.plan[L.built++], S = buildSector(p, this.ids);
     this.ids.prop = S.nextObs; this.ids.pickup = S.nextPk;
-    const obs = S.obs.map(o => ({ ...o })), caches = S.caches.map(c => ({ ...c, open: false }));
-    this.obs.push(...obs); this.caches.push(...caches); for (const k of S.pickups) this.pickups.set(k.id, { ...k });
-    L.decos.push(...S.decos); L.flats.push(...S.flats); L.lamps.push(...S.lamps);
+    const obs = S.obs.map(o => setupInteract({ ...o }));
+    this.obs.push(...obs); for (const k of S.pickups) this.pickups.set(k.id, { ...k });
+    L.decos.push(...S.decos); L.flats.push(...S.flats); L.lamps.push(...S.lamps); L.rooms.push(...S.rooms);
     if (S.start) L.start = S.start; if (S.exit) L.exit = S.exit;
-    return { plan: p, obs, caches, pickups: S.pickups, decos: S.decos, flats: S.flats, enemies: S.enemies, fires: S.fires, neutrals: S.neutrals, exit: S.exit };
+    return { plan: p, obs, pickups: S.pickups, decos: S.decos, flats: S.flats, rooms: S.rooms, enemies: S.enemies, fires: S.fires, neutrals: S.neutrals, points: S.points, encounters: S.encounters, exit: S.exit };
   }
   get start() { return this.level.start; }
   emit(...e) { this.events.push(e); }

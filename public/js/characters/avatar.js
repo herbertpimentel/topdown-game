@@ -38,6 +38,10 @@ export function specFor(kind, col, id) {
     top: pickH(['tee', 'tank', 'hoodie'], id, 3), topC: pickH(['#6a5a4a', '#5a6a7a', '#7a4a4a', '#9a9a8a'], id, 4), pants: pickH(['jeans', 'cargo', 'shorts'], id, 5), pantsC: pickH(['#3a4250', '#4a4436', '#2e2e30'], id, 6),
     shoeC: '#2a2622', mouth: 'open', eyes: 'wide', scar: pickH(['none', 'cheek', 'brow'], id, 7), torn: 1
   };
+  // col 0: policial (farda azul-marinho e colete à prova de balas no peito); col 1: miliciano de verde
+  if (kind === 1 && col === 0) return { skin: pickH([0, 1, 2, 3, 4], id, 1), hair: 'buzz', hairC: 7, hat: 'helmet', hatC: '#27344c', top: 'tee', topC: '#2b3b58', pants: 'cargo', pantsC: '#1f2633', shoeC: '#111111', mouth: 'flat', eyes: 'sleepy', scar: pickH(['none', 'none', 'brow'], id, 2), armor: 1 };
+  // col 3: rebelde, roupa comum com lenço vermelho (sem capacete nem farda)
+  if (kind === 1 && col === 3) return { skin: pickH([0, 1, 2, 3, 4, 5], id, 1), hair: pickH(['buzz', 'mop', 'spiky'], id, 2), hairC: pickH([1, 4, 5, 7], id, 3), hat: 'bandana', hatC: '#c23a2a', top: pickH(['vest', 'hoodie', 'tee'], id, 4), topC: pickH(['#6b4a34', '#5a5348', '#7a5c3a'], id, 5), pants: pickH(['jeans', 'cargo'], id, 6), pantsC: pickH(['#3a4658', '#4a4034'], id, 7), shoeC: '#2a2420', mouth: 'flat', eyes: 'sleepy', scar: pickH(['none', 'cheek', 'brow'], id, 8) };
   if (kind === 1) return { skin: pickH([0, 1, 2, 3, 4], id, 1), hair: 'buzz', hairC: 7, hat: 'helmet', hatC: col ? '#4a5236' : '#3a3e44', top: 'vest', topC: col ? '#4f5a3a' : '#2c3036', pants: 'cargo', pantsC: col ? '#3d4430' : '#25282c', shoeC: '#1a1a1a', mouth: 'flat', eyes: 'sleepy', scar: pickH(['none', 'none', 'brow'], id, 2) };
   return {
     skin: pickH([0, 1, 2, 3, 4, 5], id, 1), hair: pickH(OPTIONS.hair.slice(1), id, 2), hairC: pickH([0, 1, 2, 3, 4], id, 3), hat: pickH(['none', 'none', 'cap', 'beanie'], id, 4), hatC: pickH(['#c84a3a', '#3a78c8', '#e0b84a'], id, 5),
@@ -103,17 +107,25 @@ function headGeo(S) {
     if (S.hat === 'bucket') { p.push(P(CYL, C, 0, .47, -.005, .225, .14, .225), P(CYL, shade(C, .85), 0, .41, -.005, .36, .02, .36), P(CYL, shade(C, .75), 0, .425, -.005, .228, .035, .228), P(SPH, C, 0, .54, -.005, .225, .03, .225)); }
     if (S.hat === 'cap') { p.push(P(HSPH, C, 0, .38, -.01, .228, .2, .228), P(BOX, shade(C, .85), 0, .4, .25, .26, .025, .2)); }
     if (S.hat === 'beanie') { p.push(P(HSPH, C, 0, .33, -.01, .235, .28, .235), P(CYL, shade(C, .85), 0, .36, -.01, .238, .07, .238), P(SPH, shade(C, 1.1), 0, .62, -.01, .06)); }
-    if (S.hat === 'helmet') { p.push(P(HSPH, C, 0, .34, -.01, .25, .27, .25), P(CYL, shade(C, .85), 0, .35, -.01, .265, .04, .265), P(BOX, '#2a2a2a', 0, .42, .23, .2, .03, .04)); }
     if (S.hat === 'bandana') { p.push(P(HSPH, C, 0, .32, -.01, .226, .24, .226), P(SPH, C, 0, .3, -.24, .05, .05, .04), P(BOX, C, .03, .22, -.26, .05, .14, .02, 0, 0, .3)); }
     return merge(p);
   });
 }
+// capacete: peça separada da cabeça, porque um tiro o arranca. Origem na borda de baixo, no centro.
+const HELMET_Y = .33;
+function helmetGeo(S) {
+  return cached('hm' + S.hatC, () => { const C = S.hatC; return merge([P(HSPH, C, 0, .01, 0, .25, .27, .25), P(CYL, shade(C, .85), 0, .02, 0, .265, .04, .265), P(BOX, '#2a2a2a', 0, .09, .24, .2, .03, .04)]); });
+}
 function chestGeo(S) {
-  return cached('c' + JSON.stringify([S.skin, S.top, S.topC, S.extra, S.torn]), () => {
+  return cached('c' + JSON.stringify([S.skin, S.top, S.topC, S.extra, S.torn, S.armor]), () => {
     const T = S.topC || '#eee', sk = S.skin, p = [];
     p.push(P(cap(.165, .16), T, 0, .2, 0, 1, 1, .78));                                 // tronco
     if (S.top === 'tank') { p.push(P(SPH, sk, 0, .37, .015, .13, .06, .1)); p.push(P(BOX, T, -.1, .36, 0, .05, .1, .2), P(BOX, T, .1, .36, 0, .05, .1, .2)); }
     if (S.top === 'vest') { p.push(P(cap(.178, .12), shade(T, .8), 0, .21, 0, 1, 1, .82)); for (const sx of [-1, 1]) p.push(P(BOX, shade(T, .65), sx * .09, .16, .14, .08, .07, .03)); p.push(P(BOX, '#2a2a2a', 0, .04, 0, .36, .04, .3)); }
+    if (S.armor) {   // colete balístico: placa grossa no peito e nas costas (só o peito; a barriga fica de fora)
+      p.push(P(BOX, '#1c2128', 0, .27, 0, .35, .25, .3), P(BOX, '#2a3038', 0, .27, .152, .3, .2, .02), P(BOX, '#b8a23a', 0, .33, .163, .22, .025, .01));
+      for (const sx of [-1, 1]) p.push(P(BOX, '#1c2128', sx * .12, .4, 0, .07, .04, .26));
+    }
     if (S.top === 'hoodie') { p.push(P(SPH, shade(T, .85), 0, .38, -.1, .14, .09, .1), P(BOX, shade(T, .85), 0, .1, .135, .18, .08, .02)); }
     if (S.torn) p.push(P(SPH, shade(sk, .9), .07, .14, .125, .05, .04, .02), P(SPH, '#6a2a22', -.06, .25, .13, .03, .04, .015));
     p.push(P(CYL, sk, 0, .39, 0, .05, .14, .05));                                      // pescoço
@@ -152,9 +164,10 @@ export function buildAvatar(S, gradientMap) {
   const legs = [-1, 1].map(sx => { const th = new THREE.Group(); th.position.set(sx * .095, 0, 0); hips.add(th); th.add(mesh(thighGeo(S))); const kn = new THREE.Group(); kn.position.y = -DIM.thigh; th.add(kn); kn.add(mesh(shinGeo(S))); return { th, kn }; });
   const chest = new THREE.Group(); chest.position.y = DIM.hip + .04; body.add(chest); chest.add(mesh(chestGeo(S)));
   const head = new THREE.Group(); head.position.y = DIM.neck - .04; chest.add(head); head.add(mesh(headGeo(S)));
+  let helmet = null; if (S.hat === 'helmet') { helmet = mesh(helmetGeo(S)); helmet.position.set(0, HELMET_Y, -.01); head.add(helmet); }
   const arms = [-1, 1].map(sx => { const sh = new THREE.Group(); sh.position.set(sx * DIM.sh[0], DIM.sh[1], 0); chest.add(sh); sh.add(mesh(upperGeo(S))); const el = new THREE.Group(); el.position.y = -DIM.upper; sh.add(el); el.add(mesh(foreGeo(S))); return { sh, el, sx }; });
   const gunHold = new THREE.Group(); gunHold.position.set(...DIM.gun); chest.add(gunHold);
-  return { root, body, hips, legs, chest, head, arms, gunHold, S, ph: 0, legYaw: 0, blink: 2 + Math.random() * 3 };
+  return { root, body, hips, legs, chest, head, helmet, arms, gunHold, S, ph: 0, legYaw: 0, blink: 2 + Math.random() * 3 };
 }
 
 /* ---------- animação procedural ---------- */
@@ -169,7 +182,24 @@ function reach(arm, tx, ty, tz, px, py, pz) {
 }
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const angD = (a, b) => ((a - b + PI) % TAU + TAU) % TAU - PI;
-// st: { vx, vz (m/s, mundo), aim (rad), gun (0 sem arma, ou comprimento), crouch 0..1, sprint, slide, vault, shoot, act ('punch'|'kick'|'throw'|'use'), actT 0..1, zombie, dead }
+// mancando: passada assimétrica. A perna ferida (sg: -1 esquerda, 1 direita) não dobra, é arrastada por fora com o pé aberto e
+// aguenta o peso só um instante; o tronco tomba para o lado dela, e a perna boa dá o passo comprido para compensar.
+// Parado, o peso fica todo na perna boa e a ferida só encosta a ponta do pé.
+function limpPose(A, st, k, sg, amp, moving, s, c) {
+  const i = sg > 0 ? 1 : 0, H = A.legs[i], G = A.legs[1 - i], p = i ? -s : s, q = i ? -c : c, mix = (o, a, v) => { o[a] += (v - o[a]) * k; };
+  if (moving) {
+    const sw = Math.max(0, q), wt = Math.max(0, -q), g = Math.max(.35, amp);   // sw: perna ferida no ar (arrastando); wt: peso nela
+    mix(H.th.rotation, 'x', -p * g * .55 + .06); mix(H.th.rotation, 'y', sg * .38); mix(H.th.rotation, 'z', sg * (.07 + .2 * sw)); mix(H.kn.rotation, 'x', .08 + .1 * sw);
+    mix(G.th.rotation, 'x', p * g * 1.2 - .12 - .28 * wt); mix(G.kn.rotation, 'x', .18 + 1.25 * wt * g + .22 * sw);
+    A.body.position.y -= (.085 * wt + .02 * sw) * k; A.body.position.x = -sg * (.045 * sw - .05 * wt) * k; A.body.rotation.z = -sg * .1 * wt * k;
+    A.chest.rotation.z += -sg * (.2 * wt - .07 * sw) * k; A.chest.rotation.x += (.1 + .14 * wt) * k; A.head.rotation.z += sg * .14 * wt * k; A.head.rotation.x += .1 * wt * k;
+  } else {
+    const br = Math.sin(performance.now() / 420) * .02;
+    mix(H.th.rotation, 'x', -.34); mix(H.th.rotation, 'y', sg * .42); mix(H.th.rotation, 'z', sg * .12); mix(H.kn.rotation, 'x', .52); mix(G.th.rotation, 'x', -.1); mix(G.kn.rotation, 'x', .2);
+    A.body.position.y -= .03 * k; A.body.position.x = -sg * .06 * k; A.body.rotation.z = 0; A.chest.rotation.z += sg * .09 * k; A.chest.rotation.x += (.14 + br) * k;
+  }
+}
+// st: { limp (-1 perna esquerda ferida, 1 direita, 0 nada), vx, vz (m/s, mundo), aim (rad), gun (0 sem arma, ou comprimento), crouch 0..1, sprint, slide, vault, shoot, act ('punch'|'kick'|'throw'|'use'), actT 0..1, zombie, dead }
 export function poseAvatar(A, st, dt) {
   const sp = Math.hypot(st.vx, st.vz), moving = sp > .35, cr = st.crouch || 0;
   // pernas viram para onde você anda; andando para trás, elas viram de frente para a mira e o passo roda ao contrário
@@ -181,7 +211,9 @@ export function poseAvatar(A, st, dt) {
   A.hips.rotation.y = A.legYaw; A.chest.rotation.y = -A.legYaw * .0 + (st.zombie ? Math.sin(A.ph * .5) * .08 : 0);
   // fase do passo pela distância percorrida: o pé não escorrega no chão
   const run = st.sprint || sp > 5, stride = run ? 1.15 : st.zombie ? .62 : .78;
-  if (moving) A.ph += (sp * dt / stride) * PI * (back ? -1 : 1); else A.ph = damp(A.ph, Math.round(A.ph / PI) * PI, 8, dt);
+  const sg = st.limp || A.limpS || 0, lk = A.limpK = st.slide || st.vault ? 0 : damp(A.limpK || 0, st.limp ? 1 : 0, 9, dt); A.limpS = lk > .01 ? sg : 0;
+  const beat = sg && Math.cos(A.ph) * (sg > 0 ? -1 : 1) < 0 ? 1.8 : .66;   // tempo quebrado: rápido sobre a perna ferida, demorado sobre a boa
+  if (moving) A.ph += (sp * dt / stride) * PI * (back ? -1 : 1) * (1 + (beat - 1) * lk); else A.ph = damp(A.ph, Math.round(A.ph / PI) * PI, 8, dt);
   const amp = moving ? Math.min(1, sp / 3) * (run ? .9 : st.zombie ? .45 : .62) * (1 - cr * .5) : 0, s = Math.sin(A.ph), c = Math.cos(A.ph);
   const L = A.legs[0], R = A.legs[1];
   if (st.slide) { L.th.rotation.set(-1.35, 0, 0); L.kn.rotation.x = .25; R.th.rotation.set(-.9, 0, 0); R.kn.rotation.x = 1.3; }
@@ -199,6 +231,7 @@ export function poseAvatar(A, st, dt) {
   A.chest.rotation.x = cr * .22 + (run && !st.gun ? .22 : run ? .14 : 0) + (tac ? .13 : 0) + (st.zombie ? .32 : 0);
   A.chest.rotation.z = moving ? s * .04 : 0;
   A.head.rotation.set(st.zombie ? -.15 + Math.sin(A.ph * .7) * .1 : -cr * .15, 0, st.zombie ? Math.sin(A.ph * .5) * .25 : 0);
+  A.body.position.x = 0; A.body.rotation.z = 0; if (lk > .01) limpPose(A, st, lk * (1 - cr * .6), sg, amp, moving, s, c);
   // braços
   const [AL, AR] = A.arms, g = A.gunHold.position;
   if (st.dead) return;
@@ -210,13 +243,15 @@ export function poseAvatar(A, st, dt) {
     const low = run && !st.shoot ? 1 : 0; A.gunBase = damp(A.gunBase || 0, low ? .65 : 0, 12, dt); A.gunHold.rotation.x = A.gunBase - (st.recoil || 0) * 1.5;   // coice: o cano sobe
     const ca = Math.cos(A.gunHold.rotation.x), sa = Math.sin(A.gunHold.rotation.x), fwd = Math.min(.36, st.gun * .55), rk = st.recoil || 0;
     reach(AR, g.x + .02, g.y - .05, g.z - .06 - rk, 1, -1.2, -.6);
-    reach(AL, g.x, g.y - .02 - sa * fwd, g.z + ca * fwd - .06 - rk, -1, -1.2, -.4);
+    const cl = A.clutch = damp(A.clutch || 0, st.limp && !st.shoot && !run ? 1 : 0, st.shoot ? 22 : 5, dt), m = (a, b) => a + (b - a) * cl;   // mancando sem atirar: a mão de apoio aperta a coxa
+    reach(AL, m(g.x, sg * .12), m(g.y - .02 - sa * fwd, -.1), m(g.z + ca * fwd - .06 - rk, .17), -1, -1.2, -.4);
     A.gunHold.position.z = DIM.gun[2] - rk; A.gunHold.position.y = damp(A.gunHold.position.y, DIM.gun[1] + (st.shoot ? .07 : 0), 14, dt); A.head.rotation.x += st.shoot ? .12 : 0; if (A.torso) A.torso.rotation.x = -(st.recoil || 0) * .5;
   } else {
     // braços soltos: balançam ao contrário das pernas; golpe, arremesso e "usar" por cima
     const swing = moving ? amp * .9 : 0;
     AL.sh.rotation.set(s * swing + (run ? -.3 : 0), 0, .12); AL.el.rotation.set(run ? -1.2 : -.25, 0, 0);
     AR.sh.rotation.set(-s * swing + (run ? -.3 : 0), 0, -.12); AR.el.rotation.set(run ? -1.2 : -.25, 0, 0);
+    if (lk > .3 && !(st.act && st.actT < 1)) reach(sg > 0 ? AR : AL, sg * .15, -.12, .15, sg, -.3, -1);   // mão livre segurando a coxa ferida
     if (st.act && st.actT < 1) {
       const k = Math.sin(Math.min(1, st.actT) * PI);
       if (st.act === 'punch') { AR.sh.rotation.set(-1.55 * k - .1, 0, -.1); AR.el.rotation.set(-.2 * (1 - k) - .05, 0, 0); A.chest.rotation.y = .35 * k; }
@@ -234,4 +269,35 @@ export function deadPose(A, k) {
   for (const a of A.arms) { a.sh.rotation.set(-.3 * e, 0, a.sx * (.3 + 1.1 * e)); a.el.rotation.set(-.3 * e, 0, 0); }
   A.legs[0].th.rotation.set(0, 0, -.25 * e); A.legs[1].th.rotation.set(-.2 * e, 0, .3 * e); A.legs[0].kn.rotation.x = .2 * e; A.legs[1].kn.rotation.x = .5 * e;
   A.head.rotation.set(-.2 * e, 0, .4 * e); A.hips.rotation.y = 0; A.chest.rotation.set(0, 0, 0);
+}
+
+/* ---------- caído (ainda vivo) ---------- */
+// de costas, tronco meio erguido, pés para a mira, arma apontada; se arrasta empurrando com as pernas
+export function downPose(A, st, dt) {
+  const sp = Math.hypot(st.vx, st.vz); if (sp > .2) A.ph += dt * sp * 9; const s = Math.sin(A.ph), moving = sp > .2 ? 1 : 0;
+  A.body.rotation.set(-1.22, 0, 0); A.body.position.set(0, -.08, .72); A.hips.rotation.set(0, 0, 0); A.hips.position.y = DIM.hip;
+  const [L, R] = A.legs;
+  L.th.rotation.set(-.8 - s * .35 * moving, 0, -.12); L.kn.rotation.x = 1.25 + s * .4 * moving;
+  R.th.rotation.set(-.4 + s * .35 * moving, 0, .1); R.kn.rotation.x = .35 - s * .3 * moving;
+  A.chest.rotation.set(.42, 0, Math.sin(performance.now() / 260) * .03); A.head.rotation.set(.45, 0, 0);
+  const [AL, AR] = A.arms, g = A.gunHold.position;
+  if (st.gun) {
+    // braços esticados segurando a arma na linha da mira (compensa o tronco inclinado)
+    A.gunHold.rotation.x = .8 - (st.recoil || 0) * 1.5; A.gunHold.position.set(DIM.gun[0], DIM.gun[1] + .02, DIM.gun[2] + .06);
+    const ca = Math.cos(A.gunHold.rotation.x), sa = Math.sin(A.gunHold.rotation.x), fwd = Math.min(.36, st.gun * .55);
+    reach(AR, g.x + .02, g.y - .05, g.z - .06, 1, -1.2, -.6); reach(AL, g.x, g.y - .02 - sa * fwd, g.z + ca * fwd - .06, -1, -1.2, -.4);
+  } else {
+    // sem arma: uma mão aperta a ferida, a outra apoia no chão
+    AL.sh.rotation.set(.5, 0, .9); AL.el.rotation.set(-.4, 0, 0); AR.sh.rotation.set(-.6, 0, -.3); AR.el.rotation.set(-1.6, 0, 0);
+  }
+}
+// rastejando de bruços, puxando o corpo com os braços e arrastando as pernas
+export function crawlPose(A, st, dt) {
+  const sp = Math.hypot(st.vx, st.vz); A.ph += dt * (sp > .15 ? 2.2 + sp * 4 : .4); const s = Math.sin(A.ph), c = Math.cos(A.ph);
+  A.body.rotation.set(1.42, 0, s * .06); A.body.position.set(0, .1, -.74); A.hips.rotation.set(0, 0, s * .1);
+  const [L, R] = A.legs; L.th.rotation.set(.05 + s * .12, 0, -.15); L.kn.rotation.x = .25 + Math.max(0, s) * .6; R.th.rotation.set(.05 - s * .12, 0, .15); R.kn.rotation.x = .25 + Math.max(0, -s) * .6;
+  A.chest.rotation.set(-.32 - Math.abs(c) * .06, 0, -s * .08); A.head.rotation.set(-.75, 0, s * .1);
+  const [AL, AR] = A.arms;
+  AL.sh.rotation.set(-2.55 + s * .5, 0, -.35); AL.el.rotation.set(-.25 - Math.max(0, -s) * .9, 0, 0);
+  AR.sh.rotation.set(-2.55 - s * .5, 0, .35); AR.el.rotation.set(-.25 - Math.max(0, s) * .9, 0, 0);
 }

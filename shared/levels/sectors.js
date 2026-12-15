@@ -8,6 +8,7 @@ import { bx } from '../prefabs.js';
 const PI = Math.PI, H = { rot: 1 };
 export const inf = (x, z, n = 1, r = 1.5) => ['infected', x, z, { n, r }];
 export const gun = (x, z, ang = 0, o = {}) => ['gunman', x, z, { ang, ...o }];
+export const point = (x, z, use, o = {}) => ['ai_point', x, z, { uses: [use], ...o }];
 export const item = (k, x, z) => ['item', x, z, { k }];
 export const deco = (k, x, z, o = {}) => [k, x, z, o];
 export const B = (x0, x1, z0, z1) => ['building', ...bx(x0, x1, z0, z1)];
@@ -49,8 +50,8 @@ export const SECTORS = {
         T.car(15, -16), T.car(-12, -17, H), ['wreck_cold', -8, -28, H], T.car(3, -32, H),
         ['lamp', -20.5, -24], ['lamp', 18.5, -39], ['lamp', -1, -14],
         ['store', -11, -42],
-        walk(-19, -3, -35, -37.4), awning(-11, -35.15, '+z', 15.4, '#c8352a'),
-        sign('MERCADINHO 24H', -11, -35.3, '+z'), neon('ABERTO', -6.2, -35.25, '+z', '#ff4a8a', 2.4, 1.7), neon('GELO', -15.6, -35.25, '+z', '#4ac8ff', 2.2, 1.7),
+        walk(-19, -3, -32.6, -35), awning(-11, -34.85, '+z', 15.4, '#c8352a'),
+        sign('MERCADINHO 24H', -11, -34.7, '+z'), neon('ABERTO', -6.2, -34.75, '+z', '#ff4a8a', 2.4, 1.7), neon('GELO', -15.6, -34.75, '+z', '#4ac8ff', 2.2, 1.7),
         deco('cone', -2, -20), deco('cone', -1.2, -19.4), deco('paper', 8, -18), deco('manhole', 11, -31), deco('trash_can', -2, -35.8),
         item('shotgun', -5.6, -46), item(T.loot(), -15, -43.5), item('med', -15, -40), ['cache', -4, -47.8],
         inf(-13, -43.5, 2, 1), inf(-6, -41, 1, .5), inf(-1, -26, 2, 2), inf(9, -29, 2, 1.5), inf(-20.5, -42, 1, .3),
@@ -161,7 +162,16 @@ export const SECTORS = {
         out.push(['container', T.j(x, 1), T.j(z, 1), T.ch(.4) ? H : {}]);
       }
       for (let i = 0; i < 6; i++) out.push([T.pk(['crate', 'crate_small', 'barrel', 'crate_tall']), T.j(0, 20), T.j(-25, 17)]);
-      out.push(gun(-11, -24, 0), gun(10, -20, 0), gun(-2, -34, 0), gun(16, -44, 0), T.ch(.5) ? gun(-20, -44, 0) : inf(-20, -44, 2, 1),
+      // um esquadrão faz a ronda entre os contêineres; quem chega ao meio do pátio dispara a emboscada: eles se escondem
+      // nos pontos, esperam o contato e atacam com um flanqueando. Sem contato, voltam à ronda
+      const sq = { sq: 'patio' };
+      out.push(point(0, -20, 'patrulha'), point(-12, -33, 'patrulha'), point(11, -32, 'patrulha'), point(12, -15, 'patrulha'), point(0, -43, 'patrulha'),
+        ...[[-13, -21], [12, -19], [-1.5, -23], [4, -34], [-9, -33]].map(([x, z]) => ['ai_point', x, z, { uses: ['emboscada'], tag: 'emboscada', anim: { enter: 'sinal', stay: 'agachado' } }]),
+        ['encounter', 0, -11, { w: 50, d: 8, id: 'emboscada', squad: 'patio', trigger: { region: true }, stages: [
+          { name: 'posicionar', say: 'posicionar', gesture: 'chamar', roles: [{ n: 'resto', point: 'emboscada' }], until: ['prontos', 'contato'], maxT: 10 },
+          { name: 'esperar', roles: [{ n: 'resto', point: 'emboscada' }], until: ['contato'], maxT: 25 },
+          { name: 'atacar', say: 'atacar', roles: [{ n: 1, agendas: { Flanquear: 40 } }, { n: 1, agendas: { Suprimir: 30, Engajar: 20 } }, { n: 'resto', agendas: { TomarCobertura: 15 } }], maxT: 10 }] }]);
+      out.push(gun(-11, -24, 0, sq), gun(10, -20, 0, sq), gun(-2, -34, 0, sq), gun(16, -44, 0, sq), T.ch(.5) ? gun(-20, -44, 0, sq) : inf(-20, -44, 2, 1),
         inf(0, -7, 2, 2), inf(-22, -18, 2, 1.5), inf(21, -16, 2, 1.5), inf(4, -30, 2, 2),
         item('ammo', -22, -6), item(T.loot(), 8, -32), item('med', -24, -30), item(T.loot(), 24, -26), ['cache', 17.5, -33], ['cache', -12, -44.2]);
       return out;
@@ -198,9 +208,10 @@ export const SECTORS = {
         B(-26, -16, -4, -22), B(16, 26, -4, -22), B(-26, -12, -22, -70), B(12, 26, -22, -70), B(-12, 12, -37, -70),
         walk(-16, -13, -4, -22), walk(13, 16, -4, -22),
         ['barrier', ...bx(-6, -3, -20.3, -19.7)], ['barrier', ...bx(3, 6, -20.3, -19.7)], ['barrier', ...bx(-14, -10, -13.3, -12.7)], ['barrier', ...bx(10, 14, -9.3, -8.7)],
-        ['car', -9, -5, H], ['car', 8, -15], deco('cone', -3, -21.6), deco('cone', 3.4, -21.9), deco('traffic_light', -14, -1, { ang: PI }),
+        ['police_car', -9, -5, H], ['police_car', 8, -15], deco('cone', -3, -21.6), deco('cone', 3.4, -21.9), deco('traffic_light', -14, -1, { ang: PI }),
         ['lamp', -14, -9], ['lamp', 14, -9], ['lamp', -14, -21], ['lamp', 14, -21],
-        gun(-4.5, -21.2), gun(4.5, -21.2), gun(-12, -14.5), gun(12, -10.5),
+        // um esquadrão defende a entrada: cada barreira é um posto de vigia
+        ...[[-4.5, -21.2], [4.5, -21.2], [-12, -14.5], [12, -10.5]].flatMap(([x, z]) => [gun(x, z, 0, { sq: 'defesa' }), point(x, z, 'guarda', { squad: 'defesa' })]),
         inf(-5, -5, 3, 2), inf(6, -8, 3, 2),
         ['police_station', 0, -25],
         sign('DELEGACIA', 0, -24.75, '+z', '#1d3a6a', 6, 4.3), neon('PLANTÃO', -6.5, -24.85, '+z', '#4aa8ff', 2.6, 2.4), neon('24H', 6.5, -24.85, '+z', '#ff4a4a', 2.6, 2.4),

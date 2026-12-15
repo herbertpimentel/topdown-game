@@ -95,6 +95,8 @@ function ricochet(o, t) { tone(o, t + .02, { f: R(2600, 3600), fEnd: R(900, 1400
 function fleshSynth(dist, pan) { if (!A) return; const vol = Math.max(0, 1 - dist / 35); if (vol < .03) return; const o = bus(vol * .7, dist, pan, .3), t = A.currentTime; noiseHit(o, t, { dur: .09, f: 420, type: 'lowpass', q: 1, gain: 1.1, buf: pink }); tone(o, t, { f: 110, fEnd: 60, dur: .1, gain: .5 }); noiseHit(o, t, { dur: .03, f: 1800, q: 2, gain: .25 }); }
 // bala passando perto da sua cabeça
 export function whizSfx(pan) { if (!A) return; const o = bus(.55, 0, pan, .2), t = A.currentTime; noiseHit(o, t, { dur: .12, f: 5200, fEnd: 2200, q: 4, gain: .9, att: .02 }); click(o, t, 6000, .3, .01); }
+// pneu furado: estouro seco e o ar escapando
+export function tireSfx(dist, pan) { if (!A) return; const vol = Math.max(0, 1 - dist / 45); if (vol < .03) return; const o = bus(vol, dist, pan, .5), t = A.currentTime; noiseHit(o, t, { dur: .07, f: 1300, q: .8, gain: 1.4 }); tone(o, t, { f: 170, fEnd: 60, dur: .12, gain: .9, type: 'triangle' }); noiseHit(o, t + .05, { dur: .9, f: 5200, fEnd: 2400, q: 1.5, gain: .5 }); }
 // destruição grande (parede, carro)
 function crumbleSynth(m, dist, pan) {
   if (!A) return; const vol = Math.max(0, 1 - dist / 55); if (vol < .03) return; const o = bus(vol, dist, pan, 1.2), t = A.currentTime;
@@ -120,7 +122,7 @@ const FILES = {
   rl_ak: [...Z('reload_ak_out', 1), ...Z('reload_ak_in', 1), ...Z('reload_ak_bolt', 1)],
   casing: Z('casing', 4), shell: Z('hull', 2),
   wood: Z('impact_wood', 4), stone: Z('impact_dirt', 3), metal: Z('impact_metal', 4), glass: Z('impact_glass', 3), flesh: Z('impact_flesh', 6), helmet: Z('helmet', 2),
-  punch: Z('land', 2), whoosh: Z('whoosh', 2),
+  punch: Z('land', 2), whoosh: Z('whoosh', 2), hurt: Z('hurt', 3),
   boom: Z('boom', 1), boomFar: Z('boom_far', 1), boomBig: Z('boom_big', 1), boomBigFar: Z('boom_big_far', 1),
   breakGlass: ['world/glass_break.ogg'], breakStone: ['world/concrete_break.ogg'], breakWood: ['world/wood_break.ogg']
 };
@@ -169,6 +171,9 @@ export function casingSfx(shell, vol, dist, pan) {
 const IMP = { wood: 'wood', brick: 'stone', concrete: 'stone', solid: 'stone', metal: 'metal', sheet: 'metal', glass: 'glass', chain: 'metal' };
 export function impactSfx(m, dist, pan) { if (!A) return; const k = IMP[m] || 'stone'; if (!play(k, .5, dist, pan, { rate: R(.95, 1.05), fall: 35 })) impactSynth(m, dist, pan); }
 export function fleshSfx(dist, pan) { if (!A) return; if (!play('flesh', .6, dist, pan, { fall: 35 })) fleshSynth(dist, pan); }
+// gemido de quem cai ferido; bala no colete (estalo metálico seco)
+export function hurtSfx(dist, pan) { if (!A) return; play('hurt', .55, dist, pan, { rate: R(.92, 1.06), fall: 30 }); }
+export function vestSfx(dist, pan) { if (!A) return; if (!play('helmet', .6, dist, pan, { rate: R(.95, 1.08), fall: 35 })) impactSynth('metal', dist, pan); }
 export function meleeSfx(hit, dist, pan) { if (!A) return; play('whoosh', .5, dist, pan, { fall: 25 }); if (hit) play(hit === 2 ? 'wood' : 'punch', .7, dist, pan, { at: .05, fall: 30 }); }
 export function crumbleSfx(m, dist, pan) { if (!A) return; const k = m === 'glass' ? 'breakGlass' : m === 'wood' ? 'breakWood' : m === 'metal' || m === 'sheet' ? 'metal' : 'breakStone'; if (!play(k, .9, dist, pan, { rate: k === 'metal' ? .7 : 1, fall: 55 })) crumbleSynth(m, dist, pan); }
 export function explosionSfx(dist, big = 1) { if (!A) return false; const far = dist > 28, k = big > 1.2 ? (far ? 'boomBigFar' : 'boomBig') : (far ? 'boomFar' : 'boom'); return play(k, Math.min(1.2, .95 * big), far ? 0 : dist * .5, 0, { fall: 140 }); }
@@ -180,3 +185,17 @@ export function reloadSfx(w = 'rifle', dur = 1.6) {
   if (!play(k, .6, 0, 0, { i: 0, at: .05 })) return reloadSynth(0, 0); play(k, .6, 0, 0, { i: 1, at: dur * .5 }); play(k, .6, 0, 0, { i: 2, at: dur * .82 });
 }
 export function dryFire() { if (!A) return; if (!play('dry', .7, 0, 0)) drySynth(); }
+// voz dos NPCs: balbucio sintetizado, uma sílaba a cada três letras. Pelo rádio passa numa faixa estreita, com chiado e cliques
+const VOICE_F = { soldado: 108, policia: 122, rebelde: 148 };
+export function voiceSfx(text, radio, voice, id, dist, pan) {
+  if (!A) return; const vol = .5 * Math.max(0, 1 - dist / 32); if (vol < .02) return; const o = bus(vol, dist, pan, radio ? .15 : .5), n = Math.min(9, Math.max(2, Math.round(text.length / 3))), f0 = (VOICE_F[voice] || 120) * (.9 + (id * 37 % 10) / 45), end = /[!]$/.test(text) ? 1.25 : /\?$/.test(text) ? 1.4 : .88;
+  let t = A.currentTime + .02; const step = .105;
+  if (radio) { click(o, t, 2400, .5, .03); noiseHit(o, t + .02, { dur: n * step + .16, f: 2600, q: .7, gain: .05, att: .02 }); t += .05; }
+  for (let i = 0; i < n; i++) {
+    const ch = text.charCodeAt(i * 3 % text.length), f = f0 * (1 + (end - 1) * i / n) * R(.96, 1.05), s = A.createOscillator(); s.type = 'sawtooth'; s.frequency.setValueAtTime(f, t); s.frequency.linearRampToValueAtTime(f * .94, t + step);
+    const g = A.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32, t + .018); g.gain.exponentialRampToValueAtTime(.002, t + step * .92); s.connect(g);
+    for (const [ff, q, k] of [[420 + ch % 7 * 70, 6, 1], [1100 + ch % 11 * 110, 7, .7]]) { const b = A.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = radio ? Math.max(700, ff) : ff; b.Q.value = q; const m = A.createGain(); m.gain.value = k; g.connect(b).connect(m).connect(o); }
+    s.start(t); s.stop(t + step); t += step * R(.9, 1.15);
+  }
+  if (radio) click(o, t + .04, 1900, .45, .03);
+}

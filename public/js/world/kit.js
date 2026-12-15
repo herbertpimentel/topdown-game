@@ -83,7 +83,7 @@ function bake(parts, L, tint, chunk = 0) {
   for (const { mt, geos, cast } of groups.values()) {
     const geo = geos.length === 1 ? geos[0] : mergeGeometries(geos, false); if (!geo) continue;
     const m2 = tint ? mt.clone() : mt; if (tint) m2.color.multiply(new THREE.Color(tint)); const mesh = new THREE.Mesh(geo, m2);
-    mesh.castShadow = cast; mesh.receiveShadow = true; if (tint) mesh.userData.own = 1; wAdd(mesh); if (L) L.push(mesh);
+    mesh.castShadow = cast; mesh.receiveShadow = true; mesh.userData.baked = 1; wAdd(mesh); if (L) L.push(mesh);
   }
 }
 function modularBlock(o, L, r0) {
@@ -149,7 +149,8 @@ function kayBlock(o, L, r0) {
     const cx = side ? x + (x > 0 ? -off : off) : x, cz = side ? z : z + off;
     top = Math.max(top, kayRow(cx, cz, len, dep, ry, alongX, r0, parts));
   }
-  bake(parts, L, '#ffffff');
+  // um por um, e não o quarteirão inteiro numa malha: só fica translúcido o prédio que está na frente do personagem
+  o.pieces = parts.map(p => { const M = []; bake([p], M, '#ffffff'); L.push(...M); return M; });
   o.hv = top + 1;
 }
 // poste com braço apontando para a rua, lâmpada acesa e reflexo no chão molhado

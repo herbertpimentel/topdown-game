@@ -20,5 +20,30 @@ export const WD = {
 export const ORDER = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'lmg', 'rpg'];   // ordem no inventário
 export const WIDS = [...ORDER, 'enemy', 'ally'];                                         // índice enviado pela rede
 
+// Como os inimigos usam cada arma. É a mesma arma do jogador (som, clarão, alcance, queda de dano), com dano e pontaria
+// de NPC: burst (tiros por rajada), gap (s entre tiros), rest (pausa entre rajadas), want (distância que procura manter),
+// sight (até onde enxerga o alvo), rush (avança em vez de se abrigar).
+const NPC = {
+  enemy:   { mag: 24, rl: 2.2, burst: [2, 5], gap: .14, rest: [.8, 1.6], want: [6, 10] },
+  pistol:  { dmg: 10, sp: .1, rl: 1.6, burst: [1, 3], gap: .3, rest: [.7, 1.3], want: [6, 10] },
+  smg:     { dmg: 5, sp: .17, rl: 2, burst: [5, 10], gap: .07, rest: [.8, 1.5], want: [4, 8] },
+  rifle:   { dmg: 8, sp: .12, rl: 2.2, burst: [3, 5], gap: .11, rest: [.9, 1.6], want: [7, 12] },
+  shotgun: { dmg: 5, pel: 7, sp: .17, knock: .05, rl: 2.6, burst: [1, 1], gap: .9, rest: [1.2, 1.9], want: [2.5, 5], rush: .7 },
+  sniper:  { dmg: 42, sp: .035, knock: .2, pierce: 1, rl: 2.8, burst: [1, 1], gap: 1.1, rest: [2.4, 3.4], want: [13, 19], sight: 30 },
+  lmg:     { dmg: 7, sp: .16, mag: 60, rl: 3.4, burst: [10, 18], gap: .085, rest: [1.3, 2.2], want: [8, 13] }
+};
+const npcDefs = Object.fromEntries(Object.entries(NPC).map(([k, o]) => [k, { ...WD[k], bloom: 0, ...o }]));
+export const npcWeapon = id => npcDefs[id] || npcDefs.enemy;
+// o que cada grupo carrega: [peso, arma]. Arma pesada só aparece a partir do terceiro setor.
+export const ARMORY = {
+  police:  [[35, 'pistol'], [27, 'shotgun'], [20, 'smg'], [18, 'rifle']],
+  militia: [[32, 'rifle'], [26, 'smg'], [16, 'pistol'], [14, 'lmg', 1], [12, 'sniper', 1]],
+  rebel:   [[30, 'rifle'], [24, 'smg'], [22, 'shotgun'], [16, 'pistol'], [8, 'sniper', 1]]
+};
+export function rollWeapon(group, sector = 9, r = Math.random()) {
+  const L = ARMORY[group].filter(([, , heavy]) => !heavy || sector >= 2); let t = r * L.reduce((a, [w]) => a + w, 0);
+  for (const [w, id] of L) if ((t -= w) < 0) return id; return L[0][1];
+}
+
 // velocidade inicial para a granada cair em (tx, tz)
 export function grenadeVel(sx, sz, tx, tz) { const sy = 1.4, d = Math.hypot(tx - sx, tz - sz), T = .35 + d * .05; return { sy, vx: (tx - sx) / T, vz: (tz - sz) / T, vy: (.13 - sy + .5 * G * T * T) / T, T }; }

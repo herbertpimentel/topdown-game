@@ -4,16 +4,17 @@ import * as THREE from 'three';
 import { impactSfx, crumbleSfx } from '../audio/sfx.js';
 import { WD, PI, TAU, groundAt } from '/shared/core.js';
 import { R, pick, SKULL } from '../core/util.js';
-import { bloodMats, scorchMats, rubbleMats, glassChip } from '../render/textures.js';
+import { bloodMats, ichorMats, scorchMats, rubbleMats, glassChip } from '../render/textures.js';
 import { xf } from '../render/lights.js';
 import { FX, SM, C } from '../render/particles.js';
 import { geoBox, planeGeo, mat, PM, ringGeo, gGeo, trGeo } from '../render/materials.js';
 import { wAdd } from '../world/worldState.js';
-import { kitFit } from '../world/kit.js';
 import { flashFx, sparkFx } from './gunFx.js';
 import { ASSETS } from '../assets/assets.js';
 import { dv, pv, boom } from '../audio/audio.js';
 import { view } from '../net/net.js';
+import { projectDecal, meshesNear } from './project.js';
+import { blastCars } from '../world/vehicles.js';
 
 /* ---------- efeitos ---------- */
 S.FY = 0; // altura do chão onde o efeito acontece (mezanino, caixotes)
@@ -28,11 +29,15 @@ function particle(k, x, y, z, vx, vy, vz, material, size) {
   m.castShadow = k !== 'blood'; m.position.set(x, y, z); m.rotation.set(R(0, TAU), R(0, TAU), 0); wAdd(m);
   S.parts.push({ m, k: k === 'shell' ? 'casing' : k, shell: k === 'shell', vx, vy, vz, sx: R(-12, 12), sz: R(-12, 12), fl: groundAt(x, z, y - .2, S.obsList, 0) });
 }
+const ICHOR = new THREE.MeshToonMaterial({ color: 0x5a5414 });   // gota do sangue escuro dos infectados
 let decalN = 0;
+const dX = new THREE.Vector3(), dY = new THREE.Vector3(), dN = new THREE.Vector3(0, 1, 0), dP = new THREE.Vector3();
+// mancha no chão, moldada a ele: sobe na calçada, acompanha degrau, pega a base do que estiver embaixo e acaba na beira do mezanino
 function decal(x, z, s, grow, mats = bloodMats) {
-  const m = new THREE.Mesh(planeGeo, pick(mats)); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(x, S.FY + .012 + (decalN++ % 40) * .0003, z);
-  m.scale.set(grow ? .1 : s, grow ? .1 : s, 1); m.receiveShadow = true; m.renderOrder = 1; wAdd(m); S.decals.push(m);
-  if (grow) S.grows.push({ m, s, t: 0 }); if (S.decals.length > 260) S.world.remove(S.decals.shift());
+  const a = R(0, TAU); dY.set(Math.sin(a), 0, Math.cos(a)); dX.crossVectors(dY, dN); dP.set(x, S.FY, z);
+  const g = projectDecal(meshesNear(x, S.FY, z, s / 2), dP, dX, dY, dN, s, s, .7, S.FY < .05 ? 0 : null, .009 + (decalN++ % 40) * .0003); if (!g) return;
+  const m = new THREE.Mesh(g, pick(mats)); m.position.copy(dP); m.scale.set(grow ? .1 : 1, 1, grow ? .1 : 1); m.userData.mark = 1; m.receiveShadow = true; m.renderOrder = 1; wAdd(m); S.decals.push(m);
+  if (grow) S.grows.push({ m, t: 0 }); if (S.decals.length > 260) { const q = S.decals.shift(); S.world.remove(q); q.geometry.dispose(); }
 }
 function sparks(x, y, z, dx, dz, n = 5) { for (let i = 0; i < n; i++) FX.emit(x, y, z, -dx * R(2, 7) + R(-2.5, 2.5), R(0, 4), -dz * R(2, 7) + R(-2.5, 2.5), R(.12, .3), .16, .05, C.spark0, C.spark1, 1, 1, 12); }
 function puff(x, y, z, n, c0, c1, s0, s1, life, a = .5, spd = 1) { for (let i = 0; i < n; i++) SM.emit(x + R(-.1, .1), y, z + R(-.1, .1), R(-spd, spd), R(0, spd * .6), R(-spd, spd), R(life * .7, life * 1.3), s0, s1, c0, c1, a, 2.2, -.2); }
@@ -55,10 +60,12 @@ function label(text, follow, x, z, dur, cls) {
   document.body.appendChild(el); S.labels.push({ el, f: follow, x, z, t: dur, d: dur });
 }
 // impacto de bala conforme o material atingido
-const DEB = { wood: ['#8d6c45', '#a8763f'], brick: ['#a95a42', '#c27358'], concrete: ['#b9b4aa', '#8f8a80'], metal: ['#4a5058', '#7d838a'], sheet: ['#5b6168', '#2f6a45'], glass: ['#cfeaf6', '#9fd0e8'], chain: ['#8a8f94'], solid: ['#8a8480', '#6f6a66'] };
+const DEB = { wood: ['#8d6c45', '#a8763f'], brick: ['#a95a42', '#c27358'], concrete: ['#b9b4aa', '#8f8a80'], metal: ['#4a5058', '#7d838a'], sheet: ['#5b6168', '#2f6a45'], glass: ['#cfeaf6', '#9fd0e8'], rubber: ['#17171a', '#2a2a2e'], asphalt: ['#3a3c44', '#55575f'], tile: ['#b4aca0', '#8f887e'], chain: ['#8a8f94'], solid: ['#8a8480', '#6f6a66'] };
 // impacto de bala por material: lascas, poeira, faíscas e clarão, sempre voltando contra a direção do tiro
-const DUST = { wood: [[.55, .42, .28], [.42, .32, .2]], brick: [[.66, .42, .32], [.52, .34, .27]], concrete: [[.66, .64, .6], [.52, .5, .47]], solid: [[.62, .6, .56], [.5, .48, .45]] };
+const DUST = { asphalt: [[.36, .36, .39], [.26, .26, .29]], tile: [[.68, .65, .6], [.52, .5, .46]], wood: [[.55, .42, .28], [.42, .32, .2]], brick: [[.66, .42, .32], [.52, .34, .27]], concrete: [[.66, .64, .6], [.52, .5, .47]], solid: [[.62, .6, .56], [.5, .48, .45]] };
 const IMPACT = {
+  asphalt: { chips: 5, size: .05, up: 3.5, dust: 4, dustS: [.2, .9], sparks: 4 },
+  tile: { chips: 6, size: .06, up: 3.5, dust: 4, dustS: [.2, 1], sparks: 2 },
   wood: { chips: 6, size: .08, up: 3.5, dust: 4, dustS: [.25, .9], sparks: 0 },
   brick: { chips: 6, size: .09, up: 3, dust: 6, dustS: [.3, 1.4], sparks: 2 },
   concrete: { chips: 5, size: .08, up: 3, dust: 7, dustS: [.3, 1.6], sparks: 3 },
@@ -66,10 +73,11 @@ const IMPACT = {
   metal: { chips: 0, sparks: 16, flash: .55 },
   sheet: { chips: 0, sparks: 11, flash: .4 },
   chain: { chips: 0, sparks: 5, flash: .25 },
+  rubber: { chips: 3, size: .06, up: 3, sparks: 0 },
   glass: { chips: 12, size: .05, up: 4.5, sparks: 0, glint: 1 }
 };
-function impactFx(m, x, z, dx, dz) {
-  const I = IMPACT[m] || IMPACT.solid, deb = DEB[m] || DEB.solid, y = S.FY + R(.9, 1.4);
+function impactFx(m, x, z, dx, dz, y = S.FY + R(.9, 1.4)) {
+  const I = IMPACT[m] || IMPACT.solid, deb = DEB[m] || DEB.solid;
   for (let i = 0; i < I.chips; i++) particle('chunk', x, y, z, -dx * R(1.5, 5) + R(-1.8, 1.8), R(1, I.up), -dz * R(1.5, 5) + R(-1.8, 1.8), m === 'glass' ? glassChip : mat(pick(deb)), I.size);
   if (I.dust) { const [c0, c1] = DUST[m] || DUST.solid; for (let i = 0; i < I.dust; i++) SM.emit(x - dx * .2, y, z - dz * .2, -dx * R(.6, 2.2) + R(-.5, .5), R(.1, .8), -dz * R(.6, 2.2) + R(-.5, .5), R(.6, 1.1), I.dustS[0], I.dustS[1], c0, c1, .6, 2.2, -.2); }
   if (I.sparks) sparks(x, y, z, dx, dz, I.sparks);
@@ -80,16 +88,18 @@ function impactFx(m, x, z, dx, dz) {
 }
 // acerto em personagem: jato de sangue na direção do tiro, névoa, gotas e mancha no chão (infectado sangra escuro)
 const GORE = { red: [[.45, 0, 0], [.22, 0, 0]], dark: [[.22, .2, .04], [.1, .09, .02]] };
-function bloodFx(hx, y, hz, dx, dz, dark) {
+function bloodFx(hx, y, hz, dx, dz, dark, hy = 1.1, power = 1) {
+  y += hy - 1.1;   // altura do acerto (perna, barriga, peito, cabeça)
   sparkFx(hx, y + 1.1, hz, .55, dark ? 0xc8ff90 : 0xffc0a0);
   const [c0, c1] = dark ? GORE.dark : GORE.red;
-  for (let i = 0; i < 10; i++) particle('blood', hx, y + 1.1, hz, dx * R(1.5, 5) + R(-1.2, 1.2), R(.5, 3), dz * R(1.5, 5) + R(-1.2, 1.2));
+  for (let i = 0; i < 6 + power * 5; i++) particle('blood', hx, y + 1.1, hz, dx * R(1.5, 5) + R(-1.2, 1.2), R(.5, 3), dz * R(1.5, 5) + R(-1.2, 1.2), dark ? ICHOR : undefined);
   for (let i = 0; i < 5; i++) SM.emit(hx, y + 1.1, hz, dx * R(.8, 2.8) + R(-.5, .5), R(0, .6), dz * R(.8, 2.8) + R(-.5, .5), R(.35, .6), .3, R(.8, 1.3), c0, c1, .8, 3);
   for (let i = 0; i < 3; i++) SM.emit(hx, y + 1.1, hz, -dx * R(.5, 1.5) + R(-.4, .4), R(0, .4), -dz * R(.5, 1.5) + R(-.4, .4), R(.25, .4), .2, .6, c0, c1, .6, 3);
   FX.emit(hx, y + 1.1, hz, 0, 0, 0, .06, .35, .1, [1, .6, .5], c0, .9, 0, 0);
-  decal(hx + dx * R(.4, 1.6), hz + dz * R(.4, 1.6), R(.4, .9), true, dark ? scorchMats : bloodMats);
+  decal(hx + dx * R(.4, 1.6), hz + dz * R(.4, 1.6), R(.4, .9), true, dark ? ichorMats : bloodMats);
 }
 function explodeFx(x, z, r, sc) {
+  blastCars(x, z, r);
   FX.emit(x, S.FY + .8, z, 0, 0, 0, .14, r * 2.2 * sc, r * 2.8 * sc, C.white, C.fire0, 1);
   for (let i = 0; i < 30 * sc; i++) { const a = R(0, TAU), s = R(1.5, 7) * sc; FX.emit(x + R(-.3, .3), S.FY + R(.3, 1), z + R(-.3, .3), Math.sin(a) * s, R(1, 6), Math.cos(a) * s, R(.35, .85), R(.8, 1.5) * sc, R(2, 3.6) * sc, C.fire0, C.fire1, 1, 3.2, -1); }
   for (let i = 0; i < 36 * sc; i++) { const a = R(0, TAU), s = R(4, 13); FX.emit(x, S.FY + .8, z, Math.sin(a) * s, R(2, 9), Math.cos(a) * s, R(.5, 1.5), .16, .05, C.spark0, C.spark1, 1, .6, 10); }
@@ -123,8 +133,8 @@ function destroyFx(id, dx, dz) {
   else { puff(o.x, .8, o.z, 10, C.dust0, C.dust1, .8, 2.6, 1.4, .55, 2.2); crumbleSfx(o.m, dist, pv(o.x)); }
   S.shake = Math.min(1, S.shake + .12);
 }
-function openCacheFx(id, silent) { const o = S.obsMap.get(id); if (!o || !o.lid) return; const op = ASSETS.kit['survival/box-large-open']; if (op && o.lid.parent) { const L = o.meshes, n = kitFit(op, o.x, 0, o.z, 1, .78, .7, PI / 2, L); o.lid.parent.remove(o.lid); L.splice(L.indexOf(o.lid), 1); o.lid = n; } else { o.lid.position.y = .9; o.lid.rotation.z = .9; } o.ring.visible = false; o.open = true; if (!silent) puff(o.x, .7, o.z, 4, C.dust0, C.dust1, .3, 1, .7, .4, .8); }
-function addPickup(id, kind, x, z, y = 0) {
+// from: arma largada por quem morreu; voa da mão dele até o chão
+function addPickup(id, kind, x, z, y = 0, from = null) {
   const g = new THREE.Group(); const col = WD[kind] ? 0xffd36b : { ammo: 0xb7dc7a, med: 0xff7a7a, scrap: 0x9fc8e8, grenade: 0xc8e07a }[kind];
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .6, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.y = .03; g.add(ring);
   const item = new THREE.Group(); g.add(item);
@@ -135,7 +145,7 @@ function addPickup(id, kind, x, z, y = 0) {
   else if (kind === 'grenade') { for (const s of [-1, 1]) { const m = new THREE.Mesh(gGeo, mat('#3c4a2a')); m.position.set(s * .15, .14, 0); item.add(m); } }
   else if (kind === 'scrap') { add(0, .08, 0, .34, .1, .22, '#8a9096'); add(.08, .14, .05, .14, .08, .3, '#6c7278').rotation.y = .6; }
   else { add(0, .13, 0, .42, .26, .32, '#e8e4dc'); add(0, .27, 0, .3, .02, .08, '#c0392b'); add(0, .27, 0, .08, .02, .22, '#c0392b'); }
-  g.rotation.y = R(0, TAU); g.position.set(x, y, z); wAdd(g); S.pickMap.set(id, { g, ring, item, x, z, y, t: R(0, 6) });
+  g.rotation.y = R(0, TAU); g.position.set(x, y, z); wAdd(g); S.pickMap.set(id, { g, ring, item, x, z, y, t: R(0, 6), toss: from && { t: 0, x: from.x, z: from.z, r: R(-9, 9) } });
 }
 
-export { bloodFx, tracer, particle, decal, puff, muzzleFx, ringFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup };
+export { sparks, bloodFx, tracer, particle, decal, ICHOR, puff, muzzleFx, ringFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup };

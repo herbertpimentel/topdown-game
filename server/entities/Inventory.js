@@ -17,11 +17,11 @@ export class Inventory {
     const w = this.current, take = Math.min(WD[w.id].mag - w.mag, w.res); w.mag += take; if (w.res !== Infinity) w.res -= take;
   }
   addAmmoAll() { for (const w of this.slots) if (w.res !== Infinity) w.res += WD[w.id].mag * 2; }
-  // pega arma: se já tem, vira munição; senão entra no inventário (na ordem) e já fica na mão
-  addWeapon(id) {
+  // pega arma (ammo: munição que veio nela, quando foi largada por um inimigo): se já tem, vira munição; senão entra no inventário (na ordem) e já fica na mão
+  addWeapon(id, ammo = null) {
     const have = this.has(id);
-    if (have >= 0) { this.slots[have].res += WD[id].mag * 2; return; }
-    this.slots.push({ id, mag: WD[id].mag, res: WD[id].res }); this.slots.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+    if (have >= 0) { this.slots[have].res += ammo ? ammo.mag + ammo.res : WD[id].mag * 2; return; }
+    this.slots.push({ id, mag: ammo ? ammo.mag : WD[id].mag, res: ammo ? ammo.res : WD[id].res }); this.slots.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
     this.cur = this.has(id); this.reloadT = 0;
   }
 }

@@ -6,7 +6,7 @@ import { scene } from '../render/renderer.js';
 import { geoBox, planeGeo, mat } from '../render/materials.js';
 
 /* ---------- estado do mundo no cliente ---------- */
-S.world = new THREE.Group(); scene.add(S.world); S.doorList = []; S.fadeList = [];
+S.world = new THREE.Group(); scene.add(S.world); S.fadeList = []; S.decoMeshes = [];
 S.obsMap = new Map(); S.obsList = []; S.charMap = new Map(); S.pickMap = new Map(); S.fireMap = new Map(); S.gMap = new Map(); S.rMap = new Map();
 S.parts = []; S.rested = []; S.decals = []; S.grows = []; S.rings = []; S.tracers = []; S.labels = []; S.EXIT = { x: 0, z: -75 };
 S.myId = 0; S.myChar = 0; S.roster = []; let nameEls = new Map();

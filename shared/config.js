@@ -8,3 +8,6 @@ export const MAX_PLAYERS = 8;
 export const ZONES = [
   { n: 'Depósito', z0: 80, z1: 40 }, { n: 'Mercado', z0: 40, z1: 0 },
   { n: 'Garagem', z0: 0, z1: -40 }, { n: 'Doca de carga', z0: -40, z1: -80 }];
+
+// fogo amigo: quanto do dano da bala vale em quem é do mesmo lado (p = esquadrão, e = inimigos). 0 desliga.
+export const FRIENDLY_FIRE = { p: .5, e: 1 };

@@ -27,10 +27,11 @@ function splatTex(rgb, a, drops) {
 }
 const decalMat = t => new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .25, polygonOffset: true, polygonOffsetFactor: -2 });
 const bloodMats = [0, 1, 2, 3].map(() => decalMat(splatTex('105,6,6', .92, 14)));
+const ichorMats = [0, 1, 2].map(() => decalMat(splatTex('58,54,14', .9, 14)));   // sangue escuro dos infectados
 const grimeMats = [0, 1, 2].map(() => { const m = decalMat(splatTex('35,32,30', .12, 22)); m.roughness = .9; return m; });
 const puddleMats = [0, 1, 2].map(() => { const m = new THREE.MeshStandardMaterial({ map: splatTex('40,46,56', .32, 18), transparent: true, depthWrite: false, roughness: .04, metalness: .3, polygonOffset: true, polygonOffsetFactor: -2 }); return m; });
 const scorchMats = [0, 1].map(() => { const m = decalMat(splatTex('14,12,11', .85, 26)); m.roughness = 1; return m; });
 const rubbleMats = [0, 1].map(() => { const m = decalMat(splatTex('120,112,100', .8, 34)); m.roughness = 1; return m; });
 const glassChip = new THREE.MeshPhongMaterial({ color: 0xdff4ff, shininess: 120, specular: 0xffffff, transparent: true, opacity: .8 });
 
-export { floorTex, asphaltTex, bloodMats, grimeMats, puddleMats, scorchMats, rubbleMats, glassChip };
+export { floorTex, asphaltTex, bloodMats, ichorMats, grimeMats, puddleMats, scorchMats, rubbleMats, glassChip };

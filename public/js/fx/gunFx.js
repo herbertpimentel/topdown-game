@@ -55,10 +55,10 @@ export function flashFx(x, y, z, a, s = 1) {
   lay(f.flame, x, y + .01, z, a + Math.PI, 1.3 * s * R(.8, 1.25), .45 * s * R(.8, 1.2)); f.flame.rotation.set(-Math.PI / 2, a + Math.PI, 0); f.flame.visible = true; f.flame.material.opacity = 1;
 }
 // projétil: cabeça brilhante que viaja até o fim e deixa uma faixa de fumaça que abre e some
-export function boltFx(x1, z1, x2, z2, y, w = 1) {
+export function boltFx(x1, z1, x2, z2, y, w = 1, y2 = y) {
   const L = Math.hypot(x2 - x1, z2 - z1); if (L < .4) return;
   const b = ensure().bolt.next(), a = Math.atan2(x2 - x1, z2 - z1);
-  Object.assign(b, { x1, z1, dx: (x2 - x1) / L, dz: (z2 - z1) / L, L, y, w, a, d: 0, sp: 95, t: .75, life: .75 });
+  Object.assign(b, { x1, z1, dx: (x2 - x1) / L, dz: (z2 - z1) / L, L, y, sl: (y2 - y) / L, w, a, d: 0, sp: 95, t: .75, life: .75 });
   b.head.visible = b.trail.visible = true;
   b.trail.material.opacity = .32 * Math.min(1.4, w); b.trail.material.map.offset.y = Math.random();
 }
@@ -77,11 +77,11 @@ export function updateGunFx(dt) {
     if (b.t <= 0) continue; b.t -= dt;
     const was = b.d; b.d = Math.min(b.L, b.d + b.sp * dt);
     // cabeça: risco de 1,4 m que corre pelo caminho
-    if (b.d < b.L) { const hl = Math.min(1.4 * b.w, b.d), hx = b.x1 + b.dx * (b.d - hl), hz = b.z1 + b.dz * (b.d - hl); b.head.position.set(hx, b.y + .01, hz); b.head.rotation.set(-Math.PI / 2, b.a + Math.PI, 0); b.head.scale.set(.16 * b.w, hl, 1); }
+    if (b.d < b.L) { const hl = Math.min(1.4 * b.w, b.d), hx = b.x1 + b.dx * (b.d - hl), hz = b.z1 + b.dz * (b.d - hl); b.head.position.set(hx, b.y + b.sl * (b.d - hl) + .01, hz); b.head.rotation.set(-Math.PI / 2 + Math.atan(b.sl), b.a + Math.PI, 0); b.head.scale.set(.16 * b.w, hl * Math.hypot(1, b.sl), 1); }
     else b.head.visible = false;
     // fumaça: cobre do cano até a cabeça, abre e desbota
-    const age = 1 - b.t / b.life; b.trail.position.set(b.x1, b.y - .02, b.z1); b.trail.rotation.set(-Math.PI / 2, b.a + Math.PI, 0);
-    b.trail.scale.set((.12 + age * .55) * b.w, b.d, 1); b.trail.material.opacity = .3 * Math.min(1.4, b.w) * (1 - age) * (1 - age);
+    const age = 1 - b.t / b.life; b.trail.position.set(b.x1, b.y - .02, b.z1); b.trail.rotation.set(-Math.PI / 2 + Math.atan(b.sl), b.a + Math.PI, 0);
+    b.trail.scale.set((.12 + age * .55) * b.w, b.d * Math.hypot(1, b.sl), 1); b.trail.material.opacity = .3 * Math.min(1.4, b.w) * (1 - age) * (1 - age);
     if (b.t <= 0) b.head.visible = b.trail.visible = false;
   }
   for (const k of P.spark.a) {

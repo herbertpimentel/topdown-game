@@ -1,6 +1,7 @@
 // Base dos "brains" (comportamentos de IA). Um brain decide, a cada tick, para onde o personagem anda:
 // update(c, dt) devolve [mx, mz, velocidade]. Ações (atirar, granada, porta) vão pelos sistemas do jogo.
-import { rand, boxDist, turn } from '../../shared/math.js';
+import { boxDist, turn } from '../../shared/math.js';
+import { npcWeapon } from '../../shared/weapons.js';
 
 export class Brain {
   constructor(game) { this.game = game; }
@@ -19,7 +20,7 @@ export class Brain {
   // detecta quando não saiu do lugar e escolhe um desvio lateral
   unstick(c, mx, mz, dt, minMove, [d0, d1]) {
     const ai = c.ai; ai.chk = (ai.chk || 0) + dt;
-    if (ai.chk > .5) { if (Math.hypot(c.x - (ai.lx ?? c.x), c.z - (ai.lz ?? c.z)) < minMove && !(ai.detour > 0)) { const s = Math.random() < .5 ? -1 : 1; ai.ddx = -mz * s; ai.ddz = mx * s; ai.detour = rand(d0, d1); } ai.lx = c.x; ai.lz = c.z; ai.chk = 0; }
+    if (ai.chk > .5) { if (ai.lx !== undefined && Math.hypot(c.x - ai.lx, c.z - ai.lz) < minMove && !(ai.detour > 0)) { const R = c.mind ? c.mind.R : Math.random, s = R() < .5 ? -1 : 1; ai.ddx = -mz * s; ai.ddz = mx * s; ai.detour = d0 + R() * (d1 - d0); } ai.lx = c.x; ai.lz = c.z; ai.chk = 0; }
     if (ai.detour > 0) { ai.detour -= dt; return [ai.ddx, ai.ddz]; }
     return [mx, mz];
   }
@@ -29,8 +30,10 @@ export class Brain {
 export class HostileBrain extends Brain {
   update(e, dt) {
     const ai = e.ai; e.bark -= dt; if (ai.sup > 0) ai.sup -= dt;
-    if (e.rl > 0) { e.rl -= dt; if (e.rl <= 0) e.mag = 24; }
+    if (e.rl > 0) { e.rl -= dt; if (e.rl <= 0) e.mag = npcWeapon(e.weapon).mag; }
     if (ai.stun > 0) { ai.stun -= dt; e.crouch = false; return [0, 0]; }
+    if (e.down && e.inf && !e.crawl) return [0, 0];   // infectado derrubado: espera levantar (sem perna, rasteja)
+    if (e.stag > 0) return [0, 0];   // cambaleando contra a parede
     return this.think(e, dt);
   }
   think(e, dt) { return [0, 0]; }

@@ -1,23 +1,108 @@
 // Vida e dano: personagens (ferir, queimar, morrer) e props destrutíveis (material, explosão em cadeia, carcaça).
 import { rand, round2 as r2 } from '../../shared/math.js';
-import { collide } from '../../shared/physics.js';
+import { collide, passable } from '../../shared/physics.js';
+import { rayBox, boxDist } from '../../shared/math.js';
+import { ZONE_MUL, ZONE_ID, VEST, HELMET, LIMP, DOWN, KNOCK, SEVER, LEG_BITS, sideX, limbAt, limbHp, closeBlast } from '../../shared/wounds.js';
 import { dmgMul } from '../../shared/materials.js';
 import { propType } from '../../shared/props.js';
 import { LOOT, rollLoot } from '../../shared/items.js';
 import { propRow } from '../net/Protocol.js';
+
+// tabela de queda (DOWN) de cada tipo de personagem
+const downKind = c => c.kind === 'enemy' ? 'gunman' : c.kind;
 
 export class DamageSystem {
   constructor(game) { this.game = game; }
   get W() { return this.game.world; }
 
   /* ---------- personagens ---------- */
-  hurt(c, dmg, dx, dz, src, hx, hz, knock = .05, force = 2.5) {
+  // hit (opcional, só balas): { zone, h (altura do acerto), wd, dist }. Sem hit o dano é "bruto" (explosão, golpe, mordida).
+  hurt(c, dmg, dx, dz, src, hx, hz, knock = .05, force = 2.5, hit = null) {
     if (c.god || c.dead || (c.kind === 'player' && c.roll > 0)) return;   // rolando = invulnerável
-    c.hp -= dmg; if (c.team === 'e') this.game.awareness.alert(c);
+    const zone = hit ? hit.zone : null, raw = dmg; let armor = 0, limb = -1;
+    if (zone) {
+      limb = limbAt(zone, sideX(c, hx, hz)); const arm = limb === 1 || limb === 2;   // bala de lado no tronco pega o braço: fere menos e o colete não cobre
+      // capacete: segura o primeiro tiro na cabeça e é arrancado; arma que perfura ainda fere
+      if (zone === 'head' && c.helmet) {
+        c.helmet = 0; armor = 1; limb = -1; dmg = hit.wd && hit.wd.pierce > 1 ? dmg * HELMET.pierceMul : Math.min(HELMET.max, dmg * HELMET.mul);
+        this.W.emit('hm', c.id, r2(dx), r2(dz)); if (c.team === 'e') c.ai.stun = Math.max(c.ai.stun || 0, HELMET.stun);
+      } else dmg *= arm ? SEVER.armMul : ZONE_MUL[zone];
+      // colete: o peito só leva um tranco e solta faísca, até o colete ceder
+      if (c.vest > 0 && !arm && VEST.zones.includes(zone)) { const ab = dmg * VEST.absorb; c.vest -= ab; dmg -= ab; armor = c.vest > 0 ? 1 : 2; knock *= .6; }
+      // perna: manca (e não corre) até se recuperar
+      if (zone === 'legs') { if (!c.leg) c.legSide = limb === 3 ? -1 : 1; c.leg = Math.min(1, (c.leg || 0) + LIMP.perHit); }
+      if (hit.wd) { const k = closeBlast(hit.wd, hit.dist); force *= k; knock *= k; }
+    }
+    dmg = Math.max(1, Math.round(dmg)); const before = c.hp;
+    c.hp -= dmg; if (c.team === 'e') this.game.awareness.alert(c, !!src && src.team === 'e', src);
     c.x += dx * knock; c.z += dz * knock; collide(c, c.r, this.W.obs);
-    this.W.emit('h', c.id, r2(hx), r2(hz), r2(dx), r2(dz), src ? src.id : 0, Math.round(dmg));
-    this.pauseRegen(c);
-    if (c.hp <= 0) this.kill(c, dx, dz, src, force);
+    this.W.emit('h', c.id, r2(hx), r2(hz), r2(dx), r2(dz), src ? src.id : 0, dmg, zone ? ZONE_ID[zone] : -1, r2(hit ? hit.h : 1.1), armor, r2(force));
+    this.pauseRegen(c); c.lastSrc = src; c.lastZone = zone;
+    if (c.hp <= 0) {
+      if (this.canGoDown(c, zone, dmg - before, force)) this.goDown(c, dx, dz, src, false, force);
+      else this.kill(c, dx, dz, src, force);
+    } else if (c.kind === 'civ' && !c.down) this.goDown(c, dx, dz, src, true);   // civil atingido cai e rasteja
+    else this.wallStagger(c, dx, dz, dmg, force);
+    if (limb >= 0) { c.lim[limb] += raw; if (c.lim[limb] >= limbHp(limb) * (c.dead ? SEVER.dead : 1)) this.sever(c, limb, dx, dz, src, force, raw > 60); }
+  }
+
+  /* ---------- desmembramento (regras em shared/wounds.js) ---------- */
+  // high: arranca na raiz (ombro, quadril); senão no cotovelo ou joelho
+  sever(c, i, dx, dz, src, force = 3, high = false) {
+    const bit = 1 << i; if (c.gone & bit || c.god) return false;
+    if (!c.dead && (c.team !== 'e' || i === 0)) return false;
+    c.gone |= bit; this.W.emit('gb', c.id, i, high ? 1 : 0, r2(dx), r2(dz), r2(force)); if (c.dead) return true;
+    if (bit & LEG_BITS) {
+      c.knock = 0; c.leg = 1;
+      if (c.inf) { c.down = c.crawl = true; c.ai.stun = .7; } else if (!c.down) this.goDown(c, dx, dz, src, true, force); else c.bleed = DOWN.gunman.bleed;
+    } else if (!c.inf) {
+      this.game.loot.dropWeapon(c, dx, dz); c.disarmed = true; c.rl = 0; c.bleed = Math.max(c.bleed, SEVER.bleed); c.ai.stun = .5; this.game.bark(c, 'Meu braço!', 0);
+    }
+    return true;
+  }
+  // escopeta colada que matou: leva junto o que estava na mira
+  tear(c, zone, dx, dz, force) {
+    const side = Math.random() < .5 ? 0 : 1, first = zone === 'head' ? 0 : zone === 'legs' ? 3 + side : 1 + side;
+    this.sever(c, first, dx, dz, null, force, true); if (Math.random() < .35) this.sever(c, zone === 'legs' ? 4 - side : 1 + (1 - side), dx, dz, null, force);
+  }
+  // explosão: quem morre perto do centro se despedaça; quem sobrevive pode perder uma perna
+  blastLimbs(c, dmg, dx, dz) {
+    if (c.god || (c.kind === 'player' && c.roll > 0)) return;
+    if (!c.dead) { if (dmg > 55 && Math.random() < .3) this.sever(c, 3 + (Math.random() * 2 | 0), dx, dz, null, 7, true); return; }
+    let n = dmg > 105 ? 3 : dmg > 70 ? 2 : dmg > 45 ? 1 : 0;
+    for (const i of [0, 1, 2, 3, 4].sort(() => Math.random() - .5)) if (n > 0 && this.sever(c, i, dx, dz, null, 8, Math.random() < .6)) n--;
+  }
+  // ferido demais para ficar de pé, mas ainda não morto: cabeça, explosão e escopeta colada matam na hora
+  canGoDown(c, zone, overkill, force) {
+    const D = DOWN[downKind(c)]; if (!D || (c.down && !(c.knock > 0)) || c.inf) return false;
+    if (zone === 'head' || overkill > DOWN.maxOverkill || force >= DOWN.maxForce) return false;
+    return c.forceDown || Math.random() < D.chance;   // forceDown: boneco de teste (DEV)
+  }
+  goDown(c, dx, dz, src, keepHp = false, force = 3) {
+    const D = DOWN[downKind(c)]; c.down = true; c.knock = 0; c.hp = keepHp ? Math.min(c.hp, D.hp) : D.hp; c.bleed = D.bleed;
+    c.crouch = false; c.sprint = false; c.roll = 0; c.slide = 0; c.vault = null; c.ai.stun = 0;
+    c.x += dx * .35; c.z += dz * .35; collide(c, c.r, this.W.obs);
+    this.W.emit('dn', c.id, r2(dx), r2(dz), src ? src.id : 0, r2(force));
+    if (c.kind === 'player') { const p = this.game.players.get(c.pid); if (p) this.game.toastAll(`${p.name} está caído: E perto dele para levantar`, p); }
+    else if (c.kind === 'ally') this.game.bark(c, 'Fui atingido!', 0);
+    else if (c.kind === 'civ') this.game.bark(c, 'Socorro!', 0);
+  }
+  // arremessado vivo: voa, cai de costas e (se não estiver gravemente ferido) levanta depois de uns segundos
+  knockdown(c, dx, dz, src, force) {
+    if (c.dead || c.god || c.kind === 'player') return;
+    c.fly = { vx: dx * force, vz: dz * force, spin: 0 }; if (c.bleed > 0 || c.crawl) { this.W.emit('dn', c.id, r2(dx), r2(dz), src ? src.id : 0, r2(force)); return; }
+    c.down = true; c.knock = rand(...KNOCK.t); c.crouch = false; c.stag = 0; c.ai.stun = 0;
+    this.W.emit('dn', c.id, r2(dx), r2(dz), src ? src.id : 0, r2(force));
+  }
+  revive(c, hp) { c.down = false; c.knock = 0; c.hp = hp; c.bleed = 0; c.leg = Math.max(c.leg || 0, .5); this.W.emit('up', c.id); }
+  // empurrado contra a parede: cambaleia, se apoia nela e perde alguns instantes
+  wallStagger(c, dx, dz, dmg, force) {
+    if (c.down || (force < 5 && dmg < 30)) return;
+    for (const o of this.W.obs) {
+      if (passable(o) || o.h < (c.y || 0) + 1.2 || (o.y0 || 0) > (c.y || 0) + .5) continue;
+      const t = rayBox(c.x, c.z, dx, dz, o); if (t > .95) continue;
+      c.stag = .9; this.W.emit('wl', c.id, r2(c.x + dx * t), r2(c.z + dz * t)); return;
+    }
   }
   burn(c, d) {
     if (c.dead || c.team === 'n' || (c.kind === 'player' && c.roll > 0)) return;
@@ -28,11 +113,12 @@ export class DamageSystem {
   }
   pauseRegen(c) { if (c.kind === 'player') { const p = this.game.players.get(c.pid); if (p) p.regenT = 4; } }
   kill(c, dx, dz, src, force) {
-    const W = this.W; c.dead = true; c.fly = { vx: dx * force, vz: dz * force, spin: rand(-1, 1) * force * .8 };   // ragdoll simples
-    W.emit('k', c.id, r2(dx), r2(dz), r2(force), src ? src.id : 0);
+    const W = this.W, wasDown = c.down ? 1 : 0; c.dead = true; c.down = false; c.bleed = 0; c.byNpc = !!src && src.team === 'e';
+    c.fly = { vx: dx * force, vz: dz * force, spin: rand(-1, 1) * force * .8 };   // o servidor só desliza o corpo; o ragdoll é do cliente
+    W.emit('k', c.id, r2(dx), r2(dz), r2(force), src ? src.id : 0, c.lastZone ? ZONE_ID[c.lastZone] : -1, wasDown);
     if (c.team === 'e') {
-      W.kills++; if (src && src.kind === 'player') { const p = this.game.players.get(src.pid); if (p) p.kills++; }
-      this.game.loot.spawn(rollLoot(LOOT.enemyDrop), c.x, c.z);
+      if (!c.byNpc) W.kills++; if (src && src.kind === 'player') { const p = this.game.players.get(src.pid); if (p) p.kills++; }
+      this.game.loot.dropWeapon(c, dx, dz); this.game.loot.spawn(rollLoot(LOOT.enemyDrop), c.x, c.z);
     } else if (c.kind === 'ally') this.game.toastAll('Aliado abatido');
     if (c.kind === 'player') { const p = this.game.players.get(c.pid); if (p) { p.respawn = 8; this.game.toastAll(`${p.name} caiu`, p); } }
   }
@@ -46,11 +132,12 @@ export class DamageSystem {
   }
   destroyProp(o, dx = 0, dz = 0) {
     const W = this.W, T = propType(o); if (o.dead) return; o.dead = true; W.removeProp(o);
-    W.emit('d', o.id, r2(dx), r2(dz)); this.game.awareness.noise(o.x, o.z, 14);
+    W.emit('d', o.id, r2(dx), r2(dz)); this.game.awareness.noise(o.x, o.z, 14, null, 'impacto');
     this.game.fire.detach(o, T.leavesWreck);
+    for (const q of [...W.obs]) if (q.t === 'furniture' && q.y0 > .5 && Math.abs(q.y0 - o.h) < .15 && boxDist(o, q.x, q.z) === 0) this.destroyProp(q, dx, dz);   // o que estava em cima cai junto (caixa registradora)
     if (T.explosive) W.later(T.explosive.delay, () => {
       const e = T.explosive; this.game.explosions.explode(o.x, o.z, e.r, e.dmg, null, e.scale);
-      if (T.leavesWreck) { const wr = { id: W.ids.prop++, x: o.x, z: o.z, w: o.w * .95, d: o.d * .95, h: .9, t: 'wreck', hp: Infinity, vs: o.vs, y0: 0 }; W.obs.push(wr); W.emit('o+', propRow(wr)); }
+      if (T.leavesWreck) { const wr = { id: W.ids.prop++, x: o.x, z: o.z, w: o.w * .95, d: o.d * .95, h: .9, t: 'wreck', hp: Infinity, vs: o.vs, y0: 0, rot: o.rot, model: o.model }; W.obs.push(wr); W.emit('o+', propRow(wr)); }
       if (T.fireOnDestroy) this.game.fire.add(o.x, o.z, T.fireOnDestroy.t, T.fireOnDestroy.s);
     });
   }

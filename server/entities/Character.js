@@ -10,8 +10,14 @@ export class Character {
     this.x = x; this.z = z; this.y = 0; this.vy = 0; this.ang = 0; this.r = .42;
     // Health
     this.hp = hp; this.max = hp; this.dead = false;
+    // ferimentos (shared/wounds.js): caído, sangrando, mancando, colete, cambaleando
+    this.down = false; this.bleed = 0; this.leg = 0; this.legSide = 1; this.vest = 0; this.stag = 0;
+    this.helmet = null;   // null = não usa; 1 = na cabeça; 0 = um tiro arrancou
+    this.gone = 0; this.lim = [0, 0, 0, 0, 0];   // membros arrancados (bits, ver LIMBS) e dano acumulado em cada um
+    this.crawl = false; this.disarmed = false;   // infectado sem perna rasteja; soldado sem braço perde a arma
+    this.knock = 0;       // derrubado sem ferimento grave (escopeta de perto): levanta quando zera
     // Arma (NPCs: pente e recarga; jogadores usam o inventário da sessão)
-    this.cd = 0; this.mag = 24; this.rl = 0;
+    this.cd = 0; this.mag = 24; this.rl = 0; this.weapon = null;   // weapon: arma do inimigo (ver npcWeapon em shared/weapons.js); cai no chão quando ele morre
     // estado de ação e fala
     this.bark = 0; this.roll = 0; this.rollCd = 0; this.act = 0; this.actT = 0;
     // memória da IA (cada brain guarda o que precisa aqui)
@@ -19,7 +25,8 @@ export class Character {
     this.brain = null;   // ver server/ai
   }
   get alive() { return !this.dead; }
-  // pode atingir o outro? (não acerta o próprio time nem civis)
-  isHostileTo(o) { return o !== this && o.team !== this.team && o.team !== TEAM.NEUTRAL; }
+  // lado na briga: infectado e soldado são do time inimigo ('e'), mas também inimigos entre si
+  get faction() { return this.inf ? 'z' : this.team === TEAM.ENEMY ? this.side || this.team : this.team; }   // side: facção do arquétipo (shared/npcs.js)
+  isHostileTo(o) { return o !== this && o.faction !== this.faction && o.team !== TEAM.NEUTRAL; }
   distTo(o) { return Math.hypot(o.x - this.x, o.z - this.z); }
 }

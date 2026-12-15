@@ -1,13 +1,24 @@
 // Interactable: o que o jogador faz com E. Cada interação é um objeto com find() e use(),
-// testadas em ordem de prioridade. Para criar uma nova, basta adicionar outra na lista INTERACTIONS.
-import { rand, pick, boxDist } from '../../shared/math.js';
-import { TAU } from '../../shared/math.js';
-import { LOOT, rollLoot } from '../../shared/items.js';
+// testadas em ordem de prioridade.
+// Gente vem primeiro; tudo o que ABRE (porta, carro, móvel) é uma interação só, descrita em shared/interactables.js.
+import { boxDist } from '../../shared/math.js';
+import { los } from '../../shared/physics.js';
+import { rollContainer } from '../../shared/items.js';
+import { REVIVE_HP } from '../../shared/wounds.js';
+import { findPart, partBox, isOpen, defOf, defId } from '../../shared/interactables.js';
+
+// ao alcance e sem parede no meio
+const near = (g, c, o, r) => Math.hypot(o.x - c.x, o.z - c.z) < r && los(c.x, c.z, o.x, o.z, g.world.obs, c.y || 0, o.y || 0);
 
 const INTERACTIONS = [
+  { // levantar quem está caído (colega, aliado ou civil ferido)
+    name: 'revive',
+    find: (g, c) => g.world.chars.find(o => o !== c && o.down && !o.dead && o.team !== 'e' && near(g, c, o, 1.9)),
+    use(g, p, o) { g.damage.revive(o, REVIVE_HP); g.bark(o, 'Valeu!', 0); p.toast('Levantou o ferido'); }
+  },
   { // abate silencioso: inimigo desprevenido ao alcance (não faz barulho)
     name: 'takedown',
-    find: (g, c) => g.world.chars.find(e => e.team === 'e' && !e.dead && e.ai.idle && Math.hypot(e.x - c.x, e.z - c.z) < 2.1),
+    find: (g, c) => g.world.chars.find(e => e.team === 'e' && !e.dead && e.ai.idle && near(g, c, e, 2.1)),
     use(g, p, e) {
       const c = p.char, dx = (e.x - c.x) || .01, dz = e.z - c.z, d = Math.hypot(dx, dz); c.ang = Math.atan2(dx, dz);
       g.world.emit('tk', c.id, e.id); g.damage.kill(e, dx / d, dz / d, c, 1.2);
@@ -15,45 +26,46 @@ const INTERACTIONS = [
   },
   { // recrutar civil: vira aliado que segue e atira
     name: 'recruit',
-    find: (g, c) => g.world.chars.find(n => n.team === 'n' && !n.dead && Math.hypot(n.x - c.x, n.z - c.z) < 2.4),
+    find: (g, c) => g.world.chars.find(n => n.team === 'n' && !n.dead && !n.down && near(g, c, n, 2.4)),
     use(g, p, n) { g.makeAlly(n, p); g.bark(n, 'Tô contigo!', 0); p.toast('Aliado recrutado'); }
   },
-  { // baú de suprimentos: espalha itens em volta
-    name: 'cache',
-    find: (g, c) => g.world.caches.find(k => !k.open && Math.hypot(k.x - c.x, k.z - c.z) < 1.9),
-    use(g, p, k) {
-      k.open = true; g.world.emit('c', k.id);
-      const n = 2 + (Math.random() * 3 | 0);
-      for (let i = 0; i < n; i++) {
-        let kind = rollLoot(LOOT.cache); if (kind === 'weapon') kind = pick(LOOT.cacheWeapons);
-        const a = rand(0, TAU); g.loot.spawn(kind, k.x + Math.sin(a) * 1.1, k.z + Math.cos(a) * 1.1);
-      }
-      p.toast('Suprimentos encontrados');
-    }
-  },
-  { // porta mais próxima: abre ou fecha
-    name: 'door',
-    find(g, c) {
-      let door = null, bd = 1.6;
-      for (const o of g.world.obs) if (o.t === 'door' && !o.dead && Math.abs(c.y) < 1) { const d = boxDist(o, c.x, c.z); if (d < bd) { bd = d; door = o; } }
-      return door;
-    },
-    use(g, p, o) { g.interaction.setDoor(o, !o.open); }
+  { // objeto que abre: porta, carro, móvel, caixa registradora... (dados em shared/interactables.js)
+    name: k => defId(k.o),
+    find: (g, c) => findPart(c, g.world.obs),
+    use: (g, p, k) => g.interaction.setPart(k.o, k.i, !isOpen(k.o, k.i), { by: p, at: k })
   }
 ];
+
+// Efeitos de abrir uma parte: does: { nome: parâmetro } em shared/interactables.js. Para uma parte fazer algo novo, adicione
+// aqui a função e use o nome nos dados. x = { g, p (jogador ou null), o (prop), part, at (ponto da parte) }
+export const EFFECTS = {
+  // saqueia uma vez só; o prefab pode trocar a tabela (opção loot)
+  loot(x, table) {
+    const { g, p, o, part } = x, bit = 1 << defOf(o).parts.indexOf(part); if (!p || o.got & bit) return; o.got |= bit;
+    const L = o.loot === undefined ? table : typeof o.loot === 'object' ? o.loot[part.id] ?? table : o.loot, items = L ? rollContainer(L) : [];
+    g.loot.spill(items, x.at, p.char); if (!items.length) p.toast('Vazio');
+  },
+  noise(x, r) { x.g.awareness.noise(x.at.x, x.at.z, r, null, 'impacto'); },
+  event(x, name) { x.g.ai.encounters.fire(name, { x: x.at.x, z: x.at.z }); }   // gatilho { event: nome } de um encontro
+};
 
 export class InteractionSystem {
   constructor(game) { this.game = game; }
   interact(p) {
     const c = p.char; c.act = 3; c.actT = .4;
-    for (const it of INTERACTIONS) { const target = it.find(this.game, c); if (target) { it.use(this.game, p, target); return it.name; } }
+    for (const it of INTERACTIONS) { const target = it.find(this.game, c); if (target) { const name = it.name.call ? it.name(target) : it.name; it.use(this.game, p, target); this.game.ai.encounters.fire('interact', { name, x: target.x, z: target.z }); return name; } }
     return null;
   }
-  // abre/fecha porta (não fecha em cima de alguém); arrombar faz barulho
-  setDoor(o, open, kicked = false) {
-    const W = this.game.world;
-    if (o.open === open || o.dead) return false;
-    if (!open && W.chars.some(c => !c.dead && boxDist(o, c.x, c.z) < c.r + .05)) return false;
-    o.open = open; W.emit('dr', o.id, open ? 1 : 0, kicked ? 1 : 0); if (kicked) this.game.awareness.noise(o.x, o.z, 12); return true;
+  // abre ou fecha uma parte de um prop. by: jogador que abriu; at: ponto da parte; kicked: arrombada (faz barulho)
+  setPart(o, i, open, { by = null, at = null, kicked = false } = {}) {
+    const W = this.game.world, part = defOf(o).parts[i];
+    if (o.dead || isOpen(o, i) === open) return false;
+    if (part.pass && !open && W.chars.some(c => !c.dead && boxDist(o, c.x, c.z) < c.r + .05)) return false;   // não fecha em cima de alguém
+    o.on = open ? o.on | 1 << i : o.on & ~(1 << i); if (part.pass) o.open = open;
+    W.emit('dr', o.id, i, open ? 1 : 0, kicked ? 1 : 0); if (kicked) this.game.awareness.noise(o.x, o.z, 12, null, 'porta');
+    if (open && part.does) { const x = { g: this.game, p: by, o, part, at: at || partBox(o, part) }; for (const [k, v] of Object.entries(part.does)) EFFECTS[k](x, v); }
+    return true;
   }
+  // porta de passagem (IA, chute)
+  setDoor(o, open, kicked = false) { return this.setPart(o, 0, open, { kicked }); }
 }

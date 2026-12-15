@@ -6,6 +6,7 @@ import { $ } from '../core/util.js';
 import { camera } from '../render/renderer.js';
 import { nameEls } from '../world/worldState.js';
 import { view, teamKills } from '../net/net.js';
+import { roofed } from '../world/roofs.js';
 
 /* ---------- hud ---------- */
 const ecg = $('ecg'), ex = ecg.getContext('2d'); ecg.width = 192; ecg.height = 52; const ecgBuf = new Array(96).fill(0); let ecgPh = 0, ecgAcc = 0;
@@ -33,8 +34,9 @@ function hud(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   for (let i = S.labels.length - 1; i >= 0; i--) {
     const L = S.labels[i]; L.t -= dt; if (L.t <= 0 || (L.f && L.f.dead)) { L.el.remove(); S.labels.splice(i, 1); continue; }
-    L.el.style.visibility = L.f && L.f.seen === false ? 'hidden' : 'visible';
-    const x = L.f ? L.f.x : L.x, z = L.f ? L.f.z : L.z, p = toScreen(x, 2.2 + (1 - L.t / L.d) * .6, z); L.el.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; L.el.style.opacity = Math.min(1, L.t / .3);
+    const x = L.f ? L.f.x : L.x, z = L.f ? L.f.z : L.z, ally = L.f && L.f.kind === 0;
+    L.el.style.visibility = !ally && (L.f && L.f.seen === false || roofed(x, L.f ? (L.f.y || 0) + 1 : 1, z)) ? 'hidden' : 'visible';   // telhado fechado também cala o balão
+    const p = toScreen(x, 2.2 + (1 - L.t / L.d) * .6, z); L.el.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; L.el.style.opacity = Math.min(1, L.t / .3);
   }
   for (const el of nameEls.values()) { const c = S.charMap.get(el.cid); if (!c || c.dead) { el.style.display = 'none'; continue; } el.style.display = 'block'; const p = toScreen(c.x, 1.9, c.z); el.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
 }

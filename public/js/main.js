@@ -24,8 +24,9 @@ import './world/visibility.js';
 import './characters/interpolation.js';
 import './fx/fxUpdate.js';
 import './input/grenadeArc.js';
+import './ui/aiDebug.js';
 import { gunSfx, dryFire } from './audio/sfx.js';
-import { WD, ORDER, ZONES, stepPlayer, angDiff, isLow, boxDist, groundAt } from '/shared/core.js';
+import { WD, ORDER, ZONES, stepPlayer, angDiff, muzzleY, isLow, boxDist, groundAt } from '/shared/core.js';
 import { $, R, isTouch } from './core/util.js';
 import { renderer, scene, camera } from './render/renderer.js';
 import { sun, SUN_DIR, spot, mates, aura, pf, ef, xf } from './render/lights.js';
@@ -45,6 +46,7 @@ import { updateFeet, updateVis, applyVis } from './world/visibility.js';
 import { interpChars } from './characters/interpolation.js';
 import { updateFx } from './fx/fxUpdate.js';
 import { drawArc, nearInteract } from './input/grenadeArc.js';
+import { aimTrace, aimInput, aimLabel } from './input/aim.js';
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -66,11 +68,13 @@ function frame(now) {
     const sprint = keys.ShiftLeft || keys.ShiftRight || padSprint || (joy.L && Math.hypot(joy.L.dx, joy.L.dy) > .97);
     if (joy.R) { const m = Math.hypot(joy.R.dx, joy.R.dy); if (m > .15) S.aimAng = Math.atan2(joy.R.dx, joy.R.dy); }
     if (touchFire !== null || S.fireTap) firing = true;
-    const px = pred.x + vOff.x, pz = pred.z + vOff.z;
+    const px = pred.x + vOff.x, pz = pred.z + vOff.z; let aimAt = null; if (mode !== 'mouse') { S.aimC = null; S.aimH = undefined; S.aimDist = 7; }
     if (mode === 'mouse') {
       aimPlane.constant = -((pred.y || 0) + 1.2); floorPlane.constant = -(pred.y || 0); ndc.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
       if (ray.ray.intersectPlane(aimPlane, hit3)) { S.aimAng = Math.atan2(hit3.x - px, hit3.z - pz); S.aimDist = Math.hypot(hit3.x - px, hit3.z - pz); }
       if (ray.ray.intersectPlane(floorPlane, hit3)) { aimPt.x = hit3.x; aimPt.z = hit3.z; aimPt.ok = true; }
+      // corpo ou cenário sob o cursor: vira para o ponto exato (no plano do peito, a mira na perna sairia meio metro ao lado)
+      aimAt = aimTrace(ray.ray, pred.y || 0); if (aimAt) { const d = Math.hypot(aimAt.x - px, aimAt.z - pz); if (d > .5) { S.aimAng = Math.atan2(aimAt.x - px, aimAt.z - pz); S.aimDist = d; } }
       if (mouse.down) firing = true;
     }
     const m = Math.hypot(mv.x, mv.z); if (m > 1) { mv.x /= m; mv.z /= m; } lastMv.x = mv.x; lastMv.z = mv.z;
@@ -80,7 +84,7 @@ function frame(now) {
     // padrão de twin-stick: o corpo olha para a mira; correndo (sem atirar), vira para onde está indo
     const runFace = sprint && Math.hypot(mv.x, mv.z) > .3 && !firing && !gAim && pred.sta > 0 && !pred.ex;
     S.faceAng = runFace ? S.faceAng + Math.max(-rdt * 14, Math.min(rdt * 14, angDiff(Math.atan2(mv.x, mv.z), S.faceAng))) : S.aimAng;
-    const inp = { s: ++S.seq, dt: rdt, mx: mv.x, mz: mv.z, a: S.faceAng, f: firing && alive, r: S.rollReq && alive, c: S.crouch && alive, sp: !!sprint && alive, sl: S.slideReq && alive };
+    const inp = { s: ++S.seq, dt: rdt, ...aimInput(aimAt, S.aimDist), mx: mv.x, mz: mv.z, a: S.faceAng, f: firing && alive, r: S.rollReq && alive, c: S.crouch && alive, sp: !!sprint && alive, sl: S.slideReq && alive };
     S.rollReq = false; S.fireTap = false; S.slideReq = false;
     if (alive) { stepPlayer(pred, inp, rdt, S.obsList); if (pred.sprint) S.stress += rdt * 5; S.pending.push(inp); if (S.pending.length > 120) S.pending.shift(); }
     sock.emit('in', inp);
@@ -95,7 +99,7 @@ function frame(now) {
         while (S.localCd <= 0) {
           if (wd.semi) S.semiLock = true;
           S.localCd += wd.rate; S.lastShot = now; const s = Math.sin(S.aimAng), co = Math.cos(S.aimAng), mx2 = pred.x + .1 * co + (.2 + wd.len) * s, mz2 = pred.z - .1 * s + (.2 + wd.len) * co;
-          muzzleFx(mx2, mz2, S.aimAng, wd.fx || 1); if (!wd.rocket) casingFx(pred.x, pred.z, S.aimAng, wd.shell); pf.position.set(mx2, 1.3, mz2); pf.intensity = 30 * (wd.fx || 1);
+          S.FY = (pred.y || 0) + (pred.down ? muzzleY(pred) - 1.2 : 0); muzzleFx(mx2, mz2, S.aimAng, wd.fx || 1); if (!wd.rocket) casingFx(pred.x, pred.z, S.aimAng, wd.shell); pf.position.set(mx2, S.FY + 1.3, mz2); S.FY = 0; pf.intensity = 30 * (wd.fx || 1);
           gunSfx(ORDER[w[0]], 0, 0); S.shake = Math.min(1, S.shake + wd.shake); camKick.x -= s * wd.kick * 3; camKick.z -= co * wd.kick * 3; S.stress += 2; S.recoil = Math.min(.25, S.recoil + .06 + wd.kick * .3);
           if (noiseT <= 0) { noiseT = .45; ringFx(pred.x, pred.z, wd.noise || 16, .12, 0xffffff, .6); }
           if (wd.semi) break;
@@ -110,7 +114,7 @@ function frame(now) {
     const mine = S.charMap.get(S.myChar);
     if (mine && alive) {
       mine.x = pred.x + vOff.x; mine.z = pred.z + vOff.z; mine.ang = S.faceAng; const peek = now - S.lastShot < 500, cov = S.crouch && !peek && S.obsList.some(o => isLow(o, pred.y || 0) && boxDist(o, pred.x, pred.z) < .9);
-      mine.flags = (pred.roll > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.roll > 0) ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0);
+      mine.flags = (mine.srvFlags & (512 | 1024 | 2048 | 4096)) | (pred.roll > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.roll > 0) ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0);
       mine.y = pred.y || 0; mine.floorY = groundAt(mine.x, mine.z, mine.y, S.obsList); if (firing && !gAim && S.me && S.me[10] < 0) mine.shotT = .15;
       if (pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
     }
@@ -140,6 +144,7 @@ function frame(now) {
     const alerted = S.snaps.length && [...S.snaps[S.snaps.length - 1].cm.values()].some(a => a[6] === 1 && !(a[5] & 5));
     const target = 72 + Math.min(70, S.stress) + (100 - (S.me ? S.me[7] : 100)) * .4 + (alerted ? 12 : 0); S.bpm += (target - S.bpm) * Math.min(1, rdt * .8); S.bpm = Math.max(55, Math.min(190, S.bpm));
     const xh = $('xh'); xh.style.display = 'block'; const p = mode === 'mouse' ? [mouse.x, mouse.y] : toScreen(view.x + s * 6, 1.2, view.z + co * 6); xh.style.left = p[0] + 'px'; xh.style.top = p[1] + 'px';
+    const xz = $('xz'), zt = aimLabel(); xz.style.display = zt ? 'block' : 'none'; if (zt) { xz.textContent = zt[0]; xz.className = zt[1]; xz.style.left = p[0] + 'px'; xz.style.top = p[1] + 'px'; }
     const n = alive ? nearInteract() : null, tip = $('tip');
     if (n) { const q = toScreen(n.x, (n.y ?? 2), n.z); tip.style.display = 'block'; tip.style.left = q[0] + 'px'; tip.style.top = q[1] + 'px'; tip.textContent = isTouch ? (n.touch ? n.touch + ' · ' : '') + n.t : (mode === 'pad' ? (n.pad || 'A') + ' · ' : (n.key || 'E') + ' · ') + n.t; } else tip.style.display = 'none';
     $('bRec').style.display = n && !n.key ? 'block' : 'none'; if (n) $('bRec').textContent = n.t;
@@ -169,4 +174,4 @@ $('go').onclick = () => {
   initAudio(); $('start').style.display = 'none'; $('net').textContent = 'Conectando…'; $('net').style.display = 'block';
   if (sock.connected) sock.emit('join', S.myName); else sock.connect();
 };
-window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock, renderer };
+window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock, renderer, toScreen };

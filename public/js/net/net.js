@@ -1,8 +1,9 @@
 // Rede: conexão Socket.IO, snapshots, predição do jogador local e eventos do servidor.
 import { S } from '../core/state.js';
-import { gunSfx, fleshSfx, whizSfx, reloadSfx, meleeSfx } from '../audio/sfx.js';
+import { gunSfx, fleshSfx, whizSfx, reloadSfx, meleeSfx, hurtSfx, vestSfx } from '../audio/sfx.js';
 import { io } from '/socket.io/socket.io.esm.min.js';
-import { WD, WIDS, ORDER, stepPlayer } from '/shared/core.js';
+import { Vector3 } from 'three';
+import { WD, WIDS, ORDER, stepPlayer, groundAt } from '/shared/core.js';
 import { $, R, PCOLS } from '../core/util.js';
 import { scorchMats } from '../render/textures.js';
 import { pf, ef } from '../render/lights.js';
@@ -11,11 +12,19 @@ import { WEATHER, setEnv } from '../render/environment.js';
 import { nameEls } from '../world/worldState.js';
 import { buildObs } from '../world/propViews.js';
 import { initWorld, addChunk } from '../world/worldView.js';
-import { makeChar, setKind, setGun, playOnce, killChar } from '../characters/characterView.js';
+import { severLimb, setGone } from '../characters/gore.js';
+import { smashNear } from '../world/vehicles.js';
+import { openPart } from '../world/openables.js';
+import { makeChar, setKind, setGun, playOnce, killChar, downChar, hitChar, dropHelmet } from '../characters/characterView.js';
+import { bulletHole, bloodSpray, clearMarks } from '../fx/marks.js';
+import { BODY_ZONES, muzzleY } from '/shared/core.js';
+import { camKick } from '../world/worldAnim.js';
 import { boltFx } from '../fx/gunFx.js';
-import { bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, openCacheFx, addPickup } from '../fx/effects.js';
+import { sparks, bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup } from '../fx/effects.js';
 import { dv, pv, sound } from '../audio/audio.js';
 import { toast } from '../ui/hud.js';
+import { speak, hush } from '../fx/comms.js';
+import { gesture } from '../characters/gestures.js';
 
 /* ---------- rede ---------- */
 const sock = io({ autoConnect: false, transports: ['websocket', 'polling'] });
@@ -46,7 +55,7 @@ sock.on('s', s => {
   S.snaps.push({ t: s.t, cm, gm: new Map(s.g.map(a => [a[0], a])), rm: new Map(s.r.map(a => [a[0], a])) }); if (S.snaps.length > 40) S.snaps.shift();
   for (const a of s.c) {
     let c = S.charMap.get(a[0]); if (!c) { c = makeChar(a[0], a[6], a[7]); c.x = c.px = a[1]; c.z = c.pz = a[2]; c.y = a[9] || 0; }
-    setKind(c, a[6]); c.hp = a[4]; c.flags = a[5]; if (!c.dead) setGun(c, a[8]); if (a[5] & 1 && !c.dead) killChar(c, 1);
+    setKind(c, a[6]); c.hp = a[4]; c.flags = c.srvFlags = a[5]; if (!c.dead) setGun(c, a[8]); if (a[5] & 1 && !c.dead && !s.e.some(e => e[0] === 'k' && e[1] === a[0])) killChar(c, 1); if (a[11] && a[11] !== c.gone && !s.e.some(e => e[0] === 'gb' && e[1] === a[0])) setGone(c, a[11]);   // o evento de morte (com a direção do tiro) vem logo abaixo
   }
   teamKills = s.k;
   for (const e of s.e) handleEvent(e);
@@ -55,7 +64,7 @@ sock.on('s', s => {
   // reconciliação do próprio movimento
   if (m && !m[13]) {
     const ox = pred.x + vOff.x, oz = pred.z + vOff.z;
-    Object.assign(pred, { x: m[1], z: m[2], roll: m[3], rollCd: m[4], rdx: m[5], rdz: m[6], vx: m[15], vz: m[16], sta: m[17], staD: m[18], ex: m[19], y: m[20], vy: m[21], slideCd: m[24] });
+    Object.assign(pred, { down: m[25], leg: m[26], x: m[1], z: m[2], roll: m[3], rollCd: m[4], rdx: m[5], rdz: m[6], vx: m[15], vz: m[16], sta: m[17], staD: m[18], ex: m[19], y: m[20], vy: m[21], slideCd: m[24] });
     const v = m[22]; pred.vault = v ? { t: v[0], x0: v[1], z0: v[2], y0: v[3], x1: v[4], z1: v[5], y1: v[6] } : null;
     const sl = m[23]; if (sl) { pred.slide = sl[0]; pred.sdx = sl[1]; pred.sdz = sl[2]; } else pred.slide = 0;
     S.pending = S.pending.filter(p => p.s > m[0]);
@@ -72,31 +81,44 @@ function handleEvent(e) {
     const [, cid, wi, mx, mz, a, y = 0] = e, w = WIDS[wi], wd = WD[w] || WD.enemy, c = S.charMap.get(cid);
     if (c) { c.shotT = .15; if (cid !== S.myChar) c.recoil = Math.min(.25, (c.recoil || 0) + .06 + (wd.kick || .05) * .3); }
     if (cid === S.myChar) return; // o próprio tiro já foi tocado localmente
-    S.FY = y; muzzleFx(mx, mz, a, wd.fx || 1); if (!wd.rocket) casingFx(mx - Math.sin(a) * .9, mz - Math.cos(a) * .9, a, wd.shell);
+    S.FY = y + (c && c.flags & 512 ? muzzleY({ down: 1 }) - 1.2 : 0); muzzleFx(mx, mz, a, wd.fx || 1); if (!wd.rocket) casingFx(mx - Math.sin(a) * .9, mz - Math.cos(a) * .9, a, wd.shell);
     const L = c && c.kind === 1 ? ef : pf; L.position.set(mx, y + 1.3, mz); L.intensity = 18 * (wd.fx || 1);
     gunSfx(w || 'enemy', dv(mx, mz), pv(mx), cid);
   } else if (k === 's') {
-    const [, mx, mz, ex, ez, tw, hit, dx, dz, y = 0] = e; S.FY = y; boltFx(mx, mz, ex, ez, y + 1.2, tw); if (hit && hit !== 1) impactFx(hit, ex, ez, dx, dz);
+    const [, mx, mz, ex, ez, tw, hit, dx, dz, y = 0, ey = y + 1.2, sy = y + 1.2] = e, len = Math.hypot(ex - mx, ez - mz) || 1; S.FY = y; boltFx(mx, mz, ex, ez, sy, tw, ey);
+    // marca e estilhaços no ponto exato do modelo, conforme o material (o chão depende da fase)
+    if (hit && hit !== 1) { const m = hit === 'floor' ? S.FLOOR : hit, dir = new Vector3(dx, (ey - sy) / len, dz).normalize(), h = bulletHole(ex, ey, ez, dir, m, hit === 'floor'), p = h && h.p; S.FY = groundAt(ex, ez, ey, S.obsList); impactFx(h ? h.m : m, p ? p.x : ex, p ? p.z : ez, dx, dz, p ? p.y : ey); S.FY = y; }
     // bala de outro passando perto de você: zunido
     if (dv(mx, mz) > 3 && S.me && !S.me[13]) { const lx = ex - mx, lz = ez - mz, L2 = lx * lx + lz * lz || 1, k = Math.max(0, Math.min(1, ((view.x - mx) * lx + (view.z - mz) * lz) / L2)), d = Math.hypot(mx + lx * k - view.x, mz + lz * k - view.z); if (d < 1.8 && k > .05 && k < .98) whizSfx(pv(mx + lx * k)); }
     // rastro de fumaça fino que fica pairando um instante no caminho da bala
     const L = Math.hypot(ex - mx, ez - mz), n = Math.min(5, Math.ceil(L / 4));
-    for (let i = 0; i < n; i++) { const t = (i + Math.random()) / n, x = mx + (ex - mx) * t, z = mz + (ez - mz) * t; SM.emit(x, y + 1.2 + R(-.05, .05), z, R(-.15, .15), R(.05, .3), R(-.15, .15), R(.5, 1.1) * (1 - t * .4), .1 * tw, R(.35, .6) * tw, C.gun0, C.gun1, .16 * (1 - t * .5), 2, -.1); }
+    for (let i = 0; i < n; i++) { const t = (i + Math.random()) / n, x = mx + (ex - mx) * t, z = mz + (ez - mz) * t; SM.emit(x, sy + (ey - sy) * t + R(-.05, .05), z, R(-.15, .15), R(.05, .3), R(-.15, .15), R(.5, 1.1) * (1 - t * .4), .1 * tw, R(.35, .6) * tw, C.gun0, C.gun1, .16 * (1 - t * .5), 2, -.1); }
   }
   else if (k === 'h') {
-    const [, id, hx, hz, dx, dz, src, dmg] = e, c = S.charMap.get(id), y = c ? c.y || 0 : 0; S.FY = y;
-    bloodFx(hx, y, hz, dx, dz, c && c.kind === 1 && c.col === 2);
-    if (c) { c.pop = .14; c.hitT = .2; }
+    const [, id, hx, hz, dx, dz, src, dmg, zi = -1, hy = 1.1, armor = 0, force = 2] = e, c = S.charMap.get(id), y = c ? c.y || 0 : 0, zone = BODY_ZONES[zi] || null; S.FY = y;
+    if (armor) {
+      // colete ou capacete segurou: faísca e estalo metálico, sem sangue
+      sparks(hx - dx * .3, y + hy, hz - dz * .3, dx, dz, 12); vestSfx(dv(hx, hz), pv(hx));
+      if (armor === 2 && c) label('colete rompido', c, 0, 0, .9, 'q');
+    } else {
+      const dark = c && c.kind === 1 && c.col === 2, power = Math.min(3, .7 + dmg / 40 + (force > 6 ? .6 : 0)); bloodFx(hx, y, hz, dx, dz, dark, hy, power);
+      bloodSpray(hx + dx * .3, y + hy, hz + dz * .3, dx, dz, power, dark, c ? c.floorY ?? y : 0); if (c && performance.now() - (c.fleshAt || 0) > 70) { c.fleshAt = performance.now(); fleshSfx(dv(hx, hz), pv(hx)); }
+    }
+    if (c) { c.pop = armor ? .06 : .14; c.hitT = armor ? .08 : .2; hitChar(c, zone, dx, dz, dmg, armor); }
     if (src === S.myChar && id !== S.myChar) { S.hitmark = .1; if (dmg) label(String(dmg), null, hx + R(-.35, .35), hz + R(-.2, .2), .75, dmg >= 60 ? 'dmg big' : dmg < 14 ? 'dmg low' : 'dmg'); }
-    if (id === S.myChar) { S.hurtV = Math.min(1, S.hurtV + .35); S.stress += 8; S.shake = Math.min(1, S.shake + .15); }
+    if (id === S.myChar) { S.hurtV = Math.min(1, S.hurtV + .35); S.stress += 8; S.shake = Math.min(1, S.shake + .3); camKick.x += dx * .5; camKick.z += dz * .5; }   // a câmera leva o tranco na direção da bala
   } else if (k === 'u') { const c = S.charMap.get(e[1]); if (c) c.pop = .08; if (e[1] === S.myChar) { S.hurtV = Math.min(1, S.hurtV + .15); S.stress += 3; } }
   else if (k === 'k') {
-    const [, id, dx, dz, force, src] = e, c = S.charMap.get(id); if (!c) return;
-    killChar(c, force);
-    const y = c.y || 0; setTimeout(() => { S.FY = y; decal(c.x, c.z, R(1.4, 2), true); S.FY = 0; }, 350);
+    const [, id, dx, dz, force, src, zi = -1] = e, c = S.charMap.get(id); if (!c) return;
+    killChar(c, force, { dx, dz, force, zone: BODY_ZONES[zi] || null });
     if (c.kind === 1) { label('', null, c.x, c.z, 1.4, 'sk'); if (src === S.myChar) { S.killmark = .22; S.hitstop = Math.max(S.hitstop, .05); } }
     if (id === S.myChar) toast('Você caiu');
-  } else if (k === 'a') { const c = S.charMap.get(e[1]); if (c) label('!', c, 0, 0, .9, 'al'); }
+  } else if (k === 'dn') { const c = S.charMap.get(e[1]); if (c) { downChar(c, e[2], e[3], e[5]); hurtSfx(dv(c.x, c.z), pv(c.x)); } if (e[1] === S.myChar) toast('Você está caído: continue atirando e espere ajuda (E levanta)'); }
+  else if (k === 'gb') { const c = S.charMap.get(e[1]); if (c) severLimb(c, e[2], e[3], e[4], e[5], e[6]); }
+  else if (k === 'hm') { const c = S.charMap.get(e[1]); if (c) dropHelmet(c, e[2], e[3]); }
+  else if (k === 'up') { const c = S.charMap.get(e[1]); if (c) c.pop = .1; if (e[1] === S.myChar) toast('De pé de novo'); }
+  else if (k === 'wl') { const c = S.charMap.get(e[1]); if (c) { c.wallT = .9; const s = Math.sin(c.ang), co = Math.cos(c.ang); c.wallSide = (e[2] - c.x) * co - (e[3] - c.z) * s > 0 ? 1 : 0; } }
+  else if (k === 'a') { const c = S.charMap.get(e[1]); if (c) label('!', c, 0, 0, .9, 'al'); }
   else if (k === 'q') { const c = S.charMap.get(e[1]); if (c) label('?', c, 0, 0, 1.1, 'q'); }
   else if (k === 'tk') {
     const a = S.charMap.get(e[1]), v = S.charMap.get(e[2]);
@@ -108,18 +130,19 @@ function handleEvent(e) {
     const c = S.charMap.get(e[1]); if (!c) return; playOnce(c, e[2] ? 'attack-kick-right' : 'attack-melee-right');
     const d = Math.hypot(c.x - view.x, c.z - view.z); meleeSfx(!!e[3], d, pv(c.x));
     if (e[3] && e[1] === S.myChar) { S.shake = Math.min(1, S.shake + .2); S.hitstop = Math.max(S.hitstop, .05); }
-    if (e[3] === 2) { S.FY = c.y || 0; puff(c.x + Math.sin(c.ang) * .9, S.FY + 1, c.z + Math.cos(c.ang) * .9, 4, C.dust0, C.dust1, .3, 1, .6, .45, 1); }
+    if (e[3] === 2) { smashNear(c.x + Math.sin(c.ang), c.z + Math.cos(c.ang), Math.sin(c.ang), Math.cos(c.ang)); S.FY = c.y || 0; puff(c.x + Math.sin(c.ang) * .9, S.FY + 1, c.z + Math.cos(c.ang) * .9, 4, C.dust0, C.dust1, .3, 1, .6, .45, 1); }
   }
-  else if (k === 'dr') { const o = S.obsMap.get(e[1]); if (o) { o.open = !!e[2]; if (e[3]) { o.kick = 1; puff(o.x, 1.2, o.z, 8, C.dust0, C.dust1, .4, 1.6, .9, .5, 2); sound([.9, 600, .5], Math.hypot(o.x - view.x, o.z - view.z)); if (Math.hypot(o.x - view.x, o.z - view.z) < 8) S.shake = Math.min(1, S.shake + .25); } else sound([.25, 1200, .6], Math.hypot(o.x - view.x, o.z - view.z)); } }
-  else if (k === 'b') { const c = S.charMap.get(e[1]); if (c) label(e[2], c, 0, 0, 1.5); }
+  else if (k === 'dr') openPart(e[1], e[2], !!e[3], !!e[4]);   // porta, gaveta, tampa: prop, parte, aberta, arrombada
+  else if (k === 'b') speak(e[1], e[2], e[3], e[4], e[5]);   // fala: balão, rádio e voz
+  else if (k === 'bx') hush(e[1]);
+  else if (k === 'an') { const c = S.charMap.get(e[1]); if (c) gesture(c, e[2]); }
   else if (k === 'x') { S.FY = e[5] || 0; explodeFx(e[1], e[2], e[3], e[4]); }
-  else if (k === 'd') { const o = S.obsMap.get(e[1]); S.FY = o ? o.y0 || 0 : 0; destroyFx(e[1], e[2], e[3]); }
+  else if (k === 'd') { clearMarks(e[1]); const o = S.obsMap.get(e[1]); S.FY = o ? o.y0 || 0 : 0; destroyFx(e[1], e[2], e[3]); }
   else if (k === 'o+') { buildObs(e[1]); decal(e[1][1], e[1][2], 4.5, false, scorchMats); }
   else if (k === 'f+') S.fireMap.set(e[1], { x: e[2], z: e[3], s: e[4] });
   else if (k === 'f-') S.fireMap.delete(e[1]);
-  else if (k === 'p+') addPickup(e[1], e[2], e[3], e[4], e[5] || 0);
+  else if (k === 'p+') addPickup(e[1], e[2], e[3], e[4], e[5] || 0, e[6] === undefined ? null : { x: e[6], z: e[7] });
   else if (k === 'p-') { const p = S.pickMap.get(e[1]); if (p) { puff(p.x, p.y + .3, p.z, 3, C.dust0, C.dust1, .2, .8, .5, .35, .6); S.world.remove(p.g); S.pickMap.delete(e[1]); } }
-  else if (k === 'c') openCacheFx(e[1]);
   else if (k === 'g') { const c = S.charMap.get(e[1]); if (c) { sound([.3, 4000, 2], Math.hypot(c.x - view.x, c.z - view.z)); playOnce(c, 'interact-right'); } }
   else if (k === 'rm') { const c = S.charMap.get(e[1]); if (c) { S.world.remove(c.g); S.charMap.delete(e[1]); } }
   else if (k === 'end') { $('ovt').textContent = e[1] ? 'Extração concluída' : 'Esquadrão abatido'; $('ovs').textContent = e[2]; $('over').style.display = 'flex'; }

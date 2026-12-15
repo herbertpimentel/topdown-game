@@ -17,12 +17,13 @@ export class AllyBrain extends Brain {
       if (ai.tg && !had) G.bark(a, 'Contato!', 6);
     }
     if (ai.tg && ai.tg.dead) ai.tg = null;
-    let [mx, mz] = owner ? this.formation(a, owner) : [0, 0];
+    let [mx, mz] = owner && !a.down ? this.formation(a, owner) : [0, 0];
+    if (a.stag > 0) mx = mz = 0;
     for (const g of W.grenades) { const gd = Math.hypot(g.x - a.x, g.z - a.z); if (g.src.team === 'e' && gd < GR + .5) { mx = (a.x - g.x) / (gd || 1); mz = (a.z - g.z) / (gd || 1); } }
     if (a.rl > 0) { a.rl -= dt; if (a.rl <= 0) a.mag = 24; }
     else if (ai.tg) {
       const ta = Math.atan2(ai.tg.x - a.x, ai.tg.z - a.z); a.ang = turn(a.ang, ta, dt * 6); a.cd -= dt;
-      if (a.cd <= 0 && Math.abs(angDiff(a.ang, ta)) < .2) { G.combat.fire(a, WD.ally, 'ally'); a.cd = rand(.22, .4); if (--a.mag <= 0) { a.rl = 1.6; a.bark = 0; G.bark(a, 'Recarregando!', 3); } }
+      if (a.cd <= 0 && Math.abs(angDiff(a.ang, ta)) < .2) { if (G.combat.friendAhead(a, ai.tg)) a.cd = .15; else { G.combat.fire(a, WD.ally, 'ally'); a.cd = rand(.22, .4); if (--a.mag <= 0) { a.rl = 1.6; a.bark = 0; G.bark(a, 'Recarregando!', 3); } } }
     }
     if (!ai.tg && (mx || mz)) a.ang = turn(a.ang, Math.atan2(mx, mz), dt * 6);
     return [mx, mz];

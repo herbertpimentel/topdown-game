@@ -1,6 +1,6 @@
-// Diretor: mantém a pressão durante a partida. De tempos em tempos manda uma horda de infectados, nascida fora
-// da vista dos jogadores (na frente ou atrás do grupo). O intervalo encurta e a horda cresce a cada setor.
-// Também monta os setores da fase procedural antes que o grupo chegue neles.
+// Diretor: monta os setores da fase procedural antes que o grupo chegue neles.
+// O objetivo é progredir, não sobreviver: hordas ficam desligadas. Com HORDES=1 no servidor ele também manda infectados
+// de tempos em tempos, nascidos fora da vista dos jogadores (o intervalo encurta e a horda cresce a cada setor).
 import { rand, pick } from '../../shared/math.js';
 import { blocksAt, los } from '../../shared/physics.js';
 import { TEAM } from '../entities/Character.js';
@@ -11,6 +11,7 @@ const AHEAD = 110;   // monta o próximo setor quando alguém chega a essa dist�
 export class DirectorSystem {
   constructor(game) { this.game = game; this.reset(); }
   get W() { return this.game.world; }
+  hordesOn = process.env.HORDES === '1';
   reset() { this.t = 45; this.hordes = 0; }
   // índice do setor (no plano) onde está o jogador mais adiantado
   sectorIndex(z) { const L = this.W.level; if (!L.plan) return 0; const p = L.plan.find(p => z <= p.z0 && z > p.z1); return p ? p.i : 0; }
@@ -21,7 +22,7 @@ export class DirectorSystem {
     const front = Math.min(...alive.map(c => c.z));
     // fase procedural: monta à frente
     while (W.procedural && !W.complete && front - AHEAD < W.frontier) G.extendWorld();
-    // hordas
+    if (!this.hordesOn) return;
     this.t -= dt; if (this.t > 0) return;
     const i = this.sectorIndex(front), D = difficulty(i);
     this.t = Math.max(18, 45 - i * 3.5) * rand(.8, 1.2);
@@ -31,8 +32,7 @@ export class DirectorSystem {
     const n = Math.round((3 + i * .8) * rand(.8, 1.25));
     for (let k = 0; k < n; k++) {
       const x = spot.x + rand(-1.6, 1.6), z = spot.z + rand(-1.6, 1.6); if (!this.free(x, z)) continue;
-      const c = W.spawnChar(TEAM.ENEMY, 'enemy', x, z, Math.round(110 * D.hp)); c.inf = true; c.skin = 2; c.spd = rand(2.2, 3); c.ang = Math.atan2(who.x - x, who.z - z);
-      c.brain = G.brains.infected; c.ai.idle = true; G.awareness.alert(c);
+      const c = G.ai.spawn('infected', { x, z, hp: Math.round(110 * D.hp), ang: Math.atan2(who.x - x, who.z - z) }); c.spd = rand(2.2, 3); G.awareness.alert(c, false, who);   // a horda nasce sabendo mais ou menos onde ele está
     }
     this.hordes++; G.toastAll(this.hordes === 1 ? 'Ouviram vocês: vem uma horda!' : 'Outra horda vem vindo!');
   }

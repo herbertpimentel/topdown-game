@@ -5,7 +5,7 @@ import { objDefaults, segments } from '../props.js';
 
 export function genWorld(seed) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a), coin = () => R0() < .5;
-  const obs = [], caches = [], pickups = [], enemies = [], neutrals = [], carpets = [];
+  const obs = [], pickups = [], enemies = [], neutrals = [], carpets = [];
   let oid = 1, pid = 1;
   const add = (x, z, w, d, h, t, ex) => { const o = objDefaults({ id: oid++, x, z, w, d, h, t, vs: (R0() * 1e9) | 0, y0: 0, ...ex }); obs.push(o); return o; };
   // paredes internas viram segmentos de tijolo que quebram; as bordas são indestrutíveis
@@ -76,8 +76,8 @@ export function genWorld(seed) {
   for (let zi = 0; zi < 3; zi++) { const p = place(zi, 1, 1, () => { }, 1.2); if (p) neutrals.push(p); }
   const LOOT = [[9, 1, 1, 2], [10, 2, 1, 2], [11, 2, 2, 2], [12, 3, 2, 3]];
   LOOT.forEach(([sc, am, md, ch], zi) => {
-    if (zi === 0) { const o = add(-16, 50, 1, .7, .7, 'cache'); caches.push({ id: o.id, x: o.x, z: o.z }); }
-    for (let i = 0; i < ch; i++) place(zi, 1, .7, (x, z) => { const o = add(x, z, 1, .7, .7, 'cache'); caches.push({ id: o.id, x, z }); }, 1.4);
+    if (zi === 0) add(-16, 50, 1, .7, .7, 'cache');
+    for (let i = 0; i < ch; i++) place(zi, 1, .7, (x, z) => add(x, z, 1, .7, .7, 'cache'), 1.4);
     for (let i = 0; i < sc; i++) place(zi, .4, .4, (x, z) => pk('scrap', x, z), .5);
     for (let i = 0; i < am; i++) place(zi, .4, .4, (x, z) => pk('ammo', x, z), .5);
     for (let i = 0; i < md; i++) place(zi, .4, .4, (x, z) => pk('med', x, z), .5);
@@ -93,5 +93,6 @@ export function genWorld(seed) {
       for (let i = 0; i < n; i++) enemies.push({ x: c.x + R(-1.1, 1.1), z: c.z + R(-1.1, 1.1), hp: 55 + zi * 15, ang: R(0, TAU) });
     }
   });
-  return { seed, obs, doors, exit, caches, pickups, enemies, neutrals, carpets, nextObs: oid, nextPk: pid };
+  const rooms = [{ x: (rx0 + rx1) / 2, z: (rz0 + rz1) / 2, w: rx1 - rx0, d: rz1 - rz0, y: 0, h: 2.8, k: 'loja' }];   // a sala com porta
+  return { seed, obs, rooms, doors, exit, pickups, enemies, neutrals, carpets, nextObs: oid, nextPk: pid };
 }
