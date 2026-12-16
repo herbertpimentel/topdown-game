@@ -59,7 +59,7 @@ function updateEnv(dt, cx, cz) {
   for (const m of mates) if (m.intensity > 0) m.intensity = envCur.torch * .55;
   const li = Math.max(0, envCur.torch - 1.5) * 1.6;
   // só 8 luzes de verdade: vão para os postes mais perto da câmera
-  if (S.lampSpots.length) { const near = S.lampSpots.map(p => [Math.hypot(p.x - (cx || 0), p.z - (cz || 0)), p]).sort((a, b) => a[0] - b[0]); S.lampLights.forEach((l, i) => { const p = near[i]; if (p) { l.position.set(p[1].x, p[1].y, p[1].z); l.intensity = li * 1.4 * (.95 + Math.random() * .05); } else l.intensity = 0; }); }
+  if (S.lampSpots.length) { const near = S.lampSpots.map(p => [Math.hypot(p.x - (cx || 0), p.z - (cz || 0)), p]).sort((a, b) => a[0] - b[0]); S.lampLights.forEach((l, i) => { const p = near[i]; if (p) { l.position.set(p[1].x, p[1].y, p[1].z); l.color.set(p[1].color || '#ffc27a'); l.distance = p[1].range || 14; l.intensity = li * 1.4 * (p[1].k ?? 1) * (.95 + Math.random() * .05); } else l.intensity = 0; }); }
   const gk = Math.min(1, li / 3); for (const g of S.lampGlows) g.visible = gk > .05; for (const b of S.blinkers) b.material.opacity = (.55 + .35 * Math.sin(performance.now() / 160 + b.id)) * Math.max(.35, gk);
   const rn = envCur.rain || 0; rain.visible = rn > .02; rain.material.opacity = .4 * Math.min(1, rn);
   if (rain.visible) {

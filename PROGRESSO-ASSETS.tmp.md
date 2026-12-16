@@ -12,3 +12,11 @@
 - [ ] 8 editor  - [ ] 9 testes, navegador, Blender (bpy)  - [ ] 10 docs, limpeza, apagar este arquivo
 ## Descobertas
 - Outra sessão (interagíveis) editou public/js/world/*, net.js, effects.js até 16:30; aguardando confirmação.
+- 22h: FEITO gerador (tools/placeholders), model.js, library.js (biblioteca nova), build (tools/build.mjs, glb.mjs, models.mjs).
+- assets.js antigo fica: a outra sessão usa ASSETS.kit[nome] (userData.size/min) e toonify.
+- DIVISÃO com a outra sessão (narrativa). Dela: server/Game.js, World.js, modes, story, Protocol, InteractionSystem, shared/interactables, items, js/story, net.js, main.js, input/*, index.html.
+  Esperar aviso antes de mexer em: shared/prefabs.js, shared/props.js, propViews.js, effects.js.
+- Backup da árvore em scratchpad/backup.
+- FEITO: server/models.js, editor (editor.html, js/editor), personagem em peças (avatar.js), ida e volta no Blender 4.2 com desvio 0 (scratchpad/rt.py + cmp.mjs).
+- FEITO: corte completo do mundo, armas, itens, grade, testes (modelos.test), docs/ASSETS.md.
+- FALTA: aviso da outra sessão para: look/panels em interactables, clarão no cano (main.js, net.js), import de kit.js, historia em FBX.

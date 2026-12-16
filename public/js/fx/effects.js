@@ -7,10 +7,11 @@ import { R, pick, SKULL } from '../core/util.js';
 import { bloodMats, ichorMats, scorchMats, rubbleMats, glassChip } from '../render/textures.js';
 import { xf } from '../render/lights.js';
 import { FX, SM, C } from '../render/particles.js';
-import { geoBox, planeGeo, mat, PM, ringGeo, gGeo, trGeo } from '../render/materials.js';
+import { geoBox, planeGeo, mat, PM, ringGeo, trGeo } from '../render/materials.js';
 import { wAdd } from '../world/worldState.js';
 import { flashFx, sparkFx } from './gunFx.js';
 import { ASSETS } from '../assets/assets.js';
+import { spawn, has } from '../assets/library.js';
 import { dv, pv, boom } from '../audio/audio.js';
 import { view } from '../net/net.js';
 import { projectDecal, meshesNear } from './project.js';
@@ -114,14 +115,10 @@ function explodeFx(x, z, r, sc) {
 function destroyFx(id, dx, dz) {
   const o = S.obsMap.get(id); if (!o) return; S.obsMap.delete(id); const i = S.obsList.indexOf(o); if (i >= 0) S.obsList.splice(i, 1);
   if (o.ring) S.world.remove(o.ring);
-  for (const m of o.meshes) {
-    const big = Math.max(m.scale.x, m.scale.y, m.scale.z) > 1.2;
-    const vx = () => dx * R(1, 5) + (m.position.x - o.x) * R(1, 3) + R(-2, 2), vz = () => dz * R(1, 5) + (m.position.z - o.z) * R(1, 3) + R(-2, 2);
-    if (big || o.t === 'barrel' || o.t === 'car') { S.world.remove(m); const n = o.t === 'car' ? 3 : Math.min(8, 2 + Math.round(m.scale.x * m.scale.y * m.scale.z * 3)); for (let k = 0; k < n; k++) particle('chunk', m.position.x + R(-.5, .5) * m.scale.x, m.position.y, m.position.z + R(-.5, .5) * m.scale.z, vx(), R(2, 6), vz(), m.material, R(.15, .4)); }
-    else S.parts.push({ m, k: 'chunk', vx: vx(), vy: R(2, 6), vz: vz(), sx: R(-9, 9), sz: R(-9, 9) });
-  }
+  for (const m of o.meshes) S.world.remove(m);
   // destroços conforme o material: tijolo e concreto viram entulho e muita poeira, vidro estilhaça, metal solta faísca
   const deb = DEB[o.m] || DEB.solid, dist = Math.hypot(o.x - view.x, o.z - view.z), vol = Math.max(.3, o.w * o.d * (o.h - (o.y0 || 0)));
+  if (!['brick', 'concrete', 'glass'].includes(o.m)) for (let k = 0, n = Math.min(16, 5 + vol * 3); k < n; k++) particle('chunk', o.x + R(-.5, .5) * o.w, R(o.y0 || 0, o.h), o.z + R(-.5, .5) * o.d, dx * R(1, 5) + R(-2, 2), R(2, 6), dz * R(1, 5) + R(-2, 2), mat(pick(deb)), R(.12, .34));
   if (o.m === 'brick' || o.m === 'concrete') {
     const n = Math.min(26, 8 + vol * 4); for (let k = 0; k < n; k++) particle('chunk', o.x + R(-.5, .5) * o.w, R(o.y0 || 0, o.h), o.z + R(-.5, .5) * o.d, dx * R(1, 6) + R(-2, 2), R(1, 5), dz * R(1, 6) + R(-2, 2), mat(pick(deb)), R(.12, .32));
     puff(o.x, 1.2, o.z, 18, C.dust0, C.dust1, 1, 3.4, 2.2, .7, 2.6); S.FY = o.y0 || 0; decal(o.x, o.z, Math.max(o.w, o.d) * .9, false, rubbleMats); S.FY = 0;
@@ -135,16 +132,14 @@ function destroyFx(id, dx, dz) {
 }
 // from: arma largada por quem morreu; voa da mão dele até o chão
 function addPickup(id, kind, x, z, y = 0, from = null) {
-  const g = new THREE.Group(); const col = WD[kind] ? 0xffd36b : { ammo: 0xb7dc7a, med: 0xff7a7a, scrap: 0x9fc8e8, grenade: 0xc8e07a }[kind];
+  const key = kind.startsWith('q:') && ASSETS.kit['historia/' + ((S.itemModels || {})[kind.slice(2)] || kind.slice(2))];   // item de história
+  const g = new THREE.Group(); const col = key ? 0x7fe0ff : WD[kind] ? 0xffd36b : { ammo: 0xb7dc7a, med: 0xff7a7a, scrap: 0x9fc8e8, grenade: 0xc8e07a }[kind];
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .6, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.y = .03; g.add(ring);
   const item = new THREE.Group(); g.add(item);
-  const add = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(geoBox, mat(c)); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; item.add(m); return m; };
-  if (WD[kind] && ASSETS.guns[kind]) { const m = ASSETS.guns[kind].clone(true); m.scale.setScalar(ASSETS.guns[kind].userData.s * 1.25); m.position.y = .22; m.rotation.z = .25; item.add(m); }
-  else if (kind === 'grenade' && ASSETS.grenade) { for (const sx of [-1, 1]) { const m = ASSETS.grenade.clone(true); m.scale.setScalar(.9); m.position.set(sx * .16, .05, 0); item.add(m); } }
-  else if (kind === 'ammo') add(0, .15, 0, .45, .3, .3, '#4f5534');
-  else if (kind === 'grenade') { for (const s of [-1, 1]) { const m = new THREE.Mesh(gGeo, mat('#3c4a2a')); m.position.set(s * .15, .14, 0); item.add(m); } }
-  else if (kind === 'scrap') { add(0, .08, 0, .34, .1, .22, '#8a9096'); add(.08, .14, .05, .14, .08, .3, '#6c7278').rotation.y = .6; }
-  else { add(0, .13, 0, .42, .26, .32, '#e8e4dc'); add(0, .27, 0, .3, .02, .08, '#c0392b'); add(0, .27, 0, .08, .02, .22, '#c0392b'); }
+  if (key) { const m = key.clone(true), q = key.userData.size, k = .5 / Math.max(q.x, q.y, q.z); m.scale.setScalar(k); m.position.y = .12 - key.userData.min.y * k; item.add(m); }
+  else if (WD[kind]) { const m = spawn('armas/' + kind); if (m) { m.scale.setScalar(1.25); m.position.y = .22; m.rotation.z = .25; item.add(m); } }
+  else if (kind === 'grenade') { for (const sx of [-1, 1]) { const m = spawn('armas/granada'); m.position.set(sx * .16, .14, 0); item.add(m); } }
+  else item.add(spawn(has('itens/' + kind) ? 'itens/' + kind : 'itens/med'));
   g.rotation.y = R(0, TAU); g.position.set(x, y, z); wAdd(g); S.pickMap.set(id, { g, ring, item, x, z, y, t: R(0, 6), toss: from && { t: 0, x: from.x, z: from.z, r: R(-9, 9) } });
 }
 

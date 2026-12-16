@@ -10,10 +10,11 @@ import { findPart, partBox, isOpen, defOf, defId } from '../../shared/interactab
 // ao alcance e sem parede no meio
 const near = (g, c, o, r) => Math.hypot(o.x - c.x, o.z - c.z) < r && los(c.x, c.z, o.x, o.z, g.world.obs, c.y || 0, o.y || 0);
 
+// depois de levantar e de abater vêm os usos do modo de jogo (conversar, na história)
 const INTERACTIONS = [
   { // levantar quem está caído (colega, aliado ou civil ferido)
     name: 'revive',
-    find: (g, c) => g.world.chars.find(o => o !== c && o.down && !o.dead && o.team !== 'e' && near(g, c, o, 1.9)),
+    find: (g, c) => g.world.chars.find(o => o !== c && o.down && !o.dead && !o.npc && o.team !== 'e' && near(g, c, o, 1.9)),
     use(g, p, o) { g.damage.revive(o, REVIVE_HP); g.bark(o, 'Valeu!', 0); p.toast('Levantou o ferido'); }
   },
   { // abate silencioso: inimigo desprevenido ao alcance (não faz barulho)
@@ -26,13 +27,13 @@ const INTERACTIONS = [
   },
   { // recrutar civil: vira aliado que segue e atira
     name: 'recruit',
-    find: (g, c) => g.world.chars.find(n => n.team === 'n' && !n.dead && !n.down && near(g, c, n, 2.4)),
+    find: (g, c) => g.world.chars.find(n => g.mode.recruitable(n) && !n.dead && !n.down && near(g, c, n, 2.4)),
     use(g, p, n) { g.makeAlly(n, p); g.bark(n, 'Tô contigo!', 0); p.toast('Aliado recrutado'); }
   },
   { // objeto que abre: porta, carro, móvel, caixa registradora... (dados em shared/interactables.js)
     name: k => defId(k.o),
     find: (g, c) => findPart(c, g.world.obs),
-    use: (g, p, k) => g.interaction.setPart(k.o, k.i, !isOpen(k.o, k.i), { by: p, at: k })
+    use: (g, p, k) => k.p.again ? g.mode.partUsed(p, k.o, k.p, true) : g.interaction.setPart(k.o, k.i, !isOpen(k.o, k.i), { by: p, at: k })
   }
 ];
 
@@ -53,17 +54,20 @@ export class InteractionSystem {
   constructor(game) { this.game = game; }
   interact(p) {
     const c = p.char; c.act = 3; c.actT = .4;
-    for (const it of INTERACTIONS) { const target = it.find(this.game, c); if (target) { const name = it.name.call ? it.name(target) : it.name; it.use(this.game, p, target); this.game.ai.encounters.fire('interact', { name, x: target.x, z: target.z }); return name; } }
+    for (const it of [...INTERACTIONS.slice(0, 2), ...this.game.mode.interactions, ...INTERACTIONS.slice(2)]) { const target = it.find(this.game, c); if (target) { const name = it.name.call ? it.name(target) : it.name; it.use(this.game, p, target); this.game.ai.encounters.fire('interact', { name, x: target.x, z: target.z }); return name; } }
     return null;
   }
-  // abre ou fecha uma parte de um prop. by: jogador que abriu; at: ponto da parte; kicked: arrombada (faz barulho)
-  setPart(o, i, open, { by = null, at = null, kicked = false } = {}) {
+  // abre ou fecha uma parte de um prop. by: jogador que abriu; at: ponto da parte; kicked: arrombada (faz barulho);
+  // story: quem abriu foi o roteiro (passa pela tranca e não dispara os efeitos do capítulo de novo)
+  setPart(o, i, open, { by = null, at = null, kicked = false, story = false } = {}) {
     const W = this.game.world, part = defOf(o).parts[i];
     if (o.dead || isOpen(o, i) === open) return false;
+    if (open && o.lock && !story && !(by && this.game.mode.unlock(by, o))) return false;   // trancado: só a chave (ou a história) abre
     if (part.pass && !open && W.chars.some(c => !c.dead && boxDist(o, c.x, c.z) < c.r + .05)) return false;   // não fecha em cima de alguém
     o.on = open ? o.on | 1 << i : o.on & ~(1 << i); if (part.pass) o.open = open;
     W.emit('dr', o.id, i, open ? 1 : 0, kicked ? 1 : 0); if (kicked) this.game.awareness.noise(o.x, o.z, 12, null, 'porta');
     if (open && part.does) { const x = { g: this.game, p: by, o, part, at: at || partBox(o, part) }; for (const [k, v] of Object.entries(part.does)) EFFECTS[k](x, v); }
+    if (!story) this.game.mode.partUsed(by, o, part, open);
     return true;
   }
   // porta de passagem (IA, chute)

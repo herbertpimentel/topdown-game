@@ -1,12 +1,13 @@
 // Decoração sem colisão: cones, arbustos, calçadas, toldos, letreiros e neon.
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { PI, TAU } from '/shared/core.js';
-import { R, pick } from '../core/util.js';
-import { geoBox, planeGeo, GRAD, mat } from '../render/materials.js';
+import { TAU } from '/shared/core.js';
+import { R } from '../core/util.js';
+import { planeGeo, GRAD } from '../render/materials.js';
 import { wAdd } from './worldState.js';
-import { kitPlace, tileGrid, kitFit, glowTex } from './kit.js';
-import { ASSETS } from '../assets/assets.js';
+import { put, row, grid, any } from './place.js';
+import { attachSockets } from './sockets.js';
+import { has, nodeOf, sizeOf } from '../assets/library.js';
 
 const texCache = {};
 function signTex(text, neon, bg) {
@@ -18,34 +19,26 @@ function signTex(text, neon, bg) {
   else { g.fillStyle = '#f4efe2'; g.fillText(text, 256, 68); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return texCache[key] = t;
 }
-const stripeTex = (c1, c2) => { const k = 'st' + c1 + c2; if (texCache[k]) return texCache[k]; const c = document.createElement('canvas'); c.width = 128; c.height = 8; const g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? c2 : c1; g.fillRect(i * 16, 0, 16, 8); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return texCache[k] = t; };
-const walkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#8f8a82'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const v = 128 + Math.random() * 30 | 0; g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.fillRect(i * 64 + 3, j * 64 + 3, 58, 58); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const manholeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#26262a'; g.beginPath(); g.arc(64, 64, 62, 0, TAU); g.fill(); g.strokeStyle = '#4a4a50'; g.lineWidth = 5; for (let i = -40; i <= 40; i += 16) { g.beginPath(); g.moveTo(64 + i, 14); g.lineTo(64 + i, 114); g.stroke(); g.beginPath(); g.moveTo(14, 64 + i); g.lineTo(114, 64 + i); g.stroke(); } g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 58, 0, TAU); g.stroke(); return new THREE.CanvasTexture(c); })();
+// Peças simples: nome da decoração -> modelo. Com variações (_a, _b), uma é sorteada
+const ONE = { cone: 'rua/cone', work_light: 'rua/luz_obra', bush: 'rua/arbusto', planter_box: 'rua/floreira', manhole: 'rua/bueiro', bench: 'rua/banco', traffic_light: 'rua/semaforo', pole: 'rua/poste_eletrico', road_sign: 'rua/placa_transito', parasol: 'rua/guarda_sol', hydrant: 'rua/hidrante', trash_can: 'rua/lixeira' };
+// pisos em módulos: [modelo, altura]
+const FLOOR = { sidewalk: ['rua/calcada', .16], pavement: ['rua/piso', .03], road: ['rua/asfalto', .02] };
 function buildDeco(D) {
   const { k, x, z, y = 0, a = 0 } = D, w = D.w || 1, d = D.d || 1;
-  const rotXZ = (lx, lz) => [x + lx * Math.cos(a) + lz * Math.sin(a), z - lx * Math.sin(a) + lz * Math.cos(a)];
-  if (k === 'cone') kitPlace(ASSETS.kit['roads/construction-cone'], x, y, z, 6.5, a);
-  else if (k === 'work_light') { kitPlace(ASSETS.kit['roads/construction-light'], x, y, z, 6.5, a); const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffa020, transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false })); h.scale.set(1.2, 1.2, 1); h.position.set(x, y + 1.45, z); wAdd(h); S.blinkers.push(h); }
-  else if (k === 'bush') { const src = ASSETS.kit[pick(['kay/bush', 'kay/bush', 'nature/plant_bushLarge'])]; kitPlace(src, x, y, z, (D.s || 1) * 1.4 / src.userData.size.x, R(0, TAU)); }
-  else if (k === 'planter_box') { const src = ASSETS.kit['suburban/planter']; kitPlace(src, x, y, z, (D.s || 1) * 1.6 / src.userData.size.x, a); }
-  else if (k === 'manhole') { const m = new THREE.Mesh(new THREE.CircleGeometry(.55, 24), new THREE.MeshToonMaterial({ map: manholeTex, gradientMap: GRAD })); m.rotation.x = -PI / 2; m.position.set(x, y + .012, z); m.receiveShadow = true; wAdd(m); }
-  else if (k === 'paper') { for (let i = 0; i < (D.s || 3); i++) { const m = new THREE.Mesh(planeGeo, mat('#e8e2d4')); m.scale.set(.32, .42, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(x + R(-1.5, 1.5), y + .015, z + R(-1.5, 1.5)); m.receiveShadow = true; wAdd(m); } }
-  else if (k === 'sidewalk') { tileGrid('roads/tile-high', x, y, z, w, .16, d, 2); }
-  else if (k === 'awning') { const hz = Math.abs(Math.cos(a)) > .5, n = Math.max(1, Math.round(w / 2.4)); for (let i = 0; i < n; i++) { const of = -w / 2 + (i + .5) * w / n, px = x + of * Math.cos(a), pz = z - of * Math.sin(a); kitFit(ASSETS.kit['commercial/detail-awning-wide'], px, (y || 2.7) - .8, pz, hz ? w / n : d, 1, hz ? d : w / n, a); } }
-  else if (k === 'sign' || k === 'neon') {
-    const neon = k === 'neon' ? D.c || '#ff4a7a' : null, m = new THREE.Mesh(planeGeo, k === 'neon' ? new THREE.MeshBasicMaterial({ map: signTex(D.t || 'ABERTO', neon, 'none'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) : new THREE.MeshToonMaterial({ map: signTex(D.t || 'LOJA', null, D.c), gradientMap: GRAD }));
-    m.scale.set(w, w / 4, 1); m.position.set(x, y || 3, z); m.rotation.set(-.35, a, 0, 'YXZ'); wAdd(m); if (neon) S.blinkers.push(m);
+  if (ONE[k]) { const g = put(any(ONE[k], Math.random()), x, y, z, k === 'bush' ? R(0, TAU) : a); if (g && D.s) g.scale.setScalar(D.s); attachSockets(g); }
+  else if (FLOOR[k]) grid(FLOOR[k][0], x, y, z, w, FLOOR[k][1], d, null);
+  else if (k === 'paper') for (let i = 0; i < (D.s || 3); i++) put('rua/papel', x + R(-1.5, 1.5), y + .01, z + R(-1.5, 1.5), R(0, TAU));
+  else if (k === 'awning') { const hz = Math.abs(Math.cos(a)) > .5; row('rua/toldo', x, (y || 2.7) - .8, z, hz ? w : d, 1, hz ? d : w, null, { yaw: a, tint: D.c ? { cor1: D.c } : null }); }
+  else if (k === 'sign') {
+    const s = w / sizeOf('rua/placa')[0], g = put('rua/placa', x, y || 3, z, a); if (!g) return; g.rotation.set(-.35, a, 0, 'YXZ'); g.scale.setScalar(s);
+    const t = nodeOf(g, 'texto'), m = t && t.children.find(q => q.isMesh); if (!m) return;   // o texto é desenhado na frente da peça "texto"
+    const b = m.geometry.boundingBox, f = new THREE.Mesh(planeGeo, new THREE.MeshToonMaterial({ map: signTex(D.t || 'LOJA', null, D.c), gradientMap: GRAD })); f.scale.set(b.max.x - b.min.x, b.max.y - b.min.y, 1); f.position.set((b.max.x + b.min.x) / 2, (b.max.y + b.min.y) / 2, b.max.z + .004); t.add(f);
   }
-  else if (k === 'bench') kitFit(ASSETS.kit['kay/bench'] || ASSETS.kit['furniture/bench'], x, y, z, 1.8, .7, .7, a);
-  else if (k === 'traffic_light') kitFit(ASSETS.kit[pick(['kay/trafficlight_A', 'kay/trafficlight_B'])] || ASSETS.kit['roads/traffic-light'], x, y, z, .9, 4.2, .8, a, null, 1);
-  else if (k === 'pole') kitFit(ASSETS.kit['roads/electricity-pole'], x, y, z, 2.6, 5.5, 1, a);
-  else if (k === 'road_sign') kitFit(ASSETS.kit['roads/road-sign-empty'], x, y, z, .3, 2.6, .3, a);
-  else if (k === 'parasol') kitFit(ASSETS.kit['commercial/detail-parasol-a'], x, y, z, 2.2, 2.6, 2.4, a);
-  else if (k === 'road') tileGrid('roads/road-straight', x, y, z, w, .02, d, D.u || 4, null, D.r ? PI / 2 : 0);
-  else if (k === 'pavement') tileGrid('roads/tile-low', x, y, z, w, .03, d, D.u || 2);
-  else if (k === 'bench') { const [bx, bz] = rotXZ(0, 0); const g = new THREE.Group(); g.position.set(bx, y, bz); g.rotation.y = a; wAdd(g); for (const [px, py, pz, sw, sh, sd, c] of [[0, .45, 0, 1.6, .08, .45, '#8a5a32'], [0, .75, -.2, 1.6, .3, .06, '#8a5a32'], [-.7, .22, 0, .08, .45, .4, '#2a2a2e'], [.7, .22, 0, .08, .45, .4, '#2a2a2e']]) { const m = new THREE.Mesh(geoBox, mat(c)); m.scale.set(sw, sh, sd); m.position.set(px, py, pz); m.castShadow = true; g.add(m); } }
-  else if (k === 'hydrant') kitFit(ASSETS.kit['kay/firehydrant'], x, y, z, .55, .85, .5, a);
-  else if (k === 'trash_can') kitFit(ASSETS.kit[pick(['kay/trash_A', 'kay/trash_B'])] || ASSETS.kit['furniture/trashcan'], x, y, z, .8, 1, .8, a, null, 1);
+  else if (k === 'neon') {
+    const m = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: signTex(D.t || 'ABERTO', D.c || '#ff4a7a', 'none'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.scale.set(w, w / 4, 1); m.position.set(x, y || 3, z); m.rotation.set(-.35, a, 0, 'YXZ'); wAdd(m); S.blinkers.push(m);
+  }
+  else if (has(k)) put(k, x, y, z, a);   // qualquer modelo da biblioteca pelo nome
 }
 
 export { buildDeco };

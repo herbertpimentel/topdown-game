@@ -53,7 +53,11 @@ A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD)
 
 **Efeitos de tiro** (`public/js/fx/gunFx.js`): clarão em estrela com labareda no cano, projétil brilhante que viaja e deixa faixa de fumaça, faísca em estrela com anel de choque no impacto; tudo em pools de malhas. O personagem pisca branco ao ser atingido, a arma sobe com o coice e o cano solta fumaça depois da rajada. `window.__fxSlow = .05` deixa os efeitos em câmera lenta para depurar.
 
-**Prédios** (`building`) são só uma caixa de colisão no servidor. No cliente, na cidade, `kayBlock` (`world/kit.js`) enche o quarteirão com os prédios do KayKit City Builder Bits (escala 6, andar de 3 m), em fileiras viradas para a rua; quarteirões fundos ganham uma segunda fileira de costas. Carros, postes, lixeiras, hidrantes, bancos, semáforos e caçambas também vêm do KayKit. O antigo `modularBlock` monta a caixa com o kit Modular Buildings na escala dos personagens (módulo de 4,8 m, andar de 3 m, porta de 2,4 m): fachada em toda a borda, térreo de loja ou de casa, andares de cima com janelas e sacadas, telhado com caixas de ar. Depois `bake` une as peças em uma malha por material, e a decoração do mapa inteiro também é unida em trechos de 40 m.
+**Modelos** (`assets-src/`, `docs/ASSETS.md`): cada objeto é um FBX com um JSON ao lado (tamanho, pontos, peças que abrem). Em desenvolvimento o cliente lê o FBX; `npm run build` gera GLB em `dist/models`. `public/js/assets/library.js` entrega as cópias e `public/js/world/propModels.js` diz que modelo representa cada tipo de prop. Editor em `/editor.html`.
+
+**Prédios** (`building`) são só uma caixa de colisão no servidor. No cliente, `buildBlock` (`world/buildings.js`) divide o quarteirão em prédios de 6 a 10 m montados com módulos de fachada de 2 m por andar de 3 m; quarteirões fundos ganham uma segunda fileira de costas. Cada prédio vira uma malha por material, e a decoração do mapa é unida em trechos de 40 m.
+
+**Paredes** (`world/walls.js`): a fase usa grade de 1 m e `segments` (`shared/props.js`) corta em pedaços de 2 m e 1 m. O cliente escolhe quina, T, cruz ou ponta pelos vizinhos; quando um pedaço cai, o vizinho ganha a ponta quebrada.
 
 **Balística e altura do tiro** (`CombatSystem.cast`, `public/js/input/aim.js`): a bala tem trajetória em três dimensões, do cano até o ponto mirado. O cursor escolhe a altura: em cima de alguém, vai na parte do corpo sob o cursor; em cima de um prop, naquele ponto. `Z` (mira baixa) e `X` (mira alta) fixam pernas ou cabeça em qualquer lugar; gamepad e toque alternam com um botão. O cliente manda `h` (altura no corpo, sempre como se o alvo estivesse de pé; o servidor ajusta para agachado) e `ph`/`pd` (altura e distância de um ponto do cenário). Tiro alto demais passa por cima, tiro baixo bate no chão (`'floor'`), e um caixote baixo protege as pernas mas não o peito.
 
@@ -73,7 +77,7 @@ A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD)
 
 **Decalques moldados** (`public/js/fx/project.js`): sangue e furos são projetados nas malhas dentro de uma caixa e recortados por ela, então dobram nas quinas, sobem na calçada e acabam na beira da superfície. Malha com `userData.mark` (a própria marca) ou `userData.void` (janela sem vidro) não recebe mancha.
 
-**Veículos** (`public/js/world/vehicles.js`): os triângulos de vidro do modelo viram painéis separados. Vidro lateral estoura no primeiro tiro; o para-brisa trinca e cai no segundo. Pneu atingido fura e o carro arria naquele canto. Explosão e golpe também quebram. É visual e local: quem entra depois vê o carro inteiro.
+**Veículos** (`public/js/world/vehicles.js`): as peças vêm separadas no modelo (`vidro_*`, `roda_*` e as partes do JSON). Vidro lateral estoura no primeiro tiro; o para-brisa trinca e cai no segundo. Pneu atingido fura e o carro arria naquele canto. Explosão e golpe também quebram. É visual e local: quem entra depois vê o carro inteiro.
 
 **Oclusão** (`public/js/world/occlusion.js`): raios da câmera até seis pontos do corpo, contra a malha de cada peça (prédio, toldo, parede). A peça só fica translúcida quando tapa mesmo o jogador.
 
@@ -121,11 +125,11 @@ net/Protocol.js          formato compacto da rede (init e snapshots)
 
 ### Como estender
 
-- **Nova arma**: adicione em `WD` (`shared/weapons.js`) e o modelo e som no cliente.
+- **Nova arma**: adicione em `WD` (`shared/weapons.js`), o modelo em `assets-src/armas/<id>` (com os pontos `cano` e `ejecao`) e o som no cliente.
 - **Novo inimigo**: crie um arquétipo em `shared/npcs.js` herdando de outro (`defineNpc`) e um prefab em `prefabs.js`. Comportamento novo é uma agenda em `server/ai/schedules`. Receitas em `docs/IA.md`.
 - **Nova interação** (alavanca, computador...): adicione um objeto `{ name, find, use }` em `INTERACTIONS` (`InteractionSystem.js`).
 - **Novo item**: adicione em `ITEMS` (`shared/items.js`) e o efeito em `COLLECT` (`LootSystem.js`).
-- **Novo prop**: componente em `PROPS`, prefab em `prefabs.js`, visual no cliente.
+- **Novo prop**: componente em `PROPS`, prefab em `prefabs.js`, modelo em `assets-src` e uma linha em `BUILD` (`world/propModels.js`). Móvel que abre só precisa do modelo `moveis/<use>`.
 
 ## public/ (cliente)
 
@@ -134,9 +138,10 @@ O cliente fica em `public/js/`, um módulo por assunto. `main.js` é o ponto de 
 ```
 core/        util.js (DOM, aleatório), state.js (estado compartilhado S: mundo atual, listas, jogador local)
 render/      renderer, texturas, luzes, partículas na GPU, ambiente (hora e clima), materiais
-assets/      biblioteca de modelos (kits Kenney, armas), carregamento e conversão para toon
+assets/      library (modelos FBX/GLB + JSON), model (leitura), fxPresets (efeitos dos pontos)
+editor/      editor de modelos (/editor.html)
 world/       worldView (monta o mundo do init), propViews (visual de cada prop), decoViews,
-             kit (encaixe de modelos pela caixa), worldAnim (portas), occlusion (transparência), roofs (telhado dos ambientes), vehicles (vidros e pneus), visibility (visão e pegadas)
+             propModels (modelo de cada prop), place (módulos e fileiras), walls, buildings, sockets (luz e partícula dos pontos), worldAnim (portas), occlusion (transparência), roofs (telhado dos ambientes), vehicles (vidros e pneus), visibility (visão e pegadas)
 characters/  avatar.js (personagem por peças), characterView (arma na mão, animação), ragdoll, reactions, gore (membros), interpolation
 fx/          effects (impacto por material, explosão, destruição), fxUpdate (partículas, cápsulas que somem), marks (furos e sangue), project (decalque moldado)
 audio/       sfx.js (sons gravados: uma gravação por arma, variação só de pitch e volume), audio.js

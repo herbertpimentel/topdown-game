@@ -3,11 +3,15 @@
 import { genWorld } from '../shared/levels/galpao.js';
 import { genCity } from '../shared/levels/cidade.js';
 import { genProcedural, buildSector } from '../shared/levels/procedural.js';
+import { CHAPTERS } from './story/chapters/index.js';
 import { setupInteract } from '../shared/interactables.js';
 import { START } from '../shared/config.js';
 import { Character } from './entities/Character.js';
 
-export const LEVELS = { cidade: genProcedural, galpao: genWorld, cidade_fixa: genCity };
+// fases de ação (teste) e capítulos da história: todas devolvem os mesmos dados; a fase diz o seu modo (server/modes)
+const ACTION = { cidade: genProcedural, galpao: genWorld, cidade_fixa: genCity };
+export const ACTION_LEVELS = Object.keys(ACTION);
+export const LEVELS = { ...ACTION, ...Object.fromEntries(Object.values(CHAPTERS).map(C => [C.id, seed => ({ ...C.level(seed), mode: 'historia', chapter: C.id })])) };
 
 export class World {
   constructor(levelName, seed = Math.random() * 1e9 | 0) {

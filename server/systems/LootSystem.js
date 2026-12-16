@@ -36,7 +36,7 @@ export class LootSystem {
     W.pickups.set(k.id, k); W.emit('p+', k.id, id, r2(k.x), r2(k.z), r2(y), r2(c.x), r2(c.z));
   }
   collect(p, k) {
-    const fx = WD[k.kind] ? COLLECT.weapon : COLLECT[k.kind]; if (!fx || fx(p, k.kind, this.game, k) === false) return false;
+    const fx = WD[k.kind] ? COLLECT.weapon : COLLECT[k.kind]; if (fx ? fx(p, k.kind, this.game, k) === false : !this.game.mode.collect(p, k)) return false;
     this.W.pickups.delete(k.id); this.W.emit('p-', k.id); return true;
   }
   // pega o que estiver encostando no jogador

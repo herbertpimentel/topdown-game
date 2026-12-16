@@ -7,12 +7,13 @@ import { WEATHER, envState } from '../render/environment.js';
 import { sock, joined, pred } from '../net/net.js';
 import { toast } from '../ui/hud.js';
 import { setAimLevel, cycleAim } from './aim.js';
+import { journal } from '../story/panels.js';
 
 /* ---------- entrada ---------- */
 const keys = {}, mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false }; let mode = isTouch ? 'touch' : 'mouse'; S.aimAng = PI; S.rollReq = false; const aimPt = { x: 0, z: 70, ok: false };
 let moveRel = 'screen'; S.moveBasis = null; S.aimDist = 9; S.faceAng = 0; try { moveRel = localStorage.getItem('gtd-move2') || 'screen'; } catch (e) { }
 const act = a => { if (joined && S.me && !S.me[13]) sock.emit('act', a); };
-const reload = () => act({ k: 'rl' }), swap = i => act({ k: 'sw', i }), interact = () => act({ k: 'it' });
+const reload = () => act({ k: 'rl' }), swap = i => act({ k: 'sw', i }), interact = () => S.ui ? S.ui.ok() : act({ k: 'it' });   // com um painel aberto (S.ui), os comandos são dele
 // granada: segurar mira (arco + área de explosão), soltar lança
 let gAim = null; S.crouch = false; let sprintKey = false;
 function gTarget() {
@@ -31,7 +32,9 @@ const melee = () => act({ k: 'ml' }), kick = () => act({ k: 'kk' });
 function crouchOrSlide() { if (pred.sprint) { S.slideReq = true; return; } S.crouch = !S.crouch; const b = $('bCr'); if (b) b.classList.toggle('on', S.crouch); }
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
+  if (S.ui) { if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); if (!e.repeat) S.ui.key(e); return; }
   keys[e.code] = true; if (e.repeat) return;
+  if (e.code === 'KeyJ' || e.code === 'Tab' && S.story) { e.preventDefault(); journal(); return; }
   if (e.code === 'KeyR') reload(); if (e.code === 'KeyQ') swap(); if (e.code === 'KeyE') interact(); if (e.code === 'KeyG') grenadeStart('g');
   if (e.code === 'KeyC' || e.code === 'ControlLeft') { e.preventDefault(); crouchOrSlide(); }
   if (e.code === 'KeyZ') setAimLevel(-1); if (e.code === 'KeyX') setAimLevel(1);   // mira baixa (pernas) e alta (cabeça)
@@ -47,9 +50,10 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyG') grenadeEnd('g'); });
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('wheel', e => { if (!S.me) return; const n = S.me[9].length; if (n < 2) return; swap((S.me[8] + (e.deltaY > 0 ? 1 : n - 1)) % n); }, { passive: true });
+addEventListener('wheel', e => { if (!S.me || S.ui) return; const n = S.me[9].length; if (n < 2) return; swap((S.me[8] + (e.deltaY > 0 ? 1 : n - 1)) % n); }, { passive: true });
 const joyEl = { L: $('jl'), R: $('jr') }, joy = { L: null, R: null };
 cv.addEventListener('pointerdown', e => {
+  if (S.ui) return;
   if (e.pointerType === 'touch') { const s = e.clientX < innerWidth / 2 ? 'L' : 'R'; if (joy[s]) return; joy[s] = { id: e.pointerId, ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 }; const el = joyEl[s]; el.style.display = 'block'; el.style.left = e.clientX + 'px'; el.style.top = e.clientY + 'px'; el.firstElementChild.style.transform = ''; mode = 'touch'; }
   else { mode = 'mouse'; if (e.button === 0) { if (gAim) grenadeCancel(); else mouse.down = true; } else if (e.button === 2) grenadeStart('m'); }
 });
@@ -64,7 +68,7 @@ S.fireTap = false; let touchFire = null; let fo = { x: 0, y: 0 }; const bF = $('
 bF.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); touchFire = e.pointerId; S.fireTap = true; fo = { x: e.clientX, y: e.clientY }; bF.classList.add('on'); });
 addEventListener('pointermove', e => { if (e.pointerId !== touchFire) return; const dx = e.clientX - fo.x, dy = e.clientY - fo.y; if (Math.hypot(dx, dy) > 12) { S.aimAng = Math.atan2(dx, dy); mode = 'touch'; } });
 const fUp = e => { if (e.pointerId === touchFire) { touchFire = null; bF.classList.remove('on'); } }; addEventListener('pointerup', fUp); addEventListener('pointercancel', fUp);
-tapBtn('bRl', reload); tapBtn('bSw', () => swap()); tapBtn('bRec', interact); tapBtn('bRo', roll);
+tapBtn('bRl', reload); tapBtn('bSw', () => swap()); tapBtn('bRec', interact); tapBtn('bRo', roll); tapBtn('bJo', journal);
 tapBtn('bCr', crouchOrSlide); tapBtn('bMl', melee); tapBtn('bKk', kick); tapBtn('bAl', cycleAim);
 // celular: segura o botão Granada e arrasta para escolher direção e distância; solta para lançar
 const bG = $('bGr'); let gTouch = null, go = { x: 0, y: 0 };
@@ -79,7 +83,8 @@ function readPad(mv) {
   const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed); let f = false; if (b(7) || b(5)) { f = true; mode = 'pad'; }
   padSprint = b(6);
   const edge = (i, fn, upFn) => { if (b(i) && !padPrev[i]) fn(); else if (!b(i) && padPrev[i] && upFn) upFn(); padPrev[i] = b(i); };
-  edge(2, reload); edge(3, () => swap()); edge(0, interact); edge(1, roll); edge(10, crouchOrSlide); edge(11, melee); edge(13, kick); edge(12, cycleAim);
+  if (S.ui) { edge(0, interact); edge(1, () => S.ui.close()); edge(12, () => S.ui?.move(-1)); edge(13, () => S.ui?.move(1)); edge(9, () => S.ui.close()); return false; }
+  edge(9, journal); edge(2, reload); edge(3, () => swap()); edge(0, interact); edge(1, roll); edge(10, crouchOrSlide); edge(11, melee); edge(13, kick); edge(12, cycleAim);
   edge(4, () => { grenadeStart('p'); if (gAim) { gAim.a = S.aimAng; gAim.d = 9; } }, () => grenadeEnd('p'));
   if (gAim && gAim.src === 'p') { const m = Math.hypot(rx, ry); gAim.a = S.aimAng; if (m > .3) gAim.d = 2 + (m - .3) / .7 * (GMAX - 2); }
   return f;

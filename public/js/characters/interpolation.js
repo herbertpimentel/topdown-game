@@ -2,7 +2,7 @@
 import { S } from '../core/state.js';
 import * as THREE from 'three';
 import { GR, PI, angDiff, groundAt } from '/shared/core.js';
-import { mat, gGeo, rGeo } from '../render/materials.js';
+import { spawn } from '../assets/library.js';
 import { wAdd } from '../world/worldState.js';
 
 function interpChars(rt) {
@@ -19,14 +19,14 @@ function interpChars(rt) {
   const seenG = new Set();
   for (const [id, L] of last.gm) {
     seenG.add(id); let g = S.gMap.get(id);
-    if (!g) { const m = new THREE.Mesh(gGeo, mat('#3c4a2a')); m.castShadow = true; wAdd(m); const ring = new THREE.Mesh(new THREE.RingGeometry(GR - .12, GR, 48), new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); ring.rotation.x = -PI / 2; ring.position.y = .05; wAdd(ring); g = { m, ring, t: 0 }; S.gMap.set(id, g); }
+    if (!g) { const m = spawn('armas/granada'); wAdd(m); const ring = new THREE.Mesh(new THREE.RingGeometry(GR - .12, GR, 48), new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); ring.rotation.x = -PI / 2; ring.position.y = .05; wAdd(ring); g = { m, ring, t: 0 }; S.gMap.set(id, g); }
     const B = b.gm.get(id) || L, A = a.gm.get(id) || B; g.m.position.set(A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k, A[3] + (B[3] - A[3]) * k);
   }
   for (const [id, g] of S.gMap) if (!seenG.has(id)) { S.world.remove(g.m); S.world.remove(g.ring); S.gMap.delete(id); }
   const seenR = new Set();
   for (const [id, L] of last.rm) {
     seenR.add(id); let r = S.rMap.get(id);
-    if (!r) { const m = new THREE.Mesh(rGeo, mat('#4a5530')); wAdd(m); r = { m }; S.rMap.set(id, r); }
+    if (!r) { const m = spawn('armas/foguete'); wAdd(m); r = { m }; S.rMap.set(id, r); }
     const B = b.rm.get(id) || L, A = a.rm.get(id) || B; r.m.position.set(A[1] + (B[1] - A[1]) * k, 1.2, A[2] + (B[2] - A[2]) * k); r.m.rotation.y = B[3];
   }
   for (const [id, r] of S.rMap) if (!seenR.has(id)) { S.world.remove(r.m); S.rMap.delete(id); }

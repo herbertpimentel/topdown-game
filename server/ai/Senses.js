@@ -9,7 +9,7 @@ import { PASSIVE, EV } from './core/registry.js';
 const MURK = { clear: 1, wet: 1, rain: .9, fog: .7, storm: .75 }, DAMP = { clear: 1, wet: 1, rain: .8, fog: 1, storm: .65 };
 
 // quem este NPC quer ver morto
-export const hostile = (m, o) => m.npc.isHostileTo(o) || (m.def.huntsCivilians && o.team === 'n' && !o.down);
+export const hostile = (m, o) => m.npc.isHostileTo(o) || (m.def.huntsCivilians && o.team === 'n' && !o.down && !o.npc);   // personagem da história fica fora da briga
 
 export function look(m, game) {
   const e = m.npc, W = game.world, S = m.def.senses, now = m.now, passive = PASSIVE.has(m.state), murk = MURK[game.env[1]] || 1;

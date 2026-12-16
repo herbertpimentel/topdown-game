@@ -1,7 +1,7 @@
 // Personagens: monta o avatar, troca a arma na mão e anima (andar, mirar, golpes, morte).
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { buildAvatar, poseAvatar, deadPose, downPose, crawlPose, specFor, avatarMaterial } from './avatar.js';
+import { buildAvatar, poseAvatar, deadPose, downPose, crawlPose, specFor, baseMaterial, isBody } from './avatar.js';
 import { Ragdoll, captureBlend, capturePose, applyBlend, resetRig } from './ragdoll.js';
 import { hitImpulse, applyReactions, addWound } from './reactions.js';
 import { WIDS, PI, TAU, LEG_BITS } from '/shared/core.js';
@@ -9,7 +9,7 @@ import { R, PCOLS } from '../core/util.js';
 import { applyGesture } from './gestures.js';
 import { GRAD, mat, blobGeo, blobMat, ringGeo } from '../render/materials.js';
 import { wAdd } from '../world/worldState.js';
-import { GUN_LEN, ASSETS } from '../assets/assets.js';
+import { has, spawn, socket } from '../assets/library.js';
 import { particle, decal } from '../fx/effects.js';
 import { bloodMats, ichorMats } from '../render/textures.js';
 const bloodOf = c => c.kind === 1 && c.col === 2 ? ichorMats : bloodMats;
@@ -17,7 +17,7 @@ const bloodOf = c => c.kind === 1 && c.col === 2 ? ichorMats : bloodMats;
 const HIT_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function makeChar(id, kind, col) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
-  const A = buildAvatar(specFor(kind, col, id), GRAD); g.add(A.root);
+  const A = buildAvatar(S.looks && S.looks.get(id) || specFor(kind, col, id), GRAD); g.add(A.root);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: kind === 0 ? PCOLS[col % 8] : kind === 3 ? 0x6fdc8c : 0xffffff, transparent: true, opacity: kind === 0 ? .55 : kind === 3 ? .55 : kind === 2 ? .3 : 0, depthWrite: false }));
   ring.rotation.x = -PI / 2; ring.position.y = .04; g.add(ring);
   // sombra de contato: ajuda a ler a posição real quando o personagem está pulando ou no alto
@@ -33,8 +33,12 @@ function setKind(c, kind) {
 function setGun(c, wid) {
   if (c.wid === wid) return; c.wid = wid; const w = WIDS[wid];
   if (c.gun) c.gunHold.remove(c.gun); c.gun = null; c.gunLen = 0;
-  const src = ASSETS.guns[w]; if (!src || c.kind === 2) return;
-  const m = src.clone(true); m.scale.setScalar(src.userData.s || 1); m.position.z = -(src.userData.z0 || 0) - .12; c.gun = m; c.gunLen = GUN_LEN[w] || .6; c.gunHold.add(m);
+  if (!has('armas/' + w) || c.kind === 2) return;
+  c.gun = spawn('armas/' + w); c.gunLen = (socket('armas/' + w, 'cano')?.pos[2] ?? .5) + .12; c.gunHold.add(c.gun);   // a coronha fica 12 cm atrás da mão
+}
+// ponto da arma na mão do personagem, no mundo ('cano', 'ejecao'), ou null sem arma
+function gunPoint(c, k, out = new THREE.Vector3()) {
+  const s = c && c.gun && c.gun.visible && socket(c.gun.userData.asset, k); if (!s) return null; c.gun.updateWorldMatrix(true, false); return out.set(...s.pos).applyMatrix4(c.gun.matrixWorld);
 }
 // ações curtas (soco, chute, arremesso, usar)
 const ACT = { 'attack-melee-right': ['punch', .32], 'attack-kick-right': ['kick', .45], 'interact-right': ['throw', .5] };
@@ -52,7 +56,7 @@ function killChar(c, force = 1, info = null) {
 // capacete arrancado pelo tiro: sai girando, bate no chão e some depois de um tempo, como as cápsulas
 function dropHelmet(c, dx = 0, dz = 0, fly = true) {
   const m = c.A.helmet; if (!m) return; c.A.helmet = null;
-  if (c.bodyMeshes) c.bodyMeshes = c.bodyMeshes.filter(q => q !== m); m.material = avatarMaterial();
+  if (c.bodyMeshes) c.bodyMeshes = c.bodyMeshes.filter(q => q !== m); m.traverse(q => { if (isBody(q)) q.material = baseMaterial(q); });
   if (!fly) { m.removeFromParent(); return; }
   c.g.updateMatrixWorld(true); S.world.attach(m); m.scale.setScalar(1);
   S.parts.push({ m, k: 'helmet', vx: dx * R(2.5, 4.5) + R(-1, 1), vy: R(3.5, 5), vz: dz * R(2.5, 4.5) + R(-1, 1), sx: R(-14, 14), sz: R(-14, 14), fl: c.floorY ?? (c.y || 0) });
@@ -107,7 +111,7 @@ function animChar(c, dt) {
   // acerto: o corpo pisca branco por um instante (clássico dos arcades)
   if ((c.hitT || 0) > 0 || c.flashOn) {
     c.hitT = (c.hitT || 0) - dt; const on = c.hitT > .12 && !c.dead;
-    if (on !== !!c.flashOn) { c.flashOn = on; if (!c.bodyMeshes) { c.bodyMeshes = []; c.A.root.traverse(m => { if (m.isMesh && m.material === avatarMaterial()) c.bodyMeshes.push(m); }); } for (const m of c.bodyMeshes) m.material = on ? HIT_MAT : avatarMaterial(); }
+    if (on !== !!c.flashOn) { c.flashOn = on; if (!c.bodyMeshes) { c.bodyMeshes = []; c.A.root.traverse(m => { if (m.isMesh && isBody(m)) c.bodyMeshes.push(m); }); } for (const m of c.bodyMeshes) m.material = on ? HIT_MAT : baseMaterial(m); }
   }
   c.pop = Math.max(0, c.pop - dt * 1.2); const p = c.pop;
   c.g.scale.set(1 + p, 1 - p, 1 + p);
@@ -146,4 +150,4 @@ function standUp(c) {
   c.downMode = false; c.rag = null; c.ring.visible = true; c.blend = capturePose(c); c.rigDirty = true; if (c.gun) c.gun.visible = true; c.react = null;
 }
 
-export { makeChar, setKind, setGun, playOnce, killChar, downChar, hitChar, dropHelmet, animChar };
+export { makeChar, setKind, setGun, gunPoint, playOnce, killChar, downChar, hitChar, dropHelmet, animChar };

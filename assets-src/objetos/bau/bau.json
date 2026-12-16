@@ -1,0 +1,10 @@
+{
+  "size": [1, 0.7, 0.7],
+  "parts": {
+    "tampa": {
+      "move": "rotate",
+      "axis": "x",
+      "value": -105
+    }
+  }
+}

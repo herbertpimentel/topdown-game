@@ -25,19 +25,22 @@ import { dv, pv, sound } from '../audio/audio.js';
 import { toast } from '../ui/hud.js';
 import { speak, hush } from '../fx/comms.js';
 import { gesture } from '../characters/gestures.js';
+import { initStory, bindStory } from '../story/story.js';
+import { unlocked, powerFx } from '../story/gadgets.js';
 
 /* ---------- rede ---------- */
 const sock = io({ autoConnect: false, transports: ['websocket', 'polling'] });
 let joined = false; S.myName = ''; S.snaps = []; let timeOff = null; S.me = null; S.pending = []; S.seq = 0; let rtt = 0;
 const pred = { x: 0, z: 76, roll: 0, rollCd: 0, rdx: 0, rdz: 1, r: .42 }, vOff = { x: 0, z: 0 }, view = { x: 0, z: 76 };
-sock.on('connect', () => { $('net').style.display = 'none'; if (S.myName) sock.emit('join', S.myName); });
+sock.on('connect', () => { $('net').style.display = 'none'; if (S.myName) sock.emit('join', S.myName, S.wantLevel); });
 sock.on('disconnect', () => { $('net').textContent = 'Reconectando…'; $('net').style.display = 'block'; });
+bindStory(sock);
 sock.on('full', () => { $('net').textContent = 'Partida cheia (8 jogadores)'; $('net').style.display = 'block'; });
 sock.on('chunk', d => { if (joined) addChunk(d); });
 sock.on('init', d => {
   // servidor foi atualizado enquanto a página estava aberta: o código do cliente ficou velho, recarrega
   if (S.serverVer && d.ver && d.ver !== S.serverVer) { location.reload(); return; } S.serverVer = d.ver;
-  initWorld(d); joined = true; if (d.env) setEnv(d.env[0], d.env[1], true); });
+  initStory(d.story); initWorld(d); joined = true; if (d.env) setEnv(d.env[0], d.env[1], true); });
 sock.on('env', ([h, w]) => { setEnv(h, w); toast(`${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round(h % 1 * 60)).padStart(2, '0')} · ${(WEATHER[w] || WEATHER.clear).n}`); });
 sock.on('you', id => { S.myChar = id; S.me = null; S.pending = []; });
 sock.on('roster', setRoster);
@@ -133,6 +136,8 @@ function handleEvent(e) {
     if (e[3] === 2) { smashNear(c.x + Math.sin(c.ang), c.z + Math.cos(c.ang), Math.sin(c.ang), Math.cos(c.ang)); S.FY = c.y || 0; puff(c.x + Math.sin(c.ang) * .9, S.FY + 1, c.z + Math.cos(c.ang) * .9, 4, C.dust0, C.dust1, .3, 1, .6, .45, 1); }
   }
   else if (k === 'dr') openPart(e[1], e[2], !!e[3], !!e[4]);   // porta, gaveta, tampa: prop, parte, aberta, arrombada
+  else if (k === 'lk') unlocked(e[1]);
+  else if (k === 'sx') powerFx(e[1], e[2]);
   else if (k === 'b') speak(e[1], e[2], e[3], e[4], e[5]);   // fala: balão, rádio e voz
   else if (k === 'bx') hush(e[1]);
   else if (k === 'an') { const c = S.charMap.get(e[1]); if (c) gesture(c, e[2]); }
@@ -145,7 +150,7 @@ function handleEvent(e) {
   else if (k === 'p-') { const p = S.pickMap.get(e[1]); if (p) { puff(p.x, p.y + .3, p.z, 3, C.dust0, C.dust1, .2, .8, .5, .35, .6); S.world.remove(p.g); S.pickMap.delete(e[1]); } }
   else if (k === 'g') { const c = S.charMap.get(e[1]); if (c) { sound([.3, 4000, 2], Math.hypot(c.x - view.x, c.z - view.z)); playOnce(c, 'interact-right'); } }
   else if (k === 'rm') { const c = S.charMap.get(e[1]); if (c) { S.world.remove(c.g); S.charMap.delete(e[1]); } }
-  else if (k === 'end') { $('ovt').textContent = e[1] ? 'Extração concluída' : 'Esquadrão abatido'; $('ovs').textContent = e[2]; $('over').style.display = 'flex'; }
+  else if (k === 'end') { $('ovt').textContent = e[3]; $('ovs').textContent = e[2]; $('over').style.display = 'flex'; }
   S.FY = 0;
 }
 

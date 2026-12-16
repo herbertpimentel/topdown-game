@@ -1,0 +1,74 @@
+// Que modelo representa cada prop e como ele entra na caixa de colisão dele. Para trocar a aparência de um objeto, troque o
+// FBX em assets-src; aqui só muda quando um tipo novo de prop aparece.
+//   one    um modelo só, esticado até a caixa se ela não for a do JSON (size)
+//   row    módulos enfileirados no lado comprido (parede, cerca, balcão)
+//   grid   módulos lado a lado (plataforma, degrau)
+import { S } from '../core/state.js';
+import * as THREE from 'three';
+import { PI, TAU, defOf, defId } from '/shared/core.js';
+import { ringGeo } from '../render/materials.js';
+import { wAdd, cube } from './worldState.js';
+import { put, row, grid, any, yawOf } from './place.js';
+import { attachSockets } from './sockets.js';
+import { buildBlock } from './buildings.js';
+import { setupCar } from './vehicles.js';
+import { movePart } from './openables.js';
+import { has, names, sizeOf, pickTint, partPose, nodeOf } from '../assets/library.js';
+
+const H = PI / 2;
+function one(name, o, L, { yaw = null, box = true, tint = null } = {}) {
+  const g = put(name, o.x, o.y0, o.z, yaw ?? yawOf(o, sizeOf(name)), box ? [o.w, o.h - o.y0, o.d] : null, L, tint); attachSockets(g, o, L); return g;
+}
+const line = (base, o, L) => row(base, o.x, o.y0, o.z, o.w, o.h - o.y0, o.d, L);
+// liga as partes do JSON às partes do interagível (mesmos ids)
+function open(o, g, sign = 1) { const D = defOf(o); if (D && g) D.parts.forEach((p, i) => { const f = partPose(g, p.id, sign); if (f) movePart(o, i, f); }); }
+// modelo da família com as medidas mais parecidas com as da caixa
+function closest(dir, o) {
+  const long = Math.max(o.w, o.d), short = Math.min(o.w, o.d), far = n => { const [w, h, d] = sizeOf(n), r = (a, b) => Math.abs(Math.log(a / b)); return r(Math.max(w, d), long) + r(Math.min(w, d), short) + r(h, o.h - o.y0); };
+  return names(dir).sort((a, b) => far(a) - far(b))[0];
+}
+
+const BUILD = {
+  wall: (o, L) => line(o.m === 'solid' ? 'estrutura/muro' : 'estrutura/parede', o, L),
+  cwall: (o, L) => line('estrutura/concreto', o, L),
+  window: (o, L) => line('estrutura/janela', o, L),
+  bus: (o, L) => line('veiculos/onibus', o, L),
+  shelf: (o, L) => line('objetos/prateleira', o, L),
+  rail: (o, L) => line('estrutura/guarda_corpo', o, L),
+  fence: (o, L) => { const hz = o.w >= o.d; row('rua/cerca', o.x, o.y0, o.z, hz ? o.w : .2, o.h - o.y0, hz ? .2 : o.d, L); },
+  barrier: (o, L) => o.w > 2.5 && o.d > 2.5 ? one('objetos/canteiro', o, L) : line(o.m === 'wood' ? 'objetos/balcao' : 'objetos/barreira', o, L),
+  plat: (o, L) => grid('estrutura/plataforma', o.x, o.y0, o.z, o.w, o.h - o.y0, o.d, L),
+  porch: (o, L) => grid('estrutura/degrau', o.x, o.y0, o.z, o.w, o.h - o.y0, o.d, L),
+  stairs: (o, L) => one('estrutura/escada', o, L, { yaw: o.ax === 'z' ? (o.dir > 0 ? 0 : PI) : o.dir * H }),   // o modelo sobe para +z
+  pillar: (o, L) => one('estrutura/pilar', o, L),
+  door(o, L) {   // dobradiça no -x do modelo: gira o modelo para ela cair no lado certo, e abre sempre para o mesmo lado
+    const hz = o.w > o.d, left = o.hinge < 0, len = hz ? o.w : o.d, yaw = hz ? (left ? 0 : PI) : left ? -H : H, g = one(len > 1.5 ? 'estrutura/porta_2m' : 'estrutura/porta_1m', o, L, { yaw });
+    open(o, g, hz === left ? 1 : -1); const f = g && nodeOf(g, 'folha'); if (!f) return;
+    o.piv = new THREE.Group(); o.piv.rotation.y = -yaw; o.piv.position.y = -f.position.y; f.add(o.piv);   // dobradiça alinhada ao mundo: o que se prende nela (cadeado) gira com a folha
+  },
+  crate: (o, L) => one(closest('objetos/caixote', o), o, L),
+  container: (o, L, r) => one('objetos/container', o, L, { tint: pickTint('objetos/container', r) }),
+  barrel: (o, L, r) => one('objetos/barril', o, L, { yaw: (r() * 4 | 0) * H }),
+  pump: (o, L) => one('objetos/bomba_gasolina', o, L),
+  dump: (o, L) => open(o, one(Math.max(o.w, o.d) > 1 ? 'objetos/cacamba' : 'objetos/lixeira_fogo', o, L)),
+  cache(o, L) {
+    const g = one('objetos/bau', o, L), f = g && partPose(g, 'tampa');
+    o.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x7dffae, transparent: true, opacity: .5, depthWrite: false })); o.ring.rotation.x = -H; o.ring.scale.setScalar(1.5); o.ring.position.set(o.x, o.y0 + .03, o.z); wAdd(o.ring);
+    movePart(o, 0, a => { f && f(a); if (a > 0) S.world.remove(o.ring); });
+  },
+  car(o, L, r) {
+    const all = names('veiculos/car_'), want = 'veiculos/' + o.model, n = o.model && has(want) ? want : all[r() * all.length | 0], g = put(n, o.x, o.y0, o.z, yawOf(o, sizeOf(n)), [o.w, 0, o.d], L, pickTint(n, r)); if (g) { setupCar(o, g); attachSockets(g, o, L); }
+  },
+  wreck: (o, L, r) => BUILD.car(o, L, r),
+  seat: (o, L) => one('moveis/seat', o, L),
+  tree(o, L, r) { const n = any('rua/arvore', r()), g = one(n, o, L, { yaw: r() * TAU, box: false }); if (g) g.scale.setScalar((o.h - o.y0) / sizeOf(n)[1]); },
+  roadblock: (o, L) => one('rua/cavalete', o, L),
+  lamp(o, L) { const dx = Math.abs(o.x) > 3 ? -Math.sign(o.x) : 0; one('rua/poste', o, L, { yaw: Math.atan2(dx ? 0 : -1, dx), box: false }); },   // o braço (+x) aponta para a rua
+  bldg: (o, L, r) => buildBlock(o, L, r)
+};
+export function buildProp(o, L, r) {
+  const look = 'moveis/' + defId(o);
+  if (has(look)) return open(o, one(look, o, L));   // móvel: o nome do modelo é o do interagível
+  if (BUILD[o.t]) return BUILD[o.t](o, L, r);
+  console.warn('prop sem modelo:', o.t, o.use || ''); cube(o.x, (o.h + o.y0) / 2, o.z, o.w, o.h - o.y0, o.d, '#c04ac0', null, L);   // caixa roxa: falta o modelo
+}

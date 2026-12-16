@@ -39,6 +39,7 @@ export const PROPS = {
   tree: { material: 'wood', hp: 260, noVault: true },
   roadblock: { material: 'sheet', hp: 70 },
   cache: { material: 'solid', cover: false, interactable: 'cache' },
+  gadget: { material: 'solid', cover: false, noVault: true },   // peças da narrativa: teclado, alavanca, bilhete (o prefab diz qual com 'use')
   stairs: { material: 'solid', walkable: true, cover: false },
   plat: { material: 'solid', cover: false },
   bldg: { material: 'solid', noVault: true },
@@ -53,9 +54,10 @@ export function objDefaults(o) {
   if (o.hp === undefined) o.hp = o.m === 'solid' || !T.hp ? Infinity : T.hp;
   return o;
 }
-// parede longa vira segmentos (cada pedaço quebra sozinho)
+// parede longa vira segmentos nos tamanhos dos módulos (2 m e, no fim, 1 m); cada pedaço quebra sozinho. Comprimento
+// quebrado (fora da grade) é diluído em todos
 export function segments(x, z, w, d, len = 2) {
-  const along = w >= d, L = along ? w : d, n = Math.max(1, Math.round(L / len)), s = L / n, out = [];
-  for (let i = 0; i < n; i++) { const c = -L / 2 + s * (i + .5); out.push(along ? [x + c, z, s, d] : [x, z + c, w, s]); }
+  const along = w >= d, L = along ? w : d, n = Math.max(1, Math.round(L)), k = L / n, out = []; let at = -L / 2;
+  for (let left = n; left > 0;) { const u = Math.min(left, len), s = u * k, c = at + s / 2; out.push(along ? [x + c, z, s, d] : [x, z + c, w, s]); at += s; left -= u; }
   return out;
 }

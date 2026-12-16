@@ -5,8 +5,8 @@ import { covered } from '../../shared/physics.js';
 import { ZONES } from '../../shared/config.js';
 import { KIND } from '../entities/Character.js';
 
-// prop: [id, x, z, w, d, h, tipo, semente visual, y0, eixo, direção, aberto, dobradiça, material, giro, partes abertas, interagível, modelo]
-export const propRow = o => [o.id, r2(o.x), r2(o.z), r2(o.w), r2(o.d), r2(o.h), o.t, o.vs, r2(o.y0 || 0), o.ax || 0, o.dir || 0, o.open ? 1 : 0, o.hinge || 0, o.m || 'solid', o.rot || 0, o.on || 0, o.use || 0, o.model || 0];
+// prop: [id, x, z, w, d, h, tipo, semente visual, y0, eixo, direção, aberto, dobradiça, material, giro, partes abertas, interagível, modelo, trancado (1 chave, 2 eletrônico), nome na tela, cor]
+export const propRow = o => [o.id, r2(o.x), r2(o.z), r2(o.w), r2(o.d), r2(o.h), o.t, o.vs, r2(o.y0 || 0), o.ax || 0, o.dir || 0, o.open ? 1 : 0, o.hinge || 0, o.m || 'solid', o.rot || 0, o.on || 0, o.use || 0, o.model || 0, o.lock ? (o.lock.flag ? 2 : 1) : 0, o.label || 0, o.tint || 0];
 
 const charFlags = c => (c.dead ? 1 : 0) | (c.roll > 0 ? 2 : 0) | (c.ai.idle ? 4 : 0) | (c.rl > 0 ? 8 : 0) | (covered(c) ? 16 : 0) | (c.crouch ? 32 : 0) | (c.vault ? 64 : 0) | (c.slide > 0 ? 128 : 0) | (c.sprint ? 256 : 0) | (c.down ? 512 : 0) | (c.leg > .2 ? 1024 : 0) | (c.legSide > 0 ? 2048 : 0) | (c.stag > 0 ? 4096 : 0) | (c.helmet === 0 ? 8192 : 0);
 const weaponIndex = (c, p) => p ? WIDS.indexOf(p.inventory.current.id) : c.inf ? -1 : c.team === 'e' ? (c.disarmed ? -1 : WIDS.indexOf(c.weapon || 'enemy')) : c.kind === 'civ' ? -1 : 8;
@@ -19,7 +19,8 @@ export const BUILD = String(Date.now());
 export function initPacket(game, p) {
   const W = game.world, L = W.level, col = c => c.pid ? (game.players.get(c.pid)?.col ?? 0) : 0;
   return {
-    ver: BUILD, you: p.id, char: p.char.id, exit: L.exit, carpets: L.carpets, env: game.env, level: W.name, zones: L.zones || ZONES.map(z => z.n), zoneZ: L.zoneZ || ZONES, bounds: L.bounds || null, flats: L.flats || [], decos: L.decos || [], lamps: L.lamps || [], rooms: L.rooms || [], floor: L.floor || 'tiles',
+    ver: BUILD, you: p.id, char: p.char.id, exit: L.exit, carpets: L.carpets, env: game.env, level: W.name, zones: L.zones || ZONES.map(z => z.n), zoneZ: L.zoneZ || ZONES, bounds: L.bounds || null, flats: L.flats || [], decos: L.decos || [], lamps: L.lamps || [], rooms: L.rooms || [], floor: L.floor || 'tiles', look: L.look || null,
+    mode: game.mode.id, story: game.mode.packet(p),   // narrativa: só existe no modo história
     obs: W.obs.map(propRow),
     pickups: [...W.pickups.values()].map(k => [k.id, k.kind, k.x, k.z, k.y || 0]),
     fires: W.fires.map(f => [f.id, f.x, f.z, f.s]),

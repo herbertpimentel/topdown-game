@@ -10,6 +10,8 @@
 //   face      [x, z]: lado por onde se alcança (sem isso, qualquer lado)
 //   reach     distância máxima em metros
 //   toggle    abre e fecha; sem isso só abre (gaveta, armário)
+//   again     usar não abre nada: só dispara o que a história ligou ao objeto, quantas vezes quiser (bilhete, teclado)
+//   shut      o que aparece quando está trancado (sem isso, "<nome> (trancado)")
 //   pass      aberta, deixa passar (porta de verdade)
 //   snd       som de abrir (ver SND em public/js/world/openables.js)
 //   does      o que acontece ao abrir: { efeito: parâmetro }, com os efeitos de EFFECTS (server/systems/InteractionSystem.js)
@@ -21,7 +23,7 @@ import { boxDist } from './math.js';
 import { propType } from './props.js';
 import { los } from './physics.js';
 
-const FRONT = [-.95, .95, .8, 1], F = [0, 1];
+const ALL = [-1, 1, -1, 1], FRONT = [-.95, .95, .8, 1], F = [0, 1];
 // fábricas das partes mais comuns
 const drawer = (id, y0, y1, loot = 'gaveta', x0 = -1, x1 = 1) => ({ id, n: 'gaveta', at: [x0, x1, .8, 1], face: F, does: { loot }, snd: 'gaveta', panels: [{ t: 'drawer', box: [x0, x1, y0, y1] }] });
 const leaf = (id, x0, x1, side, o = {}) => ({ id, n: 'porta', at: [x0, x1, .8, 1], face: F, snd: 'madeira', ...o, panels: [{ t: o.glass ? 'glass' : 'leaf', box: [x0, x1, 0, 1], side }] });
@@ -31,12 +33,20 @@ const CAR_ENDS = loot => [
   { id: 'capo', n: 'capô', at: [-.8, .8, .85, 1], face: [0, 1], reach: 1.3, toggle: true, snd: 'carro', does: { loot: 'capo' } }];
 
 export const INTERACTABLES = {
-  door: { n: 'porta', parts: [{ id: 'folha', n: 'porta', at: [-1, 1, -1, 1], reach: 1.6, toggle: true, pass: true }] },
+  door: { n: 'porta', parts: [{ id: 'folha', n: 'porta', at: [-1, 1, -1, 1], reach: 1.6, toggle: true, pass: true, shut: 'Porta trancada' }] },
   cache: { n: 'baú', parts: [{ id: 'tampa', n: 'baú', at: [-1, 1, -1, 1], reach: 1.5, snd: 'madeira', does: { loot: 'bau' } }] },
   // a malha dos carros é recortada nas peças pelo id (CUTS em public/js/world/vehicles.js)
   car: { n: 'carro', long: 'z', flip: true, parts: [...CAR_ENDS(), carDoor('porta_fe', 1, -.08, .3), carDoor('porta_fd', -1, -.08, .3), carDoor('porta_te', 1, -.5, -.12), carDoor('porta_td', -1, -.5, -.12)] },
   wreck: { n: 'carcaça', long: 'z', flip: true, parts: CAR_ENDS('sucata') },
   dump: { n: 'caçamba', parts: [{ id: 'tampa', n: 'caçamba', at: [-1, 1, -1, 1], reach: 1.2, toggle: true, snd: 'lata', does: { loot: 'lixo' } }] },
+
+  /* ---------- peças da narrativa: só têm o gesto; o que acontece está no capítulo (server/story/chapters) ---------- */
+  note: { n: 'bilhete', parts: [{ id: 'ler', n: 'bilhete', verb: 'Ler', at: ALL, reach: 1.4, again: true }] },
+  clipboard: { n: 'prancheta', parts: [{ id: 'ler', n: 'prancheta', verb: 'Ler', at: ALL, reach: 1.4, again: true }] },
+  photo_frame: { n: 'quadro', parts: [{ id: 'ler', n: 'quadro', verb: 'Ver', at: ALL, reach: 1.5, again: true }] },
+  keypad: { n: 'teclado', parts: [{ id: 'usar', n: 'teclado', verb: 'Usar', at: ALL, reach: 1.3, again: true }] },
+  lever: { n: 'alavanca', parts: [{ id: 'puxar', n: 'alavanca', verb: 'Puxar', at: ALL, reach: 1.2, snd: 'lata' }] },
+  power_panel: { n: 'quadro de força', parts: [{ id: 'fusivel', n: 'fusível', verb: 'Instalar', at: ALL, reach: 1.4, snd: 'lata', shut: 'Quadro de força: sem fusível' }] },
 
   /* ---------- móveis ---------- */
   cooler: { n: 'geladeira', look: { c: '#e4e9ee', trim: '#2f6fb8', inner: '#b9d6e6', shelves: 4, goods: true, head: .12 },
@@ -46,6 +56,8 @@ export const INTERACTABLES = {
   lockers: { n: 'armário de aço', look: { c: '#5d7f93', trim: '#46616f', inner: '#2a3a43', shelves: 1, vents: true },
     parts: [-1, -1 / 3, 1 / 3].map((x, i) => leaf('porta_' + (i + 1), x, x + 2 / 3, -1, { n: 'armário', snd: 'lata', does: { loot: 'armario' } })) },
   dresser: { n: 'cômoda', look: { c: '#a9764a', trim: '#7d5231', inner: '#5a3b22' }, parts: [drawer('gaveta_1', .68, 1), drawer('gaveta_2', .36, .66), drawer('gaveta_3', .04, .34)] },
+  medicine: { n: 'armário de remédios', look: { c: '#e6ebee', trim: '#c23a30', inner: '#b9c9d2', shelves: 2, goods: true },
+    parts: [{ id: 'portas', n: 'armário de remédios', at: FRONT, face: F, snd: 'vidro', does: { loot: 'farmacia' }, panels: [{ t: 'glass', box: [-1, 0, 0, 1], side: -1 }, { t: 'glass', box: [0, 1, 0, 1], side: 1 }] }] },
   filing: { n: 'arquivo', look: { c: '#7d8790', trim: '#5b646c', inner: '#33393f' }, parts: [drawer('gaveta_1', .68, 1), drawer('gaveta_2', .36, .66), drawer('gaveta_3', .04, .34)] },
   desk: { n: 'mesa', look: { c: '#96683f', trim: '#6e4a2c', inner: '#4a311d', desk: .2 }, parts: [drawer('gaveta_1', .5, .9, 'gaveta', .2, .95), drawer('gaveta_2', .06, .46, 'gaveta', .2, .95)] },
   safe: { n: 'cofre', look: { c: '#3c4650', trim: '#c9a24a', inner: '#191d21', shelves: 1, wheel: true }, parts: [leaf('porta', -1, 1, -1, { n: 'cofre', snd: 'lata', does: { loot: 'cofre' } })] },
@@ -85,9 +97,9 @@ export function findPart(c, obs) {
   const y = c.y || 0, cand = [];
   for (const o of obs) {
     if (o.dead || Math.abs(c.x - o.x) > o.w / 2 + 2 || Math.abs(c.z - o.z) > o.d / 2 + 2) continue;
-    const D = defOf(o); if (!D || Math.abs(y - (o.y0 || 0)) > 1.1) continue;
+    const D = defOf(o); if (!D || y - (o.y0 || 0) > 1.1 || (o.y0 || 0) - y > 1.4) continue;   // mesmo andar (ou preso na parede, na altura da mão)
     D.parts.forEach((p, i) => {
-      const open = isOpen(o, i); if (open && !p.toggle) return;
+      const open = isOpen(o, i); if (open && !p.toggle && !p.again) return;
       const q = partBox(o, p), d = boxDist(q, c.x, c.z); if (d > (p.reach || REACH)) return;
       if (p.face) { const [fx, fz] = quarter(...p.face, o.rot || 0), half = fx ? o.w / 2 : o.d / 2; if ((c.x - o.x) * fx + (c.z - o.z) * fz < half - .45) return; }
       const [x, z] = nearest(q, c); cand.push({ o, i, p, x, z, s: d + (open && !p.pass ? 2 : 0) + i * .001 });
@@ -97,4 +109,5 @@ export function findPart(c, obs) {
   return cand.find(k => los(c.x, c.z, k.x, k.z, obs.filter(q => q !== k.o), y, y)) || null;
 }
 // texto da ação na tela
-export const partLabel = k => `${isOpen(k.o, k.i) ? 'Fechar' : k.p.verb || 'Abrir'} ${k.p.n}`;
+export const partName = k => k.o.label || k.p.n;
+export const partLabel = k => k.o.lock && !isOpen(k.o, k.i) ? k.p.shut || `${partName(k)} (trancado)` : `${isOpen(k.o, k.i) && !k.p.again ? 'Fechar' : k.p.verb || 'Abrir'} ${partName(k)}`;

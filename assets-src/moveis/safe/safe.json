@@ -1,0 +1,10 @@
+{
+  "size": [0.9, 1, 0.8],
+  "parts": {
+    "porta": {
+      "move": "rotate",
+      "axis": "y",
+      "value": -112
+    }
+  }
+}

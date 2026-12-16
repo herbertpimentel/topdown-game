@@ -1,0 +1,5 @@
+{
+  "hides": ["franja", "coque", "pontas"],
+  "loose": true,
+  "seat": [0, 0.33, -0.01]
+}

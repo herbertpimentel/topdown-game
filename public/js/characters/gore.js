@@ -3,7 +3,7 @@
 import { S } from '../core/state.js';
 import * as THREE from 'three';
 import { R } from '../core/util.js';
-import { DIM, avatarMaterial } from './avatar.js';
+import { DIM, baseMaterial, isBody } from './avatar.js';
 import { particle, decal, ICHOR } from '../fx/effects.js';
 import { bloodMats, ichorMats } from '../render/textures.js';
 import { fleshSfx } from '../audio/sfx.js';
@@ -31,7 +31,7 @@ export function severLimb(c, i, hi, dx, dz, force = 3) {
   c.g.updateMatrixWorld(true);
   // cópia do membro com o pivô no meio dele, para girar e deitar direito
   const G = new THREE.Group(), k = grp.clone(true), w = new THREE.Vector3(), q = new THREE.Quaternion(); grp.matrixWorld.decompose(w, q, new THREE.Vector3());
-  k.traverse(m => { if (m.isMesh && m.material.isMeshBasicMaterial && m.material.color.getHex() === 0xffffff) m.material = avatarMaterial(); });   // estava piscando branco do acerto
+  k.traverse(m => { if (m.isMesh && isBody(m)) m.material = baseMaterial(m); });   // estava piscando branco do acerto
   const len = i === 0 ? -.24 : hi ? (i < 3 ? .27 : .37) : (i < 3 ? .14 : .2); k.position.set(0, len, 0); k.quaternion.identity(); k.scale.setScalar(1); stump(k, [0, 0, 0], r * .95, dark, !up);
   G.add(k); G.quaternion.copy(q); G.position.copy(w).add(new THREE.Vector3(0, -len, 0).applyQuaternion(q)); S.world.add(G);
   grp.visible = false; if (i === 0) A.helmet = null;

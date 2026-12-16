@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor de modelos</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:grid;grid-template:44px 1fr/250px 1fr 340px;background:#211f1d;color:#e9e4dc;font:13px/1.4 system-ui,sans-serif;overflow:hidden}
+header{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 12px;background:#2c2926;border-bottom:1px solid #45403a}
+header h1{font-size:14px;margin:0 8px 0 0}header .sp{flex:1}
+button,select,input,textarea{font:inherit;color:inherit;background:#37332f;border:1px solid #544e47;border-radius:5px;padding:4px 8px}
+button{cursor:pointer}button:hover{background:#443f3a}button.on{background:#c27a34;border-color:#dc9950;color:#fff}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #f0b060;outline-offset:1px}
+aside{overflow:auto;background:#282522}#left{border-right:1px solid #45403a;display:flex;flex-direction:column;overflow:hidden}#right{border-left:1px solid #45403a;padding:10px 12px 40px}
+#q{margin:8px}#list{overflow:auto;flex:1;padding-bottom:20px}
+#list h3{font-size:12px;margin:10px 10px 2px;color:#b5aa9c;font-weight:600}
+#list button{display:flex;width:100%;border:0;background:none;border-radius:0;padding:3px 10px 3px 18px;text-align:left;gap:6px}#list button:hover{background:#37332f}#list button.on{background:#c27a34}
+#list .mk{margin-left:auto;color:#a89d8f;font-size:11px}#list button.on .mk{color:#fff}
+main{position:relative;overflow:hidden}main canvas{display:block}
+#bar{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}#msg{position:absolute;left:10px;bottom:10px;background:#1a1816e0;border-radius:6px;padding:6px 10px;max-width:70%}#msg.err{background:#8a2a22}#msg:empty{display:none}
+#drop{position:absolute;inset:12px;border:3px dashed #f0b060;border-radius:10px;display:none;place-items:center;font-size:20px;background:#1a1816c0;pointer-events:none}
+section{border-top:1px solid #45403a;padding:10px 0}section:first-child{border:0;padding-top:0}section h2{font-size:13px;margin:0 0 6px;display:flex;align-items:center}section h2 button{margin-left:auto;padding:1px 8px;font-weight:400}
+.r{display:grid;grid-template-columns:78px 1fr;gap:6px;align-items:center;margin:4px 0}.v3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.v3 input,.r input:not([type=checkbox]):not([type=color]),.r select{width:100%;min-width:0}
+.it{border:1px solid #45403a;border-radius:6px;padding:6px 8px;margin:6px 0}.it.on{border-color:#dc9950}.it .hd{display:flex;gap:6px;align-items:center}.it .hd b{flex:1;cursor:pointer}.hint{color:#b5aa9c;margin:4px 0}
+textarea{width:100%;height:170px;font:12px/1.45 ui-monospace,monospace}input[type=range]{padding:0}
+</style></head>
+<body>
+<header><h1>Editor de modelos</h1><button id="tObj" class="on">Objetos</button><button id="tChar">Personagem</button><span class="sp"></span><span id="state"></span><button id="imp">Importar FBX</button><button id="new">Novo objeto</button><button id="undo" disabled>Desfazer mudanças</button><button id="save" disabled>Salvar</button><input id="file" type="file" accept=".fbx" hidden></header>
+<aside id="left"><input id="q" type="search" placeholder="Buscar" aria-label="Buscar modelo"><div id="list"></div></aside>
+<main id="view"><div id="bar"></div><div id="msg" role="status"></div><div id="drop">Solte o FBX para trocar este modelo</div></main>
+<aside id="right"></aside>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+<script type="module" src="/js/editor/main.js"></script>
+</body></html>

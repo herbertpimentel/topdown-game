@@ -5,6 +5,7 @@ import { Server } from 'socket.io';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Game } from './Game.js';
+import { mountModels } from './models.js';
 import { TICK } from '../shared/config.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,6 +18,7 @@ app.use('/vendor/jsm', express.static(join(root, 'node_modules', 'three', 'examp
 // código (html/js) sempre revalidado: depois de um deploy o navegador não pode misturar módulos novos e velhos
 const fresh = { setHeaders: (res, path) => { if (/\.(html|js|mjs)$/.test(path)) res.setHeader('Cache-Control', 'no-cache'); } };
 app.use('/shared', express.static(join(root, 'shared'), fresh));
+const models = mountModels(app);
 app.use(express.static(join(root, 'public'), fresh));
 
 const http = createServer(app);
@@ -25,7 +27,7 @@ const game = new Game(io);
 
 io.on('connection', sock => {
   let p = null;
-  sock.on('join', name => { if (!p) p = game.join(sock, name); });
+  sock.on('join', (name, level) => { if (!p) p = game.join(sock, name, level); });
   sock.on('in', a => { if (p) game.input(p, a); });
   sock.on('act', a => { if (p) game.action(p, a); });
   sock.on('ping2', (t, cb) => { if (typeof cb === 'function') cb(t); });
@@ -40,4 +42,4 @@ setInterval(() => {
 }, 1000 / TICK / 2);
 
 const PORT = process.env.PORT || 3000;
-http.listen(PORT, () => console.log(`servidor no ar na porta ${PORT}`));
+http.listen(PORT, () => console.log(`servidor no ar na porta ${PORT} (modelos: ${models})`));

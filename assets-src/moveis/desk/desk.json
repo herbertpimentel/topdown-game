@@ -1,0 +1,15 @@
+{
+  "size": [2, 0.9, 0.9],
+  "parts": {
+    "gaveta_1": {
+      "move": "slide",
+      "axis": "z",
+      "value": 0.54
+    },
+    "gaveta_2": {
+      "move": "slide",
+      "axis": "z",
+      "value": 0.54
+    }
+  }
+}

@@ -16,7 +16,7 @@ const PM = {
 };
 const CRC = ['#a9814f', '#bf955f', '#8d6c45', '#d7d0c2', '#cfc6b4'], PC = ['#c23b2a', '#e0c341', '#3a6fb0', '#e8e8e8', '#3d8a4f', '#d77a2b', '#8a3b8f'];
 const blobGeo = new THREE.CircleGeometry(.42, 20), blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .3, depthWrite: false });
-const ringGeo = new THREE.RingGeometry(.52, .62, 28), gGeo = new THREE.SphereGeometry(.13, 10, 8), rGeo = new THREE.BoxGeometry(.13, .13, .55), trGeo = new THREE.BoxGeometry(.035, .035, 1);
+const ringGeo = new THREE.RingGeometry(.52, .62, 28), trGeo = new THREE.BoxGeometry(.035, .035, 1);
 const floorT = floorTex(); floorT.repeat.set(60 / 4, 184 / 4);
 const tileM = new THREE.MeshToonMaterial({ map: floorT, gradientMap: GRAD }), asphaltM = new THREE.MeshToonMaterial({ color: '#3e4048', gradientMap: GRAD });
 S.ZN = ZONES.map(z => z.n); S.LEVEL = 'galpao'; S.lampLights = [];
@@ -27,4 +27,4 @@ const glassMat = new THREE.MeshPhongMaterial({ color: 0x9fd0e8, transparent: tru
 const fenceMat = new THREE.MeshBasicMaterial({ color: 0xb8c0c8, transparent: true, opacity: .22, depthWrite: false });
 const exitMat = new THREE.MeshBasicMaterial({ color: 0x58ff9a, transparent: true, opacity: .35, depthWrite: false });
 
-export { geoBox, planeGeo, cylGeo, GRAD, mat, PM, blobGeo, blobMat, ringGeo, gGeo, rGeo, trGeo, tileM, asphaltM, floor, carpetM, paintM, exitMat };
+export { geoBox, planeGeo, cylGeo, GRAD, mat, PM, blobGeo, blobMat, ringGeo, trGeo, tileM, asphaltM, floor, carpetM, paintM, exitMat };

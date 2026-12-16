@@ -1,0 +1,13 @@
+{
+  "size": [0.5, 1.5, 0.5],
+  "sockets": {
+    "luz": {
+      "pos": [0, 1.45, 0],
+      "glow": {
+        "color": "#ffa020",
+        "size": 1.2,
+        "blink": true
+      }
+    }
+  }
+}

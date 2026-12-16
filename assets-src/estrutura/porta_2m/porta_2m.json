@@ -1,0 +1,10 @@
+{
+  "size": [2, 2.6, 0.2],
+  "parts": {
+    "folha": {
+      "move": "rotate",
+      "axis": "y",
+      "value": -90
+    }
+  }
+}

@@ -8,25 +8,24 @@ import { S } from '../core/state.js';
 import * as THREE from 'three';
 import { planeGeo, mat } from '../render/materials.js';
 import { camera } from '../render/renderer.js';
-import { wAdd, cube } from './worldState.js';
-import { bake, kitPlace, KA } from './kit.js';
+import { wAdd } from './worldState.js';
+import { row, grid, put } from './place.js';
 import { addOccluder } from './occlusion.js';
 
-const STYLE = {
-  loja: { top: '#56525f', edge: '#8a8490', drop: .62, rise: .3, ac: true },
-  bus: { top: '#a9a39a', edge: '#8f897f', drop: .4, rise: .04 }
-};
+const STYLE = { loja: { drop: .62, rise: .3, ac: true }, bus: { drop: .4, rise: .04 } };   // quanto a testeira desce e sobe em volta do telhado
 const ENTER = -.1, LEAVE = .5;   // margem em volta da planta: entra já passando da porta, sai meio metro depois (não pisca na soleira)
 S.rooms = [];
 
 function buildRoof(r) {
-  const s = STYLE[r.k] || STYLE.loja, n0 = S.world.children.length, T = .42, y0 = r.h - s.drop, y1 = r.h + s.rise, cy = (y0 + y1) / 2, hh = y1 - y0;
-  cube(r.x, r.h + .03, r.z, r.w, .06, r.d, s.top);
+  const s = STYLE[r.k] || STYLE.loja, T = .42, y0 = r.h - s.drop, hh = s.drop + s.rise, L = [];
+  grid('estrutura/telhado', r.x, r.h, r.z, r.w, .08, r.d, L);
   // a testeira desce até a altura da porta e fecha o vão acima das vitrines
-  for (const q of [-1, 1]) { cube(r.x, cy, r.z + q * r.d / 2, r.w + T, hh, T, s.edge); cube(r.x + q * r.w / 2, cy, r.z, T, hh, r.d - T, s.edge); }
-  if (s.ac) for (const [n, u, v] of [['detail-ac-a', -.28, -.2], ['detail-ac-b', .27, .22]]) kitPlace(KA('modular/' + n), r.x + u * r.w, r.h + .06, r.z + v * r.d, 2.6, 0);
-  else for (const u of [-.25, .25]) cube(r.x + u * r.w, r.h + .12, r.z, r.w > r.d ? 1.1 : .8, .14, r.w > r.d ? .8 : 1.1, s.edge);
-  const L = []; bake(S.world.children.slice(n0), L, '#ffffff'); return L;
+  for (const q of [-1, 1]) {
+    row('estrutura/beiral', r.x, y0, r.z + q * r.d / 2, r.w, hh, T, L, { yaw: q > 0 ? 0 : Math.PI }); row('estrutura/beiral', r.x + q * r.w / 2, y0, r.z, T, hh, r.d, L, { yaw: q * Math.PI / 2 });
+    for (const e of [-1, 1]) put('estrutura/beiral_quina', r.x + q * r.w / 2, y0, r.z + e * r.d / 2, 0, [.5, hh, .5], L);
+  }
+  if (s.ac) for (const [n, u, v] of [['a', -.28, -.2], ['b', .27, .22]]) put('predios/ar_condicionado_' + n, r.x + u * r.w, r.h + .08, r.z + v * r.d, 0, null, L);
+  return L;
 }
 export function addRooms(rows) {
   for (const q of rows || []) {

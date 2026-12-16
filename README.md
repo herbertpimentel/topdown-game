@@ -5,7 +5,9 @@ Shooter top-down co-op online (three.js + Node + Socket.IO) com servidor autorit
 ## Rodar local
 ```
 npm install
-npm start   # http://localhost:3000
+npm run dev     # http://localhost:3000, lendo os FBX de assets-src
+npm run build   # gera os GLB em dist/models
+npm start       # jogo com os GLB
 ```
 
 ## Estrutura
@@ -14,11 +16,15 @@ npm start   # http://localhost:3000
 - `server/index.js` — Express + Socket.IO, serve o cliente e roda o loop.
 - `public/` — cliente: renderização, efeitos, HUD, controles (PC, gamepad, touch), predição do próprio movimento e interpolação dos outros.
 
+## Modelos
+Cada objeto é um FBX com um JSON em `assets-src/`; hoje são placeholders gerados, prontos para trocar. Editor em `/editor.html` (com `npm run dev`). Guia em [docs/ASSETS.md](docs/ASSETS.md).
+
 ## Deploy (Railway)
 O `Dockerfile` gera a imagem; o servidor usa a variável `PORT`. Healthcheck: `/health`.
 
 ## Créditos
-Modelos da Kenney (www.kenney.nl), licença CC0, em `public/assets/kenney`: Car Kit, Weapon Pack, Retro Urban Kit, Mini Shop, Survival Kit, Building Kit, Modular Buildings, Furniture Kit, Factory Kit, City Kit Commercial, City Kit Industrial, City Kit Roads, City Kit Suburban, Nature Kit e os carros estacionados (cada pasta tem o `License.txt`). Prédios, carros e mobiliário urbano da cidade: KayKit City Builder Bits, de Kay Lousberg (www.kaylousberg.com), licença CC0, em `public/assets/kaykit/city` (com `License.txt`). Os personagens são próprios (`public/avatar.js`).
+Os modelos de `assets-src/` são próprios. Os kits abaixo não são mais usados pelo jogo, mas continuam no repositório.
+Modelos da Kenney (www.kenney.nl), licença CC0, em `public/assets/kenney`: Car Kit, Weapon Pack, Retro Urban Kit, Mini Shop, Survival Kit, Building Kit, Modular Buildings, Furniture Kit, Factory Kit, City Kit Commercial, City Kit Industrial, City Kit Roads, City Kit Suburban, Nature Kit e os carros estacionados (cada pasta tem o `License.txt`). Prédios, carros e mobiliário urbano da cidade: KayKit City Builder Bits, de Kay Lousberg (www.kaylousberg.com), licença CC0, em `public/assets/kaykit/city` (com `License.txt`). Os personagens são próprios (`public/js/characters/avatar.js`).
 Sons: todos CC0, ver `public/assets/audio/CREDITS.md`.
 
 ## Testes de ambiente

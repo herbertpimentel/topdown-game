@@ -1,9 +1,7 @@
-// Veículos: vidros que trincam e estouram e pneus que furam.
-// Os carros do kit são uma malha só; aqui os triângulos de vidro (pela região da textura) saem da lataria e viram
-// painéis separados, um por janela. Quebrado, o painel some e aparece o vão escuro com cacos presos na borda.
-// É tudo visual e local: cada cliente recebe os mesmos tiros e quebra as mesmas peças.
-// Portas, capô e porta-malas também são recortados da lataria (CUTS), mas só quando alguém abre a peça pela primeira vez:
-// carro fechado continua sendo uma malha só.
+// Veículos: vidros que trincam e estouram, pneus que furam e peças que abrem.
+// O modelo (veiculos/*) já vem separado pelos nomes das peças: vidro_* são os vidros, roda_* as rodas, e as partes que abrem
+// estão em "parts" no JSON, com os mesmos ids de shared/interactables.js. Quebrado, o vidro some e aparece o vão escuro com
+// cacos presos na borda. É tudo visual e local: cada cliente recebe os mesmos tiros e quebra as mesmas peças.
 import { S } from '../core/state.js';
 import * as THREE from 'three';
 import { R } from '../core/util.js';
@@ -13,22 +11,16 @@ import { FX, C } from '../render/particles.js';
 import { particle, puff } from '../fx/effects.js';
 import { crumbleSfx, tireSfx } from '../audio/sfx.js';
 import { dv, pv } from '../audio/audio.js';
-import { dropMarksOn, marksOn } from '../fx/marks.js';
-import { geoBox } from '../render/materials.js';
+import { dropMarksOn } from '../fx/marks.js';
 import { defOf } from '/shared/core.js';
-import { movePart, hinge } from './openables.js';
+import { movePart } from './openables.js';
+import { partPose } from '../assets/library.js';
 
-const GLASS_UV = (u, v) => u < .25 && v > .75;   // canto do vidro na textura do City Builder Bits
-const VOID = new THREE.MeshBasicMaterial({ color: 0x0b0c0f }), SHARD = new THREE.MeshPhongMaterial({ color: 0xcfe6ee, shininess: 140, specular: 0xffffff, transparent: true, opacity: .75, side: THREE.DoubleSide });
-const cache = new Map(), v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+const VOID = new THREE.MeshBasicMaterial({ color: 0x0b0c0f }), SHARD = new THREE.MeshPhongMaterial({ color: 0xcfe6ee, shininess: 140, specular: 0xffffff, transparent: true, opacity: .75, side: THREE.DoubleSide }), BURNT = mat('#2a2522');
+const cache = new Map(), v = new THREE.Vector3(), q = new THREE.Quaternion();
 let moving = [];
 export const resetVehicles = () => { moving = []; };
 
-const sub = (g, tris) => {
-  const o = new THREE.BufferGeometry(), n = g.index ? g.toNonIndexed() : g;
-  for (const k of ['position', 'normal', 'uv']) { const A = n.attributes[k], s = A.itemSize, out = new Float32Array(tris.length * 3 * s); tris.forEach((t, i) => { for (let j = 0; j < 3; j++) for (let c = 0; c < s; c++) out[(i * 3 + j) * s + c] = A.getComponent(t * 3 + j, c); }); o.setAttribute(k, new THREE.BufferAttribute(out, s)); }
-  return o;
-};
 // cacos presos na moldura: dentes ao longo das arestas de fora do painel, apontando para o meio
 function rim(g) {
   const P = g.attributes.position, N = g.attributes.normal, key = i => [P.getX(i), P.getY(i), P.getZ(i)].map(x => Math.round(x * 2000)).join(), E = new Map(), mid = new THREE.Vector3(), out = [], nn = [];
@@ -43,120 +35,34 @@ function rim(g) {
   }
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); return o;
 }
-// separa vidro e lataria de um modelo (uma vez por modelo)
-function split(g0) {
-  let r = cache.get(g0.uuid); if (r) return r;
-  const g = g0.index ? g0.toNonIndexed() : g0, P = g.attributes.position, U = g.attributes.uv, body = [], glass = [];
-  for (let t = 0; t < P.count / 3; t++) { const u = (U.getX(t * 3) + U.getX(t * 3 + 1) + U.getX(t * 3 + 2)) / 3, w = (U.getY(t * 3) + U.getY(t * 3 + 1) + U.getY(t * 3 + 2)) / 3; (GLASS_UV(u, w) ? glass : body).push(t); }
-  // painéis: triângulos de vidro que dividem vértice e olham para o mesmo lado
-  const key = i => [P.getX(i), P.getY(i), P.getZ(i)].map(x => Math.round(x * 2000)).join(), left = new Set(glass), panes = [], nor = t => { const n = g.attributes.normal; return new THREE.Vector3(n.getX(t * 3), n.getY(t * 3), n.getZ(t * 3)); };
-  while (left.size) {
-    const first = left.values().next().value, n0 = nor(first), T = [first], keys = new Set(); left.delete(first); for (let k = 0; k < 3; k++) keys.add(key(first * 3 + k));
-    for (let grew = true; grew;) { grew = false; for (const t of left) { if (nor(t).dot(n0) < .8 || ![0, 1, 2].some(k => keys.has(key(t * 3 + k)))) continue; left.delete(t); T.push(t); for (let k = 0; k < 3; k++) keys.add(key(t * 3 + k)); grew = true; } }
-    const pg = sub(g, T); pg.computeBoundingBox(); panes.push({ g: pg, rim: rim(pg), front: n0.z > .4, n: n0 });
+// lado de fora de um vidro: a direção com mais área, apontando para longe do meio do carro. Guarda também os cacos da borda
+function paneInfo(m, root) {
+  let r = cache.get(m.geometry.uuid); if (r) return r;
+  const P = m.geometry.attributes.position, N = m.geometry.attributes.normal, dirs = [], n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < P.count; t += 3) {
+    a.fromBufferAttribute(P, t); b.fromBufferAttribute(P, t + 1).sub(a); c.fromBufferAttribute(P, t + 2).sub(a); const area = b.cross(c).length(); n.fromBufferAttribute(N, t);
+    let d = dirs.find(k => k.n.dot(n) > .9); if (!d) dirs.push(d = { n: n.clone(), area: 0, T: [] }); d.area += area; d.T.push(t);
   }
-  r = { body: sub(g, body), panes }; cache.set(g0.uuid, r); return r;
+  const toCar = root.matrixWorld.clone().invert().multiply(m.matrixWorld), mid = m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(toCar).sub(v.set(0, .7, 0)), big = Math.max(...dirs.map(d => d.area));
+  const out = dirs.filter(d => d.area > big * .8).map(d => ({ d, n: d.n.clone().transformDirection(toCar) })).sort((x, y) => y.n.dot(mid) - x.n.dot(mid))[0];
+  const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) { const A = m.geometry.attributes[k].array, o = new Float32Array(out.d.T.length * 9); out.d.T.forEach((t, i) => o.set(A.subarray(t * 3, t * 3 + 9), i * 9)); g.setAttribute(k, new THREE.BufferAttribute(o, 3)); }
+  cache.set(m.geometry.uuid, r = { n: out.d.n, rim: rim(g), front: out.n.z > .4 }); return r;
 }
-
-// clona o modelo já com painéis e rodas soltas. wrecked: carcaça queimada (sem vidro, pneus arriados)
-export function buildCar(o, src, wrecked, kind) {
-  const m = src.clone(true), car = o.car = { kind, hull: null, root: m, panes: [], wheels: [], drop: 0, base: null }; let hull = null;
-  m.traverse(k => { if (!k.isMesh) return; if (/wheel/.test(k.name)) car.wheels.push({ m: k, flat: 0, tgt: 0, y0: k.position.y }); else if (!hull || k.geometry.attributes.position.count > hull.geometry.attributes.position.count) hull = k; });
-  if (hull && hull.geometry.attributes.uv) {
-    const r = split(hull.geometry); hull.geometry = r.body; car.hull = hull;
-    for (const p of r.panes) {
-      const pane = new THREE.Mesh(p.g, hull.material), hole = new THREE.Mesh(p.g, VOID), rest = new THREE.Mesh(p.rim, SHARD); pane.receiveShadow = true; hole.visible = rest.visible = false; hull.add(pane, hole, rest);
-      const k = { m: pane, hole, rest, hp: p.front ? 2 : 1, front: p.front, n: p.n }; pane.userData.pane = k; hole.userData.void = 1; rest.userData.mark = 1; car.panes.push(k); if (wrecked) { pane.visible = false; hole.visible = true; }
-    }
+// prepara o modelo já posicionado: vidros, rodas e peças que abrem. t === 'wreck': carcaça queimada (sem vidro, pneus arriados)
+export function setupCar(o, root) {
+  const burnt = o.t === 'wreck', car = o.car = { root, panes: [], wheels: [], base: null }, glass = [], wheels = []; root.updateMatrixWorld(true);
+  root.traverse(g => { const n = g.userData.node || ''; if (n.startsWith('vidro_')) glass.push(g); else if (n.startsWith('roda_')) wheels.push(g); });
+  if (burnt) root.traverse(m => { if (m.isMesh) m.material = BURNT; });
+  for (const g of glass) for (const pane of g.children.filter(m => m.isMesh)) {
+    const r = paneInfo(pane, root), hole = new THREE.Mesh(pane.geometry, VOID), rest = new THREE.Mesh(r.rim, SHARD), k = { m: pane, hole, rest, hp: r.front ? 2 : 1, front: r.front, n: r.n };
+    g.add(hole, rest); hole.visible = rest.visible = false; hole.userData.void = 1; rest.userData.mark = 1; pane.userData.pane = k; car.panes.push(k); if (burnt) { pane.visible = false; hole.visible = true; }
   }
-  for (const w of car.wheels) { w.m.userData.wheel = w; if (wrecked) w.flat = w.tgt = 1; }
-  return m;
-}
-// depois de posicionado no mundo: guarda a pose de base (o carro arria a partir dela)
-export function settleCar(o) { const c = o.car; c.base = { p: c.root.position.clone(), q: c.root.quaternion.clone() }; if (c.wheels.some(w => w.flat)) pose(o); openableCar(o); }
-
-/* ---------- peças que abrem ---------- */
-// Cada peça é o pedaço da lataria dentro de boxes ([x0, x1, y0, y1, z0, z1], na escala do modelo) e virado para o lado face.
-//   at, axis, ang   dobradiça e giro; pane: lado dos vidros que vão junto; inside: o que aparece no vão [x, y, z, w, h, d, cor]
-// Todos os carros do kit têm a mesma frente e as mesmas portas; só a traseira muda.
-const SEAT = '#3b3a44', ENGINE = [[0, .06, .31, .17, .07, .15, '#5b6068'], [0, .098, .31, .09, .012, .11, '#b8452f'], [-.125, .05, .37, .05, .06, .06, '#23252b'], [.12, .055, .24, .05, .05, .08, '#8c9199']];
-const side = (s, z) => ({ face: [s, 0, 0], at: [s * .185, .1, z], axis: 'y', ang: -s * 1.15, pane: [s, 0, 0] });   // boxes do lado x > 0; o outro lado espelha
-const door = (s, front) => front
-  ? { ...side(s, .14), boxes: [[.1, .3, .045, .288, -.038, .14]], inside: [[s * .09, .05, .02, .11, .05, .13, SEAT], [s * .09, .12, -.045, .11, .13, .035, SEAT]] }
-  : { ...side(s, -.042), boxes: [[.1, .3, .045, .13, -.148, -.042], [.1, .3, .13, .288, -.256, -.042]], inside: [[s * .09, .05, -.15, .13, .05, .12, SEAT], [s * .09, .12, -.215, .13, .13, .035, SEAT]] };
-const TRUNK_IN = z => [[-.07, .05, z, .1, .06, .08, '#6b5a3a'], [.09, .035, z, .1, .03, .1, '#1b1c20']];
-const HATCH = (z, cut) => ({ face: [0, .45, -.9], boxes: [[-.176, .176, .06, .33, -.5, cut]], at: [0, .3, cut], axis: 'x', ang: 1.2, pane: [0, .4, -.9], inside: TRUNK_IN(z) });
-const COMMON = {
-  capo: { face: [0, .8, .6], boxes: [[-.176, .176, .097, .2, .172, .447]], wide: true, at: [0, .132, .175], axis: 'x', ang: -.95, inside: ENGINE },
-  porta_malas: { face: [0, .7, -.7], boxes: [[-.176, .176, .1, .2, -.46, -.264]], wide: true, at: [0, .135, -.266], axis: 'x', ang: 1.15, inside: TRUNK_IN(-.36) },
-  porta_fe: door(1, true), porta_fd: door(-1, true), porta_te: door(1, false), porta_td: door(-1, false)
-};
-const CUTS = { car_hatchback: { ...COMMON, porta_malas: HATCH(-.31, -.287) }, car_stationwagon: { ...COMMON, porta_malas: HATCH(-.37, -.365) } };
-
-// corta os triângulos pelas caixas: { part, rest }. Interpola posição, normal e uv nas arestas cortadas
-const ATTR = [['position', 3], ['normal', 3], ['uv', 2]];
-function carve(g, cut) {
-  const A = ATTR.map(([k]) => g.attributes[k]), n = A[0].count, vert = i => A.flatMap((a, j) => Array.from({ length: ATTR[j][1] }, (_, c) => a.getComponent(i, c))), isle = cut.wide ? islands(g) : null;
-  const part = [], rest = [], f = new THREE.Vector3(...cut.face).normalize(), put = (out, P) => { for (let i = 1; i < P.length - 1; i++) out.push(P[0], P[i], P[i + 1]); };
-  for (let t = 0; t < n; t += 3) {
-    let left = [[vert(t), vert(t + 1), vert(t + 2)]]; const u = left[0], nx = u.reduce((s, q) => s + q[3] * f.x + q[4] * f.y + q[5] * f.z, 0) / 3;
-    if (nx > .2 && !(isle && isle[t / 3] < .25)) for (const b of cut.boxes) {
-      const box = f.x < -.5 ? [-b[1], -b[0], ...b.slice(2)] : b, next = [];
-      for (let P of left) {
-        for (let k = 0; k < 6 && P.length; k++) { const ax = k >> 1, s = k & 1 ? 1 : -1, [inn, out] = split2(P, ax, box[k], s); if (out.length) next.push(out); P = inn; }
-        if (P.length) put(part, P);
-      }
-      left = next;
-    }
-    for (const P of left) put(rest, P);
+  for (const g of wheels) {
+    const b = new THREE.Box3(); g.traverse(m => { if (m.isMesh) b.union(m.geometry.boundingBox); });
+    const w = { m: g, r: (b.max.y - b.min.y) / 2, flat: burnt ? 1 : 0, tgt: burnt ? 1 : 0 }; g.traverse(m => { if (m.isMesh) m.userData.wheel = w; }); car.wheels.push(w);
   }
-  const make = L => { const o = new THREE.BufferGeometry(); let off = 0; for (const [k, s] of ATTR) { const a = new Float32Array(L.length * s); L.forEach((q, i) => { for (let c = 0; c < s; c++) a[i * s + c] = q[off + c]; }); o.setAttribute(k, new THREE.BufferAttribute(a, s)); off += s; } return o; };
-  return { part: make(part), rest: make(rest) };
-}
-// divide o polígono por um plano: [lado de dentro, lado de fora]
-function split2(P, ax, at, s) {
-  const d = P.map(p => (at - p[ax]) * s), inn = [], out = []; if (d.every(v => v >= -1e-6)) return [P, []]; if (d.every(v => v <= 1e-6)) return [[], P];
-  P.forEach((p, i) => { const j = (i + 1) % P.length; if (d[i] >= 0) inn.push(p); if (d[i] <= 0) out.push(p); if (d[i] * d[j] < 0) { const k = d[i] / (d[i] - d[j]), m = p.map((v, c) => v + (P[j][c] - v) * k); inn.push(m); out.push(m); } });
-  return [inn.length > 2 ? inn : [], out.length > 2 ? out : []];
-}
-// medida do pedaço solto a que cada triângulo pertence: largura, por padrão (o arco da roda e a lataria são pedaços separados da malha)
-function islands(g, ax = 0, of = b => b[1] - b[0]) {
-  const P = g.attributes.position, id = new Map(), up = [], root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, V = [];
-  for (let i = 0; i < P.count; i++) { const k = [P.getX(i), P.getY(i), P.getZ(i)].map(x => Math.round(x * 2000)).join(); if (!id.has(k)) { id.set(k, up.length); up.push(up.length); } V.push(id.get(k)); }
-  for (let t = 0; t < V.length; t += 3) { up[root(V[t])] = root(V[t + 1]); up[root(V[t + 2])] = root(V[t + 1]); }
-  const box = new Map(); V.forEach((v, i) => { const r = root(v), b = box.get(r) || [1e9, -1e9], x = P.getComponent(i, ax); box.set(r, [Math.min(b[0], x), Math.max(b[1], x)]); });
-  return Array.from({ length: V.length / 3 }, (_, t) => of(box.get(root(V[t * 3]))));
-}
-const carved = new Map(), INSIDE = new THREE.MeshBasicMaterial({ color: 0x191a20, side: THREE.BackSide }), LINING = mat('#2c2d35', { side: THREE.BackSide });
-// solta a peça da lataria deste carro: grupo na dobradiça com o pedaço, o forro, os vidros e as marcas que estavam nela
-function detach(o, cut) {
-  const c = o.car, hull = c.hull, key = [hull.geometry.uuid, cut.at, cut.face].join(); let r = carved.get(key); if (!r) carved.set(key, r = carve(hull.geometry, cut));
-  hull.geometry = r.rest; if (!c.inner) { c.inner = new THREE.Mesh(r.rest, INSIDE); hull.add(c.inner); } c.inner.geometry = r.rest;   // por dentro a lataria é escura
-  const g = new THREE.Group(), at = v.set(...cut.at).clone(), skin = new THREE.Mesh(r.part, hull.material), back = new THREE.Mesh(r.part, LINING); g.position.copy(at); g.userData.part = 1; hull.add(g);
-  for (const m of [skin, back]) { m.position.copy(at).negate(); g.add(m); } skin.castShadow = skin.receiveShadow = true;
-  const inBox = p => cut.boxes.some(b => { const x = cut.face[0] < 0 ? -p.x : p.x; return x > b[0] && x < b[1] && p.y > b[2] && p.y < b[3] && p.z > b[4] && p.z < b[5]; }), P = cut.pane && new THREE.Vector3(...cut.pane);
-  if (P) for (const k of c.panes) if (k.n.dot(P) > .6 && inBox(k.m.geometry.boundingBox.getCenter(new THREE.Vector3()))) for (const m of [k.m, k.hole, k.rest]) { g.add(m); m.position.copy(at).negate(); }
-  hull.updateWorldMatrix(true, true); for (const m of marksOn(o)) if (inBox(hull.worldToLocal(m.getWorldPosition(new THREE.Vector3())))) g.attach(m);
-  for (const [x, y, z, w, h, d, col] of cut.inside || []) { const m = new THREE.Mesh(geoBox, o.t === 'wreck' ? hull.material : mat(col)); m.position.set(x, y, z); m.scale.set(w, h, d); m.receiveShadow = true; hull.add(m); }
-  return g;
-}
-function openableCar(o) {
-  const D = defOf(o); if (!D || !o.car.hull) return; const cuts = CUTS[o.car.kind] || COMMON;
-  D.parts.forEach((p, i) => { const cut = cuts[p.id]; let pose = null; if (cut) movePart(o, i, a => pose(a), () => { pose = hinge(detach(o, cut), cut.axis, cut.ang); }); });
-}
-
-// tampa da caçamba: o pedaço solto de cima do modelo, com a dobradiça atrás. Também só é recortada na primeira abertura
-const lids = new Map();
-export function openLid(o, m) {
-  let body = null; m.traverse(k => { if (k.isMesh && !body) body = k; }); if (!body) return; let pose = null;
-  movePart(o, 0, a => pose(a), () => {
-    const g0 = body.geometry; let r = lids.get(g0.uuid);
-    if (!r) { const g = g0.index ? g0.toNonIndexed() : g0, top = islands(g, 1, b => b[1]), all = top.map((_, t) => t), y = Math.max(...top) - .01; r = { lid: sub(g, all.filter(t => top[t] > y)), rest: sub(g, all.filter(t => top[t] <= y)) }; for (const q of [r.lid, r.rest]) q.computeBoundingBox(); lids.set(g0.uuid, r); }
-    const b = r.lid.boundingBox, at = new THREE.Vector3(0, b.min.y, b.min.z), g = new THREE.Group(); body.geometry = r.rest; g.position.copy(at); g.userData.part = 1; body.add(g);
-    for (const mt of [body.material, LINING]) { const k = new THREE.Mesh(r.lid, mt); k.position.copy(at).negate(); k.castShadow = k.receiveShadow = true; g.add(k); }
-    const c = r.rest.boundingBox, pit = new THREE.Mesh(geoBox, VOID); pit.scale.set((c.max.x - c.min.x) * .86, .01, (c.max.z - c.min.z) * .84); pit.position.set(0, c.max.y - .012, 0); body.add(pit);   // boca escura
-    pose = hinge(g, 'x', -1.75);
-  });
+  car.base = { p: root.position.clone(), q: root.quaternion.clone() }; if (burnt) pose(o);   // o carro arria a partir da pose de base
+  const D = defOf(o); if (D) D.parts.forEach((p, i) => { const f = partPose(root, p.id); if (f) movePart(o, i, f); });
 }
 
 /* ---------- vidro ---------- */
@@ -181,7 +87,7 @@ function burst(o, w, x, y, z) {
 // cada canto desce o quanto o seu pneu murchou; a carroceria se apoia neles
 function pose(o) {
   const c = o.car, s = c.root.scale.y; let mean = 0, roll = 0, pitch = 0;
-  for (const w of c.wheels) { const r = w.m.geometry.boundingBox || (w.m.geometry.computeBoundingBox(), w.m.geometry.boundingBox), d = (r.max.y - r.min.y) / 2 * .34 * w.flat, p = w.m.position; w.m.scale.set(1 + .25 * w.flat, 1 - .34 * w.flat, 1 + .06 * w.flat); mean += d / 4; roll += d * Math.sign(p.x) / (4 * Math.abs(p.x)); pitch += d * Math.sign(p.z) / (4 * Math.abs(p.z)); }
+  for (const w of c.wheels) { const d = w.r * .34 * w.flat, p = w.m.position; w.m.scale.set(1 + .25 * w.flat, 1 - .34 * w.flat, 1 + .06 * w.flat); mean += d / c.wheels.length; roll += d * Math.sign(p.x) / (4 * Math.abs(p.x)); pitch += d * Math.sign(p.z) / (4 * Math.abs(p.z)); }
   c.root.position.copy(c.base.p); c.root.position.y -= mean * s; c.root.quaternion.copy(c.base.q).multiply(q.setFromEuler(new THREE.Euler(pitch, 0, -roll)));
 }
 export function updateVehicles(dt) {

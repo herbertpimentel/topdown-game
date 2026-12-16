@@ -185,6 +185,12 @@ export function reloadSfx(w = 'rifle', dur = 1.6) {
   if (!play(k, .6, 0, 0, { i: 0, at: .05 })) return reloadSynth(0, 0); play(k, .6, 0, 0, { i: 1, at: dur * .5 }); play(k, .6, 0, 0, { i: 2, at: dur * .82 });
 }
 export function dryFire() { if (!A) return; if (!play('dry', .7, 0, 0)) drySynth(); }
+// interface: confirmar, mover, tecla, certo, errado, papel, aviso
+export function uiSfx(k) {
+  if (!A) return; const o = bus(.4, 0, 0, .15), t = A.currentTime, T = (f, at = 0, dur = .08, gain = .35, type = 'triangle') => tone(o, t + at, { f, dur, gain, type });
+  if (k === 'ok') { T(520); T(780, .05); } else if (k === 'move') T(420, 0, .04, .2); else if (k === 'key') T(880, 0, .07, .3, 'square'); else if (k === 'good') { T(523, 0, .14); T(659, .1, .14); T(784, .2, .3); }
+  else if (k === 'bad') { T(180, 0, .16, .4, 'square'); T(140, .14, .22, .4, 'square'); } else if (k === 'paper') noiseHit(o, t, { dur: .16, f: 3800, q: .6, gain: .5, att: .04 }); else { T(660, 0, .12, .25); T(990, .09, .22, .25); }
+}
 // voz dos NPCs: balbucio sintetizado, uma sílaba a cada três letras. Pelo rádio passa numa faixa estreita, com chiado e cliques
 const VOICE_F = { soldado: 108, policia: 122, rebelde: 148 };
 export function voiceSfx(text, radio, voice, id, dist, pan) {

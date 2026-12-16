@@ -1,0 +1,17 @@
+{
+  "size": [0.3, 5.6, 0.3],
+  "sockets": {
+    "luz": {
+      "pos": [1.45, 5.1, 0],
+      "light": {
+        "color": "#ffc27a",
+        "range": 14
+      },
+      "glow": {
+        "color": "#ffc070",
+        "size": 2.2
+      },
+      "pool": true
+    }
+  }
+}

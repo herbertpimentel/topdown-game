@@ -1,0 +1,94 @@
+/* Narrativa: objetivo, avisos, conversa, leitura, teclado e diário. Os painéis ficam em #story-ui (public/js/story/panels.js). */
+:root{--ink:#ece6e0;--dim:#b3aaa1;--bg:rgba(16,12,12,.93);--gold:#ffcf6b;--cyan:#7fe0ff;--line:rgba(255,255,255,.12)}
+body.ui #c{cursor:default}body.ui #xh,body.ui #xz,body.ui #tip{display:none!important}
+body.story #lp{display:none}
+
+#quest{display:none;position:fixed;top:14px;left:14px;max-width:min(330px,44vw);pointer-events:none;text-shadow:0 1px 4px #000}
+body.story #quest{display:block}
+#quest div{border-left:3px solid var(--gold);padding:3px 0 4px 10px;margin-bottom:8px;background:linear-gradient(90deg,rgba(12,10,10,.62),transparent)}
+#quest div.side{border-color:var(--cyan)}
+#quest b{display:block;font-size:12px;font-weight:400;color:var(--gold);letter-spacing:.03em}
+#quest .side b{color:var(--cyan)}
+#quest span{display:block;font-size:17px;line-height:1.25}
+#quest p{display:flex;gap:6px;margin:0 0 6px}
+#quest img{width:40px;height:40px;border-radius:8px;background:rgba(12,10,10,.7);border:1px solid var(--line)}
+#quest small{font-size:12px;color:var(--dim)}
+
+#marks{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.mark{position:absolute;left:0;top:0;text-align:center;font-size:12px;text-shadow:0 1px 3px #000;color:var(--gold)}
+.mark i{display:block;width:14px;height:14px;margin:0 auto 4px;background:currentColor;transform:rotate(45deg);border:2px solid #1a1210;box-shadow:0 0 10px currentColor}
+.mark.side{color:var(--cyan)}.mark.side i{width:11px;height:11px}
+.mark.far{opacity:.75}
+.lbl.npc{color:var(--gold);font-size:13px}
+
+#notes{position:fixed;top:96px;left:50%;transform:translateX(-50%);pointer-events:none;text-align:center}
+#notes div{padding:8px 26px 10px;background:linear-gradient(90deg,transparent,rgba(12,10,10,.82) 18%,rgba(12,10,10,.82) 82%,transparent);animation:in .3s ease-out;transition:opacity .3s}
+#notes .out{opacity:0}
+#notes small{display:block;font-size:13px;color:var(--gold)}
+#notes b{font-size:24px;font-weight:600;white-space:nowrap}
+#notes .note-item small{color:var(--cyan)}
+@keyframes in{from{opacity:0;transform:translateY(-8px)}}
+
+#story-ui{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(8,5,5,.5)}
+#story-ui.on{display:flex}
+#story-ui:has(.talk){align-items:flex-end;background:linear-gradient(transparent 45%,rgba(8,5,5,.75))}
+#story-ui section{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:14px;color:var(--ink);animation:up .18s ease-out;max-height:100%;overflow:auto}
+@keyframes up{from{opacity:0;transform:translateY(12px)}}
+#story-ui h2{margin:0 0 6px;font-size:22px;font-weight:600;line-height:1.15}
+#story-ui button{font:500 16px Oswald,sans-serif;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:9px;min-height:42px;padding:6px 16px;cursor:pointer}
+#story-ui button:hover,#story-ui button.sel{background:rgba(255,207,107,.16);border-color:var(--gold)}
+#story-ui button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#story-ui .hint{margin:10px 0 0;font-size:13px;color:var(--dim);text-align:center}
+
+.talk{display:flex;gap:20px;width:min(820px,100%);padding:18px 22px;margin-bottom:10px;cursor:pointer}
+.talk .face{flex:none;width:150px;height:150px;align-self:flex-end;margin:-46px 0 -18px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}
+.talk .body{flex:1}
+.talk h2{color:var(--gold)}
+.talk .say{margin:0;min-height:56px;font:18px/1.5 system-ui,sans-serif}
+.talk .opts{display:grid;gap:6px;margin-top:10px}
+.talk .opts:empty{display:none}
+.talk .opts button{display:flex;gap:12px;align-items:baseline;width:100%;text-align:left;font:16px/1.35 system-ui,sans-serif}
+.talk .opts b{font:600 14px Oswald,sans-serif;color:var(--gold)}
+.talk .next{position:absolute;right:20px;bottom:8px;font-size:20px;color:var(--gold);animation:bob .9s infinite alternate}
+@keyframes bob{to{transform:translateY(4px)}}
+
+#story-ui .paper{width:min(460px,100%);padding:30px 34px 22px;background:#ece3cf;color:#2c2620;border-radius:4px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.paper p{margin:0 0 20px;font:17px/1.6 Georgia,"Times New Roman",serif;white-space:pre-line}
+#story-ui .paper button{color:#2c2620;background:rgba(0,0,0,.06);border-color:rgba(0,0,0,.25)}
+#story-ui .paper button:hover{background:rgba(0,0,0,.14)}
+
+.keypad{width:min(290px,100%);padding:20px}
+.keypad h2{text-align:center}
+.slots{display:flex;gap:8px;justify-content:center;margin:12px 0 16px;padding:10px;background:#0c1512;border-radius:8px;color:#6dff9c;font-size:30px;line-height:1}
+.slots i{width:30px;text-align:center;font-style:normal}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#story-ui .nums button{min-height:54px;padding:0;font-size:22px}
+.keypad.bad{animation:shake .4s}.keypad.bad .slots{color:#ff6a5a}
+.keypad.good .slots{background:#1d5a38;color:#fff}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+
+.journal{width:min(900px,100%);padding:24px 26px 18px}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:14px}
+.journal h3{margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:16px;font-weight:400;color:var(--gold)}
+.journal ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.journal li b{font-weight:600}
+.journal li small{color:var(--cyan)}
+.journal li span,.journal .empty{display:block;margin:0;font:14px/1.45 system-ui,sans-serif;color:var(--dim)}
+.journal li.done{opacity:.55}
+.journal .item{display:flex;gap:10px}
+.journal .item img{flex:none;width:54px;height:54px;border-radius:9px;background:rgba(255,255,255,.06)}
+.journal li button{width:100%;text-align:left}
+.journal footer{display:flex;justify-content:space-between;gap:12px;margin-top:22px}
+#story-ui .journal .restart{background:none;color:var(--dim)}
+
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px;padding:0;border:0}
+.modes label{position:relative;display:block;padding:12px 14px;border:1px solid rgba(255,255,255,.16);border-radius:10px;cursor:pointer}
+.modes label:has(:checked){border-color:var(--gold);background:rgba(255,207,107,.1)}
+.modes label:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}
+.modes input{position:absolute;opacity:0}
+.modes b{display:block;font-size:19px}
+.modes span{font:13px/1.4 system-ui,sans-serif;color:#cfc6bd}
+#bJo{display:none}body.story #bJo{display:block}
+
+@media(max-width:720px){.cols{grid-template-columns:1fr;gap:16px}.talk{gap:12px;padding:14px}.talk .face{width:84px;height:84px;margin:0;align-self:flex-start}.talk .say{font-size:16px}#quest span{font-size:14px}#notes b{font-size:18px}}
+@media(prefers-reduced-motion:reduce){#story-ui section,#notes div,.talk .next{animation:none}}

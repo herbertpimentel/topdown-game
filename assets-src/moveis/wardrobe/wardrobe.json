@@ -1,0 +1,19 @@
+{
+  "size": [1.7, 2.1, 0.65],
+  "parts": {
+    "portas": [
+      {
+        "node": "porta_e",
+        "move": "rotate",
+        "axis": "y",
+        "value": -112
+      },
+      {
+        "node": "porta_d",
+        "move": "rotate",
+        "axis": "y",
+        "value": 112
+      }
+    ]
+  }
+}

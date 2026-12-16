@@ -9,15 +9,15 @@ export function genWorld(seed) {
   let oid = 1, pid = 1;
   const add = (x, z, w, d, h, t, ex) => { const o = objDefaults({ id: oid++, x, z, w, d, h, t, vs: (R0() * 1e9) | 0, y0: 0, ...ex }); obs.push(o); return o; };
   // paredes internas viram segmentos de tijolo que quebram; as bordas são indestrutíveis
-  const wall = (x, z, w, d, h = 3) => { let first; for (const [sx, sz, sw, sd] of segments(x, z, w, d)) { const o = add(sx, sz, sw, sd, h, 'wall'); first = first || o; } return first; };
+  const wall = (x, z, w, d, h = 3.2) => { let first; for (const [sx, sz, sw, sd] of segments(x, z, w, d)) { const o = add(sx, sz, sw, sd, h, 'wall'); first = first || o; } return first; };
   const edge = (x, z, w, d) => add(x, z, w, d, 3, 'wall', { m: 'solid', hp: Infinity });
   edge(0, -D / 2 - .5, W + 2, 1); edge(0, D / 2 + .5, W + 2, 1); edge(-W / 2 - .5, 0, 1, D); edge(W / 2 + .5, 0, 1, D);
   const doors = [];
   for (const z of [40, 0, -40]) {
-    const gx = Math.round(R(-11, 11)), hw = 2.2, lw = gx - hw + 18, rw = 18 - (gx + hw);
-    wall(-18 + lw / 2, z, lw, .8); wall(18 - rw / 2, z, rw, .8); doors.push({ x: gx, z });
+    const gx = Math.round(R(-11, 11)), hw = 2, lw = gx - hw + 18, rw = 18 - (gx + hw);
+    wall(-18 + lw / 2, z, lw, .3); wall(18 - rw / 2, z, rw, .3); doors.push({ x: gx, z });
     // porta dupla na passagem entre setores: E abre, chute arromba
-    add(gx - 1.1, z, 2.2, .2, 2.6, 'door', { open: false, hinge: -1 }); add(gx + 1.1, z, 2.2, .2, 2.6, 'door', { open: false, hinge: 1 });
+    add(gx - 1, z, 2, .2, 2.6, 'door', { open: false, hinge: -1 }); add(gx + 1, z, 2, .2, 2.6, 'door', { open: false, hinge: 1 });
   }
   const exit = { x: Math.round(R(-10, 10)), z: -75 };
   const keep = [{ x: 0, z: 72, r: 8 }, { x: exit.x, z: exit.z, r: 4.5 }, ...doors.map(d => ({ x: d.x, z: d.z, r: 4 }))];
@@ -39,7 +39,7 @@ export function genWorld(seed) {
   const car = (w, d) => (x, z) => add(x, z, w, d, 1.4, 'car');
   const container = (w, d) => (x, z) => add(x, z, w, d, 2.6, 'container');
   const barrel = (x, z) => add(x, z, .68, .68, 1, 'barrel');
-  const bar = zi => { const h = coin(), w = h ? 3.3 : .6, d = h ? .6 : 3.3; place(zi, w, d, barrier(w, d)); };
+  const bar = zi => { const h = coin(), w = h ? 3 : .6, d = h ? .6 : 3; place(zi, w, d, barrier(w, d)); };
   const barrels = zi => { for (let i = 0; i < 5; i++) place(zi, .7, .7, barrel, 1.2); };
   // área de testes: mezanino com escada, sala com porta, pilhas de caixotes para escalar
   const MZ = 3, mz0 = 44, mz1 = 62, mx0 = 10.6;
@@ -51,10 +51,10 @@ export function genWorld(seed) {
   for (const z of [45, 53, 61]) add(mx0 + .4, z, .5, .5, MZ - .3, 'pillar');
   add(15.5, 50, 2.2, 1.8, MZ + 1.6, 'crate', { y0: MZ }); add(13.2, 56, 1.4, 1.4, MZ + 1, 'crate', { y0: MZ });
   // sala com porta
-  const rx0 = -18, rx1 = -8.5, rz0 = 48, rz1 = 58;
-  wall((rx0 + rx1) / 2, rz1, rx1 - rx0, .3, 2.8); wall((rx0 + rx1) / 2, rz0, rx1 - rx0, .3, 2.8);
-  wall(rx1, (rz0 + 52) / 2, .3, 52 - rz0, 2.8); wall(rx1, (54.2 + rz1) / 2, .3, rz1 - 54.2, 2.8);
-  add(rx1, 53.1, .2, 2.2, 2.6, 'door', { open: false, hinge: -1 });
+  const rx0 = -18, rx1 = -9, rz0 = 48, rz1 = 58;
+  wall((rx0 + rx1) / 2, rz1, rx1 - rx0, .3, 3.2); wall((rx0 + rx1) / 2, rz0, rx1 - rx0, .3, 3.2);
+  wall(rx1, (rz0 + 52) / 2, .3, 52 - rz0, 3.2); wall(rx1, (54 + rz1) / 2, .3, rz1 - 54, 3.2);
+  add(rx1, 53, .2, 2, 2.6, 'door', { open: false, hinge: -1 });
   add(-14, 53, 2.4, 1.2, .9, 'barrier'); // mesa
   // degraus de caixotes: um baixo, uma pilha dupla e um caixote alto
   add(-2.5, 61, 1.3, 1.3, 1, 'crate'); add(-2.5, 59, 2.2, 2, 2, 'crate'); add(-5, 58.8, 2.2, 2.2, 1.6, 'crate');
@@ -93,6 +93,6 @@ export function genWorld(seed) {
       for (let i = 0; i < n; i++) enemies.push({ x: c.x + R(-1.1, 1.1), z: c.z + R(-1.1, 1.1), hp: 55 + zi * 15, ang: R(0, TAU) });
     }
   });
-  const rooms = [{ x: (rx0 + rx1) / 2, z: (rz0 + rz1) / 2, w: rx1 - rx0, d: rz1 - rz0, y: 0, h: 2.8, k: 'loja' }];   // a sala com porta
+  const rooms = [{ x: (rx0 + rx1) / 2, z: (rz0 + rz1) / 2, w: rx1 - rx0, d: rz1 - rz0, y: 0, h: 3.2, k: 'loja' }];   // a sala com porta
   return { seed, obs, rooms, doors, exit, pickups, enemies, neutrals, carpets, nextObs: oid, nextPk: pid };
 }

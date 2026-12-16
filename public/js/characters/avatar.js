@@ -2,21 +2,18 @@
 // Tudo vem de uma "ficha" (spec) com escolhas de corpo, cabelo, rosto, olhos, roupas e cores: é a base do editor de personagem.
 // Cada segmento do corpo é uma malha só, com as cores nos vértices; um único material serve para todos os personagens.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { asset, has, info, mergePrims, names, toonMaterial } from '../assets/library.js';
 
 const PI = Math.PI, TAU = PI * 2;
 export const SKINS = ['#f5d0ae', '#e8b48e', '#c98d65', '#a06a46', '#714a32', '#fbe3cf'];
 export const HAIR_COLS = ['#2b1d16', '#5a3a22', '#a8652e', '#e3b35e', '#cfc8bd', '#d0402e', '#3a5fae', '#121212'];
+// opções de cada encaixe: as peças que existem em assets-src/personagem/. Pasta nova aparece aqui sozinha
+const P = 'personagem/', EMPTY = new THREE.BufferGeometry(), opts = (slot, none) => { const L = names(P + slot + '/').map(n => n.split('/').pop()).filter(n => !['base', 'zumbi', 'rasgado', 'blindagem'].includes(n)); return none ? ['none', ...L] : L; };
 export const OPTIONS = {
-  hair: ['none', 'buzz', 'mop', 'bun', 'mohawk', 'long', 'spiky'],
-  hat: ['none', 'bucket', 'cap', 'beanie', 'helmet', 'bandana'],
-  top: ['tank', 'tee', 'vest', 'hoodie'],
-  pants: ['cargo', 'shorts', 'jeans'],
-  eyes: ['round', 'sleepy', 'wide'],
-  mouth: ['smile', 'flat', 'open', 'teeth'],
-  scar: ['none', 'cheek', 'brow'],
-  extra: ['none', 'backpack', 'scarf']
+  get hair() { return opts('cabelo', true); }, get hat() { return opts('chapeu', true); }, get top() { return opts('tronco'); }, get pants() { return ['jeans', ...opts('coxa')]; },
+  get eyes() { return opts('olhos'); }, get mouth() { return opts('boca'); }, get scar() { return opts('cicatriz', true); }, get extra() { return opts('extra', true); }
 };
+const HAIRS = ['buzz', 'mop', 'bun', 'mohawk', 'long', 'spiky'];   // cabelos sorteados para os civis (ordem fixa: o sorteio é pelo id)
 // fichas prontas dos jogadores (depois o editor de personagem grava a ficha de cada um)
 const PLAYER_PRESETS = [
   { skin: 1, hair: 'mop', hairC: 2, hat: 'bucket', hatC: '#e9e2d0', top: 'tank', topC: '#f2f0ea', pants: 'cargo', pantsC: '#3d4a2c', shoeC: '#3a2c22', mouth: 'smile', extra: 'backpack' },
@@ -44,110 +41,53 @@ export function specFor(kind, col, id) {
   if (kind === 1 && col === 3) return { skin: pickH([0, 1, 2, 3, 4, 5], id, 1), hair: pickH(['buzz', 'mop', 'spiky'], id, 2), hairC: pickH([1, 4, 5, 7], id, 3), hat: 'bandana', hatC: '#c23a2a', top: pickH(['vest', 'hoodie', 'tee'], id, 4), topC: pickH(['#6b4a34', '#5a5348', '#7a5c3a'], id, 5), pants: pickH(['jeans', 'cargo'], id, 6), pantsC: pickH(['#3a4658', '#4a4034'], id, 7), shoeC: '#2a2420', mouth: 'flat', eyes: 'sleepy', scar: pickH(['none', 'cheek', 'brow'], id, 8) };
   if (kind === 1) return { skin: pickH([0, 1, 2, 3, 4], id, 1), hair: 'buzz', hairC: 7, hat: 'helmet', hatC: col ? '#4a5236' : '#3a3e44', top: 'vest', topC: col ? '#4f5a3a' : '#2c3036', pants: 'cargo', pantsC: col ? '#3d4430' : '#25282c', shoeC: '#1a1a1a', mouth: 'flat', eyes: 'sleepy', scar: pickH(['none', 'none', 'brow'], id, 2) };
   return {
-    skin: pickH([0, 1, 2, 3, 4, 5], id, 1), hair: pickH(OPTIONS.hair.slice(1), id, 2), hairC: pickH([0, 1, 2, 3, 4], id, 3), hat: pickH(['none', 'none', 'cap', 'beanie'], id, 4), hatC: pickH(['#c84a3a', '#3a78c8', '#e0b84a'], id, 5),
+    skin: pickH([0, 1, 2, 3, 4, 5], id, 1), hair: pickH(HAIRS, id, 2), hairC: pickH([0, 1, 2, 3, 4], id, 3), hat: pickH(['none', 'none', 'cap', 'beanie'], id, 4), hatC: pickH(['#c84a3a', '#3a78c8', '#e0b84a'], id, 5),
     top: pickH(['tee', 'tank', 'hoodie'], id, 6), topC: pickH(['#d8d0c0', '#6a9ac8', '#c87a5a', '#7ac88a'], id, 7), pants: pickH(['jeans', 'shorts'], id, 8), pantsC: pickH(['#34507a', '#5a4a3a'], id, 9), shoeC: '#3a3a3a', mouth: pickH(['smile', 'flat'], id, 10)
   };
 }
 
-/* ---------- geometria ---------- */
-const col3 = c => new THREE.Color(c);
-const SPH = new THREE.SphereGeometry(1, 18, 14), HSPH = new THREE.SphereGeometry(1, 18, 9, 0, TAU, 0, PI / 2), CYL = new THREE.CylinderGeometry(1, 1, 1, 18), BOX = new THREE.BoxGeometry(1, 1, 1);
-const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 12);
-const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), s3 = new THREE.Vector3();
-// peça: geometria + cor + posição/rotação/escala, já colorida nos vértices
-function P(geo, c, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) {
-  const g = geo.clone(); g.applyMatrix4(m4.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), s3.set(sx, sy, sz)));
-  const n = g.attributes.position.count, a = new Float32Array(n * 3), cc = col3(c); for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+/* ---------- geometria: cada osso junta as peças de assets-src/personagem/ numa malha só ---------- */
+const BASE = new WeakMap();   // geometria -> material de origem (para voltar depois do clarão branco do acerto)
+export const baseMaterial = m => BASE.get(m.geometry) || avatarMaterial();
+export const isBody = m => BASE.has(m.geometry);
+const boneCache = new Map();
+// list: [peça, cores, { hide: Set de nós escondidos, adjust: { nó: [x, y, z] }, mirror }]. Devolve [{ geo, material, solid }]
+function bone(list) {
+  list = list.filter(p => p && has(P + p[0])); const key = JSON.stringify(list.map(([n, t, o = {}]) => [n, t, [...(o.hide || [])], o.adjust, o.mirror])); let r = boneCache.get(key); if (r) return r;
+  const prims = [];
+  for (const [n, tint, { hide, adjust, mirror } = {}] of list) {
+    const home = new Map();
+    for (const k of asset(P + n).model.nodes) {
+      const up = k.parent ? home.get(k.parent) : [0, 0, 0]; if (!up || (hide && hide.has(k.name))) { home.set(k.name, null); continue; }
+      const mv = adjust && adjust[k.name], at = up.map((v, i) => v + k.pos[i] + (mv ? mv[i] : 0)); home.set(k.name, at); for (const q of k.prims) prims.push({ ...q, tint, at: mirror ? [-at[0], at[1], at[2]] : at, mirror });
+    }
+  }
+  r = mergePrims(prims); for (const q of r) BASE.set(q.geo, q.material); boneCache.set(key, r); return r;
 }
-const merge = parts => { const g = mergeGeometries(parts.map(p => p.index ? p : p)); g.computeBoundingSphere(); return g; };
-const geoCache = new Map();
-const cached = (key, fn) => { let g = geoCache.get(key); if (!g) { g = fn(); geoCache.set(key, g); } return g; };
-const shade = (c, k) => { const o = col3(c); o.multiplyScalar(k); return '#' + o.getHexString(); };
+// a malha principal leva as outras (vidro, textura, brilho) como filhas
+function boneMesh(list) {
+  const M = bone(list).map(q => { const m = new THREE.Mesh(q.geo, q.material); m.castShadow = q.solid; m.receiveShadow = true; return m; });
+  const main = M[0] || new THREE.Mesh(EMPTY, avatarMaterial()); for (const m of M.slice(1)) main.add(m); return main;
+}
+// o editor chama depois de trocar uma peça
+export const resetAvatars = () => boneCache.clear();
+// peça própria da roupa, ou a "base" quando ela não tem uma: braco/tank não existe, então vale braco/base
+const orBase = (slot, k) => has(P + slot + '/' + k) ? slot + '/' + k : slot + '/base';
 
 // medidas (metros): quadril a .78, cintura .82, ombros 1.22, cabeça de 1.32 a ~1.86
 export const DIM = { hip: .78, thigh: .38, shin: .36, upper: .28, fore: .26, sh: [.235, .39], neck: .5, gun: [-.02, .33, .46] };
 
-function headGeo(S) {
-  const sk = S.skin, k = JSON.stringify([sk, S.hair, S.hairC, S.hat, S.hatC, S.eyes, S.mouth, S.scar, S.zombie]);
-  return cached('h' + k, () => {
-    const hc = S.hairC, p = [];
-    p.push(P(SPH, sk, 0, .26, 0, .215, .27, .215));                                    // cabeção alto
-    p.push(P(SPH, sk, -.205, .25, 0, .045, .065, .035), P(SPH, sk, .205, .25, 0, .045, .065, .035)); // orelhas
-    p.push(P(SPH, shade(sk, .9), 0, .2, .205, .04, .035, .04));                        // nariz
-    // olhos grandes e esbugalhados
-    const ew = S.eyes === 'wide' ? .088 : .078, eh = S.eyes === 'sleepy' ? .055 : ew * 1.08, pr = S.zombie ? .022 : .036, pc = S.zombie ? '#c8281e' : '#141414';
-    for (const sx of [-1, 1]) {
-      p.push(P(SPH, '#fbfbf6', sx * .088, .3, .165, ew, eh, ew * .8));
-      p.push(P(SPH, pc, sx * .082, .295, .165 + ew * .72, pr, pr * (S.eyes === 'sleepy' ? .8 : 1.1), pr * .5));
-      p.push(P(SPH, '#ffffff', sx * .082 + .012, .31, .165 + ew * .78, pr * .32, pr * .32, pr * .2));
-      if (S.eyes === 'sleepy') p.push(P(SPH, shade(sk, .92), sx * .088, .33, .17, ew * 1.04, eh * .62, ew * .84));     // pálpebra
-      p.push(P(BOX, S.zombie ? '#3a3a30' : hc, sx * .09, .38 + (S.eyes === 'wide' ? .015 : 0), .19, .09, .018, .02, 0, 0, sx * (S.zombie ? .25 : -.12))); // sobrancelha
-    }
-    // boca
-    if (S.mouth === 'open' || S.mouth === 'teeth') { p.push(P(SPH, '#4a1a1a', 0, .115, .19, .055, S.mouth === 'open' ? .035 : .028, .02)); if (S.mouth === 'teeth' || S.zombie) p.push(P(BOX, '#f4f0e0', 0, .13, .205, .07, .016, .01)); }
-    else p.push(P(BOX, '#5a2a24', 0, .12, .202, S.mouth === 'smile' ? .075 : .06, .014, .012, 0, 0, 0));
-    if (S.mouth === 'smile') { p.push(P(BOX, '#5a2a24', -.042, .127, .199, .022, .012, .012, 0, 0, -.6), P(BOX, '#5a2a24', .042, .127, .199, .022, .012, .012, 0, 0, .6)); }
-    if (S.scar === 'cheek') p.push(P(BOX, shade(sk, .7), .13, .19, .16, .012, .07, .01, 0, .6, .3));
-    if (S.scar === 'brow') p.push(P(BOX, shade(sk, .7), -.1, .36, .19, .012, .08, .01, 0, 0, .2));
-    if (S.zombie) { p.push(P(SPH, '#5a6a50', .1, .42, .12, .05, .04, .03), P(SPH, '#7a2a22', -.12, .15, .16, .03, .02, .02)); }
-    // cabelo
-    const H = hc, hidden = S.hat === 'helmet' || S.hat === 'beanie';
-    if (S.hair === 'buzz') p.push(P(HSPH, H, 0, .3, -.005, .222, .25, .222));
-    if (S.hair === 'mop' || S.hair === 'long' || S.hair === 'bun' || S.hair === 'spiky') {
-      p.push(P(HSPH, H, 0, .3, -.01, .232, .27, .232));
-      if (!hidden) { const fy = S.hat === 'none' ? .46 : .4; for (let i = -2; i <= 2; i++) p.push(P(SPH, H, i * .07, fy - Math.abs(i) * .012, .155 + (S.hat === 'none' ? 0 : .02), .06, .05, .05, .3, 0, i * .2)); } // franja
-    }
-    if (S.hair === 'long') p.push(P(BOX, H, 0, .17, -.12, .4, .36, .1), P(SPH, H, 0, .04, -.12, .2, .06, .06));
-    if (S.hair === 'bun' && !hidden) p.push(P(SPH, H, 0, .56, -.1, .09, .085, .09));
-    if (S.hair === 'spiky' && !hidden) for (let i = 0; i < 7; i++) { const a = -1.2 + i * .4; p.push(P(cached('cone', () => new THREE.ConeGeometry(1, 1, 8)), H, Math.sin(a) * .14, .5, Math.cos(a) * .06 - .04, .055, .16, .055, -.3, 0, -a * .6)); }
-    if (S.hair === 'mohawk') for (let i = 0; i < 5; i++) p.push(P(BOX, H, 0, .5 - Math.abs(i - 1.5) * .02, .14 - i * .085, .05, .12, .08));
-    // chapéus
-    const C = S.hatC || '#e9e2d0';
-    if (S.hat === 'bucket') { p.push(P(CYL, C, 0, .47, -.005, .225, .14, .225), P(CYL, shade(C, .85), 0, .41, -.005, .36, .02, .36), P(CYL, shade(C, .75), 0, .425, -.005, .228, .035, .228), P(SPH, C, 0, .54, -.005, .225, .03, .225)); }
-    if (S.hat === 'cap') { p.push(P(HSPH, C, 0, .38, -.01, .228, .2, .228), P(BOX, shade(C, .85), 0, .4, .25, .26, .025, .2)); }
-    if (S.hat === 'beanie') { p.push(P(HSPH, C, 0, .33, -.01, .235, .28, .235), P(CYL, shade(C, .85), 0, .36, -.01, .238, .07, .238), P(SPH, shade(C, 1.1), 0, .62, -.01, .06)); }
-    if (S.hat === 'bandana') { p.push(P(HSPH, C, 0, .32, -.01, .226, .24, .226), P(SPH, C, 0, .3, -.24, .05, .05, .04), P(BOX, C, .03, .22, -.26, .05, .14, .02, 0, 0, .3)); }
-    return merge(p);
-  });
+const skinOf = S => ({ pele: S.skin, cabelo: S.hairC });
+const HAT_C = '#e9e2d0', hatTint = S => ({ ...skinOf(S), cor1: S.hatC || HAT_C });
+function headParts(S) {
+  const t = skinOf(S), hat = info(P + 'chapeu/' + S.hat), z = S.zombie, hide = new Set(hat.hides || []);
+  return [[z ? 'cabeca/zumbi' : 'cabeca/base', t], ['olhos/' + (z ? 'zumbi' : S.eyes), t], ['boca/' + (z && S.mouth === 'open' ? 'zumbi' : S.mouth), t], S.scar !== 'none' && ['cicatriz/' + S.scar, t],
+    S.hair !== 'none' && ['cabelo/' + S.hair, t, { hide, adjust: hat.adjust }], S.hat !== 'none' && !hat.loose && ['chapeu/' + S.hat, hatTint(S)]];
 }
-// capacete: peça separada da cabeça, porque um tiro o arranca. Origem na borda de baixo, no centro.
-const HELMET_Y = .33;
-function helmetGeo(S) {
-  return cached('hm' + S.hatC, () => { const C = S.hatC; return merge([P(HSPH, C, 0, .01, 0, .25, .27, .25), P(CYL, shade(C, .85), 0, .02, 0, .265, .04, .265), P(BOX, '#2a2a2a', 0, .09, .24, .2, .03, .04)]); });
-}
-function chestGeo(S) {
-  return cached('c' + JSON.stringify([S.skin, S.top, S.topC, S.extra, S.torn, S.armor]), () => {
-    const T = S.topC || '#eee', sk = S.skin, p = [];
-    p.push(P(cap(.165, .16), T, 0, .2, 0, 1, 1, .78));                                 // tronco
-    if (S.top === 'tank') { p.push(P(SPH, sk, 0, .37, .015, .13, .06, .1)); p.push(P(BOX, T, -.1, .36, 0, .05, .1, .2), P(BOX, T, .1, .36, 0, .05, .1, .2)); }
-    if (S.top === 'vest') { p.push(P(cap(.178, .12), shade(T, .8), 0, .21, 0, 1, 1, .82)); for (const sx of [-1, 1]) p.push(P(BOX, shade(T, .65), sx * .09, .16, .14, .08, .07, .03)); p.push(P(BOX, '#2a2a2a', 0, .04, 0, .36, .04, .3)); }
-    if (S.armor) {   // colete balístico: placa grossa no peito e nas costas (só o peito; a barriga fica de fora)
-      p.push(P(BOX, '#1c2128', 0, .27, 0, .35, .25, .3), P(BOX, '#2a3038', 0, .27, .152, .3, .2, .02), P(BOX, '#b8a23a', 0, .33, .163, .22, .025, .01));
-      for (const sx of [-1, 1]) p.push(P(BOX, '#1c2128', sx * .12, .4, 0, .07, .04, .26));
-    }
-    if (S.top === 'hoodie') { p.push(P(SPH, shade(T, .85), 0, .38, -.1, .14, .09, .1), P(BOX, shade(T, .85), 0, .1, .135, .18, .08, .02)); }
-    if (S.torn) p.push(P(SPH, shade(sk, .9), .07, .14, .125, .05, .04, .02), P(SPH, '#6a2a22', -.06, .25, .13, .03, .04, .015));
-    p.push(P(CYL, sk, 0, .39, 0, .05, .14, .05));                                      // pescoço
-    if (S.extra === 'backpack') { p.push(P(BOX, '#7a5a3a', 0, .22, -.18, .26, .3, .14), P(BOX, '#5a4028', 0, .3, -.26, .2, .08, .03)); }
-    if (S.extra === 'scarf') p.push(P(cached('torus', () => new THREE.TorusGeometry(1, .38, 8, 16)), '#c84a3a', 0, .36, 0, .1, .1, .1, PI / 2));
-    return merge(p);
-  });
-}
-function pelvisGeo(S) { return cached('p' + S.pantsC, () => merge([P(SPH, S.pantsC, 0, .02, 0, .165, .12, .125), P(BOX, '#2a2420', 0, .08, 0, .3, .035, .22)])); }
-function thighGeo(S) {
-  const shorts = S.pants === 'shorts';
-  return cached('t' + JSON.stringify([S.pantsC, S.pants]), () => { const p = [P(cap(.082, .26), S.pantsC, 0, -.19, 0)]; if (S.pants === 'cargo') p.push(P(BOX, shade(S.pantsC, .85), .075, -.2, 0, .04, .12, .11)); if (shorts) p.push(P(CYL, shade(S.pantsC, .9), 0, -.32, 0, .088, .05, .088)); return merge(p); });
-}
-function shinGeo(S) {
-  const leg = S.pants === 'shorts' ? S.skin : S.pantsC;
-  return cached('s' + JSON.stringify([leg, S.shoeC, S.pants]), () => { const p = [P(cap(.068, .24), leg, 0, -.17, 0), P(SPH, S.shoeC, 0, -.37, .045, .085, .07, .14), P(BOX, shade(S.shoeC, .6), 0, -.425, .045, .15, .025, .27)]; if (S.pants === 'cargo') p.push(P(CYL, shade(S.pantsC, .85), 0, -.29, 0, .078, .05, .078)); return merge(p); });
-}
-function upperGeo(S) { const sl = S.top === 'tee' || S.top === 'hoodie' || S.top === 'vest' && 0; return cached('u' + JSON.stringify([S.skin, S.top, S.topC]), () => { const p = [P(cap(.058, .18), S.skin, 0, -.14, 0)]; if (sl) p.push(P(cap(.068, .08), S.topC, 0, -.07, 0)); if (S.top === 'hoodie') p.push(P(cap(.066, .16), S.topC, 0, -.13, 0)); return merge(p); }); }
-function foreGeo(S) { return cached('f' + JSON.stringify([S.skin, S.top, S.topC]), () => { const p = [P(cap(.052, .16), S.skin, 0, -.12, 0), P(SPH, S.skin, 0, -.27, .01, .062, .068, .058)]; if (S.top === 'hoodie') p.push(P(cap(.06, .12), S.topC, 0, -.08, 0)); return merge(p); }); }
+const topTint = S => ({ ...skinOf(S), cor1: S.topC || '#eeeeee' }), legTint = S => ({ ...skinOf(S), cor1: S.pantsC }), one = (slot, k, t, sx) => { const n = orBase(slot, k); return [n, t, { mirror: sx < 0 && !!info(P + n).mirror }]; };
+const chestParts = S => { const t = topTint(S); return [['tronco/' + S.top, t], S.torn && ['extra/rasgado', t], S.armor && ['extra/blindagem', t], S.extra !== 'none' && ['extra/' + S.extra, t]]; };
 
-let MAT = null;
-export function avatarMaterial(gradientMap) { return MAT || (MAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap })); }
+export const avatarMaterial = () => toonMaterial();
 
 // monta o boneco: root (pés no chão, olha para +z) > hips (giram com as pernas) e chest (gira com a mira)
 export function normSpec(S) {
@@ -158,14 +98,14 @@ export function normSpec(S) {
 }
 export function buildAvatar(S, gradientMap) {
   S = normSpec(S);
-  const mat = avatarMaterial(gradientMap), mesh = (g, sh = true) => { const m = new THREE.Mesh(g, mat); m.castShadow = sh; m.receiveShadow = true; return m; };
+  const tt = topTint(S), lt = legTint(S), shoe = ['calcado/' + (S.shoe && has(P + 'calcado/' + S.shoe) ? S.shoe : 'base'), { ...skinOf(S), cor1: S.shoeC }];
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const hips = new THREE.Group(); hips.position.y = DIM.hip; body.add(hips); hips.add(mesh(pelvisGeo(S)));
-  const legs = [-1, 1].map(sx => { const th = new THREE.Group(); th.position.set(sx * .095, 0, 0); hips.add(th); th.add(mesh(thighGeo(S))); const kn = new THREE.Group(); kn.position.y = -DIM.thigh; th.add(kn); kn.add(mesh(shinGeo(S))); return { th, kn }; });
-  const chest = new THREE.Group(); chest.position.y = DIM.hip + .04; body.add(chest); chest.add(mesh(chestGeo(S)));
-  const head = new THREE.Group(); head.position.y = DIM.neck - .04; chest.add(head); head.add(mesh(headGeo(S)));
-  let helmet = null; if (S.hat === 'helmet') { helmet = mesh(helmetGeo(S)); helmet.position.set(0, HELMET_Y, -.01); head.add(helmet); }
-  const arms = [-1, 1].map(sx => { const sh = new THREE.Group(); sh.position.set(sx * DIM.sh[0], DIM.sh[1], 0); chest.add(sh); sh.add(mesh(upperGeo(S))); const el = new THREE.Group(); el.position.y = -DIM.upper; sh.add(el); el.add(mesh(foreGeo(S))); return { sh, el, sx }; });
+  const hips = new THREE.Group(); hips.position.y = DIM.hip; body.add(hips); hips.add(boneMesh([one('quadril', S.pants, lt, 1)]));
+  const legs = [-1, 1].map(sx => { const th = new THREE.Group(); th.position.set(sx * .095, 0, 0); hips.add(th); th.add(boneMesh([one('coxa', S.pants, lt, sx)])); const kn = new THREE.Group(); kn.position.y = -DIM.thigh; th.add(kn); kn.add(boneMesh([one('canela', S.pants, lt, sx), shoe])); return { th, kn }; });
+  const chest = new THREE.Group(); chest.position.y = DIM.hip + .04; body.add(chest); chest.add(boneMesh(chestParts(S)));
+  const head = new THREE.Group(); head.position.y = DIM.neck - .04; chest.add(head); head.add(boneMesh(headParts(S)));
+  let helmet = null; if (info(P + 'chapeu/' + S.hat).loose) { helmet = boneMesh([['chapeu/' + S.hat, hatTint(S)]]); const o = info(P + 'chapeu/' + S.hat).seat || [0, .33, -.01]; helmet.position.set(...o); head.add(helmet); }   // peça separada: um tiro a arranca
+  const arms = [-1, 1].map(sx => { const sh = new THREE.Group(); sh.position.set(sx * DIM.sh[0], DIM.sh[1], 0); chest.add(sh); sh.add(boneMesh([one('braco', S.top, tt, sx)])); const el = new THREE.Group(); el.position.y = -DIM.upper; sh.add(el); el.add(boneMesh([one('antebraco', S.top, tt, sx)])); return { sh, el, sx }; });
   const gunHold = new THREE.Group(); gunHold.position.set(...DIM.gun); chest.add(gunHold);
   return { root, body, hips, legs, chest, head, helmet, arms, gunHold, S, ph: 0, legYaw: 0, blink: 2 + Math.random() * 3 };
 }

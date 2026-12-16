@@ -5,6 +5,10 @@
 //   loot   o que tem dentro: nome de uma tabela de CONTAINERS (items.js) para todas as partes, { parte: tabela } ou false (vazio)
 //   open   partes que já começam abertas: ['porta_malas', 'porta_fe']
 //   use    troca a definição do interagível; model: qual carro do kit; flip: false = frente fixa (senão o carro é sorteado)
+// Para a narrativa (server/story), qualquer objeto aceita:
+//   sid    nome do objeto na história ('porta_farmacia'); é por ele que o capítulo diz o que acontece
+//   lock   trancado: { item: 'chave', take: true } ou { flag: 'nome' }, com msg (o que aparece para quem tenta). Não abre nem quebra
+//   label, tint   nome na tela e cor da peça (alavanca vermelha)
 // Prefabs compostos (loja, ônibus, delegacia...) são listas de peças com posição relativa ao centro deles.
 // room: { x, z, w, d, h } num composto = ambiente fechado: ganha telhado, que some para quem está dentro (public/js/world/roofs.js).
 import { rng } from './math.js';
@@ -17,15 +21,16 @@ const def = (name, cat, o) => { P[name] = { cat, ...o }; };
 def('crate', 'Cobertura', { t: 'crate', w: 2.5, d: 2.2, h: 1.6 });
 def('crate_small', 'Cobertura', { t: 'crate', w: 1.3, d: 1.3, h: 1 });
 def('crate_tall', 'Cobertura', { t: 'crate', w: 2.2, d: 2, h: 2 });
-def('barrier', 'Cobertura', { t: 'barrier', w: 3.3, d: .6, h: 1 });
+def('barrier', 'Cobertura', { t: 'barrier', w: 3, d: .6, h: 1 });
 def('planter', 'Cobertura', { t: 'barrier', w: 4, d: 4, h: 1 });
-def('counter', 'Móveis', { t: 'barrier', w: 3.2, d: .8, h: 1, m: 'wood', hp: 160 });
+def('counter', 'Móveis', { t: 'barrier', w: 3, d: .8, h: 1, m: 'wood', hp: 160 });
 def('shelf', 'Móveis', { t: 'shelf', w: 6, d: .8, h: 1.9 });
 def('cooler', 'Móveis', { t: 'cooler', w: 2.2, d: 1, h: 2 });
 // móveis que abrem (a frente é +z; rot gira)
 def('wardrobe', 'Móveis', { t: 'furniture', use: 'wardrobe', w: 1.7, d: .65, h: 2.1, hp: 110 });
 def('lockers', 'Móveis', { t: 'furniture', use: 'lockers', w: 1.8, d: .6, h: 2, m: 'sheet', hp: 140 });
 def('dresser', 'Móveis', { t: 'furniture', use: 'dresser', w: 1.3, d: .65, h: 1.1 });
+def('medicine', 'Móveis', { t: 'furniture', use: 'medicine', w: 1.6, d: .6, h: 2, m: 'sheet', hp: 140 });
 def('filing', 'Móveis', { t: 'furniture', use: 'filing', w: .65, d: .7, h: 1.45, m: 'sheet', hp: 110 });
 def('desk', 'Móveis', { t: 'furniture', use: 'desk', w: 2, d: .9, h: .9 });
 def('safe', 'Móveis', { t: 'furniture', use: 'safe', w: .9, d: .8, h: 1, m: 'metal', hp: 600 });
@@ -45,8 +50,8 @@ def('fence', 'Rua', { t: 'fence', w: 4, d: .4, h: 2.3 });
 def('pillar', 'Estrutura', { t: 'pillar', w: .7, d: .7, h: 4 });
 def('wall', 'Estrutura', { t: 'wall', w: 4, d: .3, h: 3.2, seg: 2 });              // tijolo, quebra em pedaços de 2 m
 def('wall_concrete', 'Estrutura', { t: 'cwall', w: 4, d: .3, h: 3.2, seg: 2 });   // concreto, bem mais resistente
-def('window', 'Estrutura', { t: 'window', w: 2, d: .15, h: 2.6, seg: 2.2 });        // vidro: dá para ver através, quebra fácil
-def('door', 'Estrutura', { t: 'door', w: 1.3, d: .2, h: 2.6, open: false, hinge: -1 });
+def('window', 'Estrutura', { t: 'window', w: 2, d: .15, h: 2.6, seg: 2 });        // vidro: dá para ver através, quebra fácil
+def('door', 'Estrutura', { t: 'door', w: 1, d: .2, h: 2.6, open: false, hinge: -1 });
 def('building', 'Estrutura', { t: 'bldg', w: 10, d: 10, h: 6 });
 def('stairs', 'Estrutura', { t: 'stairs', w: 1.2, d: 5, h: 3, ax: 'z', dir: -1 });
 def('platform', 'Estrutura', { t: 'plat', w: 4, d: 5, h: 3, y0: 2.7 });
@@ -73,8 +78,17 @@ def('ai_point', 'IA', { ent: 'pt' });
 // encontro coordenado (formato em server/ai/Encounters.js). Opções: id, w, d (região), squad, trigger, stages, cancel
 def('encounter', 'IA', { ent: 'enc' });
 def('civilian', 'Personagens', { ent: 'civ' });
+/* ---------- narrativa (o que cada um faz está no capítulo, em server/story/chapters) ---------- */
+def('npc', 'Narrativa', { ent: 'npc' });            // opções: id (personagem do capítulo), ang (para onde olha)
+def('spot', 'Narrativa', { ent: 'spot' });          // lugar com nome: marca de objetivo, gatilho, ponto de volta. Opções: id, w, d
+def('key_item', 'Narrativa', { ent: 'key' });       // item de história no chão. Opções: id
+const gadget = (n, model, w, d, h, y0, o = {}) => def(n, 'Narrativa', { t: 'gadget', use: n, model, w, d, h, y0, ...o });
+gadget('note', 'bilhete', .34, .26, .06, 0); gadget('clipboard', 'prancheta', .36, .12, 1.75, 1.15); gadget('photo_frame', 'retrato', .5, .1, 1.95, 1.35);
+gadget('keypad', 'teclado', .3, .12, 1.6, 1.15); gadget('lever', 'alavanca', .34, .22, 1.7, 1); gadget('power_panel', 'quadro_forca', .9, .26, 2, .7);
+for (const [n, model, w, d, h] of [['stretcher', 'maca', .85, 2, .85], ['iv_stand', 'soro', .5, .5, 1.9], ['workbench', 'bancada', 2.2, .8, 1], ['generator', 'gerador', 1.6, .9, 1.2]]) def(n, 'Narrativa', { t: 'gadget', model, w, d, h });
 def('item', 'Itens', { ent: 'pk' });                // opções: k (shotgun, ammo, med, grenade, scrap...)
 def('fire', 'Efeitos', { ent: 'fire' });            // opções: s (tamanho)
+def('room', 'Piso', { ent: 'room' });              // ambiente com telhado feito peça por peça. Opções: w, d, h
 def('floor', 'Piso', { ent: 'flat' });              // opções: w, d, c (cor)
 
 /* ---------- compostos ---------- */
@@ -82,9 +96,9 @@ def('floor', 'Piso', { ent: 'flat' });              // opções: w, d, c (cor)
 def('store', 'Construções', {
   room: { w: 16, d: 14, h: 3.2 },
   parts: [
-    ['wall', -7.25, 7, { w: 1.5 }], ['window', -3.35, 7, { w: 6.3 }], ['door', 1, 7, { w: 2.4, hinge: -1 }], ['window', 4.4, 7, { w: 4.4 }], ['wall', 7.3, 7, { w: 1.4 }],
+    ['wall', -7, 7, { w: 2 }], ['window', -3, 7, { w: 6 }], ['door', 1, 7, { w: 2, hinge: -1 }], ['window', 4, 7, { w: 4 }], ['wall', 7, 7, { w: 2 }],
     ['wall', 8, 0, { w: .3, d: 14 }], ['wall', -8, 0, { w: .3, d: 14 }],
-    ['wall', -5.6, -7, { w: 4.8 }], ['door', -2, -7, { w: 2.4, hinge: 1 }], ['wall', 3.6, -7, { w: 8.8 }],
+    ['wall', -5.5, -7, { w: 5 }], ['door', -2, -7, { w: 2, hinge: 1 }], ['wall', 3.5, -7, { w: 9 }],
     ['shelf', -1, 3.5], ['shelf', -1, 0], ['shelf', -1, -3.5],
     ['cooler', -7.2, 4, { rot: 3 }], ['cooler', -7.2, .5, { rot: 3 }], ['cooler', -7.2, -3, { rot: 3 }],
     ['counter', 6.2, 4.6], ['register', 7.2, 4.6, { y: 1 }], ['civilian', 6, 5.8],
@@ -96,9 +110,9 @@ def('bus', 'Veículos', {
   room: { w: 12.3, d: 3.3, h: 2.8, k: 'bus' },
   parts: (() => {
     const s = [
-      ['bus_side', -2.1, 1.5, { w: 7.8 }], ['bus_side', 4.8, 1.5, { w: 2.4 }], ['bus_side', -5.3, -1.5, { w: 1.4 }], ['bus_side', 1.6, -1.5, { w: 8.8 }],
+      ['bus_side', -2, 1.5, { w: 8 }], ['bus_side', 5, 1.5, { w: 2 }], ['bus_side', -5, -1.5, { w: 2 }], ['bus_side', 2, -1.5, { w: 8 }],
       ['bus_side', -6, 0, { w: .3, d: 3 }], ['bus_side', 6, 0, { w: .3, d: 3 }]];
-    for (let x = -5.2; x < 5.5; x += 1.1) { if (x < 1.6 || x > 3.8) s.push(['seat', x, .9]); if (x < -4.8 || x > -2.6) s.push(['seat', x, -.9]); }
+    for (let x = -5.2; x < 5.5; x += 1.1) { if (x < 1.6 || x > 4.3) s.push(['seat', x, .9]); if (x < -4.4 || x > -1.6) s.push(['seat', x, -.9]); }
     return s;
   })()
 });
@@ -110,12 +124,12 @@ def('fire_escape', 'Construções', {
 });
 // delegacia: fachada de concreto com vitrines, porta dupla, degrau, balcão e corredor dos fundos
 def('police_station', 'Construções', {
-  room: { x: 0, z: -6, w: 24, d: 12, h: 3.6 },   // os lados e o fundo são os prédios vizinhos
+  room: { x: 0, z: -6, w: 24, d: 12, h: 3.2 },   // os lados e o fundo são os prédios vizinhos
   parts: [
-    ['porch', 0, 1.25], ['wall_concrete', -10.25, 0, { w: 3.5, h: 3.6 }], ['window', -6.5, 0, { w: 4 }], ['wall_concrete', -2.9, 0, { w: 3.2, h: 3.6 }],
-    ['wall_concrete', 2.9, 0, { w: 3.2, h: 3.6 }], ['window', 6.5, 0, { w: 4 }], ['wall_concrete', 10.25, 0, { w: 3.5, h: 3.6 }],
-    ['door', -.65, 0, { hinge: -1 }], ['door', .65, 0, { hinge: 1 }],
-    ['counter', -2.2, -5, { w: 7.6, h: 1.1 }],
+    ['porch', 0, 1.25], ['wall_concrete', -10, 0], ['window', -6, 0, { w: 4 }], ['wall_concrete', -2.5, 0, { w: 3 }],
+    ['wall_concrete', 2.5, 0, { w: 3 }], ['window', 6, 0, { w: 4 }], ['wall_concrete', 10, 0],
+    ['door', -.5, 0, { hinge: -1 }], ['door', .5, 0, { hinge: 1 }],
+    ['counter', -2.2, -5, { w: 8, h: 1.1 }],
     ['lockers', 7, -7.5, { loot: 'policia' }], ['lockers', 9, -7.5], ['safe', 11.2, -7.35], ['desk', 10.5, -3.5, { rot: 1 }],
     ['filing', -11.4, -7.3, { rot: 3 }], ['filing', -11.4, -6.5, { rot: 3 }], ['desk', -9, -5.6],
     ['wall', -8, -8, { w: 8 }], ['wall', 8, -8, { w: 8 }], ['wall', -4, -10, { w: .3, d: 4 }], ['wall', 4, -10, { w: .3, d: 4 }]
@@ -133,7 +147,7 @@ export const bx = (x0, x1, z0, z1, ex = {}) => [(x0 + x1) / 2, (z0 + z1) / 2, { 
 
 export function buildLevel(L, seed = 1, ids = null) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a);
-  const W = { decos: [], obs: [], pickups: [], enemies: [], neutrals: [], flats: [], lamps: [], rooms: [], fires: [], carpets: [], points: [], encounters: [] };
+  const W = { decos: [], obs: [], pickups: [], enemies: [], neutrals: [], flats: [], lamps: [], rooms: [], fires: [], carpets: [], points: [], encounters: [], npcs: [], spots: {} };
   let oid = ids ? ids.prop : 1, pid = ids ? ids.pickup : 1;
   const place = (name, x, z, o = {}, T = { x: 0, z: 0, r: 0, y: 0 }) => {
     const p = P[name]; if (!p) throw new Error('prefab desconhecido: ' + name);
@@ -150,9 +164,13 @@ export function buildLevel(L, seed = 1, ids = null) {
       else if (p.ent === 'pt') { const [vx, vz] = rot(Math.sin(o.ang || 0), Math.cos(o.ang || 0), r); W.points.push({ ...o, x: wx, z: wz, y: base, ang: Math.atan2(vx, vz) }); }
       else if (p.ent === 'enc') { const [ew, ed] = r & 1 ? [o.d, o.w] : [o.w, o.d]; W.encounters.push({ ...o, x: wx, z: wz, w: ew || 6, d: ed || 6 }); }
       else if (p.ent === 'civ') W.neutrals.push({ x: wx, z: wz });
+      else if (p.ent === 'npc') { const [vx, vz] = rot(Math.sin(o.ang || 0), Math.cos(o.ang || 0), r); W.npcs.push({ id: o.id, x: wx, z: wz, y: base, ang: Math.atan2(vx, vz) }); }
+      else if (p.ent === 'spot') { const [sw, sd] = r & 1 ? [o.d, o.w] : [o.w, o.d]; W.spots[o.id] = { x: wx, z: wz, y: base, w: sw || 3, d: sd || 3 }; }
+      else if (p.ent === 'key') W.pickups.push({ id: pid++, kind: 'q:' + o.id, x: wx, z: wz });
       else if (p.ent === 'pk') W.pickups.push({ id: pid++, kind: o.k, x: wx, z: wz });
       else if (p.ent === 'fire') W.fires.push({ x: wx, z: wz, s: o.s || .8, free: 1 });
       else if (p.ent === 'deco') { let [dw, dd] = [o.w, o.d]; if (r & 1) [dw, dd] = [dd, dw]; W.decos.push({ k: p.k, x: wx, z: wz, y: base, w: dw, d: dd, a: (o.ang || 0) - r * Math.PI / 2, t: o.t ?? o.text, c: o.c, s: o.s }); }
+      else if (p.ent === 'room') { const [rw, rd] = r & 1 ? [o.d, o.w] : [o.w, o.d]; W.rooms.push({ x: wx, z: wz, w: rw, d: rd, y: base, h: base + (o.h || 3.2), k: o.k || 'loja' }); }
       else if (p.ent === 'flat') { const [fw, fd] = r & 1 ? [o.d, o.w] : [o.w, o.d]; W.flats.push({ x: wx, z: wz, w: fw, d: fd, c: o.c || '#444' }); }
       return;
     }
@@ -162,9 +180,9 @@ export function buildLevel(L, seed = 1, ids = null) {
     if (p.t === 'stairs') { const ax = o.ax || p.ax, dir = o.dir ?? p.dir, [vx, vz] = rot(ax === 'z' ? 0 : dir, ax === 'z' ? dir : 0, r); ex.ax = Math.abs(vx) > .5 ? 'x' : 'z'; ex.dir = Math.sign(vx + vz); }
     if (p.t === 'door') { const lw = o.w ?? p.w, ld = o.d ?? p.d, [vx, vz] = rot(lw >= ld ? 1 : 0, lw >= ld ? 0 : 1, r); ex.open = !!o.open; ex.hinge = (o.hinge ?? p.hinge) * Math.sign(vx + vz); }
     if (p.burnBin) ex.burnBin = 1;
-    ex.rot = r; for (const k of ['use', 'loot', 'model', 'flip']) { const v = o[k] ?? p[k]; if (v !== undefined) ex[k] = v; }
+    ex.rot = r; for (const k of ['use', 'loot', 'model', 'flip', 'sid', 'lock', 'label', 'tint']) { const v = o[k] ?? p[k]; if (v !== undefined) ex[k] = v; }
     if (Array.isArray(o.open)) ex.openParts = o.open;
-    const mk = (cx, cz, cw, cd) => { const ob = objDefaults({ id: oid++, x: cx, z: cz, w: cw, d: cd, h, t: p.t, vs: (R0() * 1e9) | 0, y0, ...ex, ...(o.m || p.m ? { m: o.m || p.m } : {}), ...(o.hp ?? p.hp ? { hp: o.hp ?? p.hp } : {}) }); W.obs.push(ob); return ob; };
+    const mk = (cx, cz, cw, cd) => { const ob = objDefaults({ id: oid++, x: cx, z: cz, w: cw, d: cd, h, t: p.t, vs: (R0() * 1e9) | 0, y0, ...ex, ...(o.m || p.m ? { m: o.m || p.m } : {}), ...(ex.lock ? { hp: Infinity } : o.hp ?? p.hp ? { hp: o.hp ?? p.hp } : {}) }); W.obs.push(ob); return ob; };
     const seg = o.seg ?? p.seg;
     if (seg) segments(wx, wz, w, d, seg).forEach(s => mk(...s)); else mk(wx, wz, w, d);
     if (p.lamp) W.lamps.push({ x: wx, z: wz });
@@ -173,6 +191,6 @@ export function buildLevel(L, seed = 1, ids = null) {
   for (const [n, x, z, o] of L.place) place(n, x, z, o || {});
   return {
     seed, level: L.id, obs: W.obs, doors: [], exit: L.exit, pickups: W.pickups, enemies: W.enemies, neutrals: W.neutrals, carpets: W.carpets, points: W.points, encounters: W.encounters,
-    flats: W.flats, decos: W.decos, lamps: W.lamps, rooms: W.rooms, fires: W.fires, zones: L.zones, start: L.start, floor: L.floor, env: L.env, nextObs: oid, nextPk: pid
+    flats: W.flats, decos: W.decos, lamps: W.lamps, rooms: W.rooms, fires: W.fires, zones: L.zones, zoneZ: L.zoneZ, bounds: L.bounds, npcs: W.npcs, spots: W.spots, look: L.look, start: L.start, floor: L.floor, env: L.env, nextObs: oid, nextPk: pid
   };
 }

@@ -46,6 +46,8 @@ import { updateFeet, updateVis, applyVis } from './world/visibility.js';
 import { interpChars } from './characters/interpolation.js';
 import { updateFx } from './fx/fxUpdate.js';
 import { drawArc, nearInteract } from './input/grenadeArc.js';
+import { loadStoryModels } from './story/models.js';
+import { updateStory } from './story/story.js';
 import { aimTrace, aimInput, aimLabel } from './input/aim.js';
 
 function frame(now) {
@@ -77,6 +79,7 @@ function frame(now) {
       aimAt = aimTrace(ray.ray, pred.y || 0); if (aimAt) { const d = Math.hypot(aimAt.x - px, aimAt.z - pz); if (d > .5) { S.aimAng = Math.atan2(aimAt.x - px, aimAt.z - pz); S.aimDist = d; } }
       if (mouse.down) firing = true;
     }
+    if (S.ui) { mv.x = mv.z = 0; firing = false; S.aimAng = S.uiAng ?? S.aimAng; S.rollReq = S.slideReq = false; for (const k in keys) keys[k] = false; mouse.down = false; } else S.uiAng = null;   // painel aberto: parado, de frente para quem fala
     const m = Math.hypot(mv.x, mv.z); if (m > 1) { mv.x /= m; mv.z /= m; } lastMv.x = mv.x; lastMv.z = mv.z;
     const alive = S.me && !S.me[13];
     if (gAim) firing = false;
@@ -156,7 +159,7 @@ function frame(now) {
       if (sta < .99 || stxt) { const q = toScreen(mine.x, 0, mine.z); stn.style.display = 'block'; stn.style.transform = `translate(${q[0] - 35}px,${q[1] + 14}px)`; stn.firstChild.textContent = stxt; stn.lastChild.style.visibility = sta < .99 ? 'visible' : 'hidden'; stn.lastChild.firstChild.style.width = Math.round(sta * 100) + '%'; stn.className = pred.ex ? 'ex' : ''; stn.style.color = mine.flags & 16 ? '#7fd4ff' : '#e8e2d8'; }
       else stn.style.display = 'none';
     } else stn.style.display = 'none';
-    hud(rdt);
+    hud(rdt); updateStory();
   }
   renderer.render(scene, camera);
 }
@@ -165,13 +168,15 @@ requestAnimationFrame(frame);
 
 /* ---------- entrar ---------- */
 try { $('name').value = localStorage.getItem('gtd-name') || ''; } catch (e) { }
+try { const m = document.querySelector(`[name=modo][value="${localStorage.getItem('gtd-modo')}"]`); if (m) m.checked = true; } catch (e) { }
 const noteTxt = isTouch ? 'Dica: no celular, segure o celular deitado ou em pé, os dois funcionam.' : 'Abra o mesmo link em outra aba ou aparelho para jogar junto.';
 $('go').disabled = true; document.querySelector('.note').textContent = 'Carregando modelos…';
-loadAssets().then(() => { $('go').disabled = false; document.querySelector('.note').textContent = noteTxt; }).catch(e => { console.error(e); document.querySelector('.note').textContent = 'Falha ao carregar modelos: ' + e.message; });
+Promise.all([loadAssets(), loadStoryModels()]).then(() => { $('go').disabled = false; document.querySelector('.note').textContent = noteTxt; }).catch(e => { console.error(e); document.querySelector('.note').textContent = 'Falha ao carregar modelos: ' + e.message; });
 $('go').onclick = () => {
   S.myName = ($('name').value || '').trim() || 'Jogador ' + (Math.random() * 90 + 10 | 0);
   try { localStorage.setItem('gtd-name', S.myName); } catch (e) { }
+  S.wantLevel = document.querySelector('[name=modo]:checked').value; try { localStorage.setItem('gtd-modo', S.wantLevel); } catch (e) { }
   initAudio(); $('start').style.display = 'none'; $('net').textContent = 'Conectando…'; $('net').style.display = 'block';
-  if (sock.connected) sock.emit('join', S.myName); else sock.connect();
+  if (sock.connected) sock.emit('join', S.myName, S.wantLevel); else sock.connect();
 };
 window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock, renderer, toScreen };

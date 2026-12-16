@@ -3,14 +3,16 @@
 //   Game ──> World (estado da partida)
 //        ├─> PlayerSession (conexão, inventário)  ──> Character (corpo no mundo)
 //        ├─> brains de IA (server/ai)             ──> decidem o movimento dos NPCs
-//        └─> sistemas (server/systems)            ──> regras: combate, dano, explosão, fogo, interação, itens
+//        ├─> sistemas (server/systems)            ──> regras: combate, dano, explosão, fogo, interação, itens
+//        └─> modo (server/modes)                  ──> objetivo da partida: ação (fase de teste) ou história (capítulos)
 import { rand, PI, TAU } from '../shared/math.js';
 import { GMAX, MAX_PLAYERS } from '../shared/config.js';
 import { WD, npcWeapon } from '../shared/weapons.js';
 import { VEST, LIMP, DOWN } from '../shared/wounds.js';
 import { stepPlayer } from '../shared/movement.js';
 import { collide, vstep, move } from '../shared/physics.js';
-import { World, LEVELS } from './World.js';
+import { World, LEVELS, ACTION_LEVELS } from './World.js';
+import { createModes } from './modes/index.js';
 import { TEAM } from './entities/Character.js';
 import { PlayerSession } from './entities/PlayerSession.js';
 import { CombatSystem } from './systems/CombatSystem.js';
@@ -32,6 +34,7 @@ export class Game {
     this.combat = new CombatSystem(this); this.damage = new DamageSystem(this); this.explosions = new ExplosionSystem(this);
     this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.awareness = new AwarenessSystem(this); this.director = new DirectorSystem(this);
     this.brains = { gunman: new NpcBrain(this, 'militia'), infected: new NpcBrain(this, 'infected'), ally: new AllyBrain(this), civilian: new CivilianBrain(this) };
+    this.modes = createModes(this); this.emptyT = 0;
     this.reset();
   }
 
@@ -39,12 +42,10 @@ export class Game {
   reset() {
     const W = this.world = new World(this.levelName), L = W.level;
     if (L.env) this.env = [...L.env];
-    this.state = 'play'; this.endT = 0;
+    this.state = 'play'; this.endT = 0; this.mode = this.modes[L.mode || 'acao'];
     if (this.ai) this.ai.reset(); else this.ai = new AiSystem(this);
     this.populate(L);
-    // fase procedural: começa com o posto e o setor seguinte; o resto é montado conforme o grupo avança
-    if (W.procedural) { this.extendWorld(true); this.extendWorld(true); }
-    this.director.reset();
+    this.mode.start();
     for (const p of this.players.values()) { p.scrap = 0; this.spawnPlayer(p); }
     for (const p of this.players.values()) p.sock.emit('init', initPacket(this, p));
   }
@@ -61,7 +62,7 @@ export class Game {
     this.populate(ch);
     if (!initial) this.io.emit('chunk', chunkPacket(this, ch));
   }
-  spawnPlayer(p, x = this.world.start.x + rand(-2, 2), z = this.world.start.z + rand(-1, 1), y = 0) {
+  spawnPlayer(p, x = this.mode.respawnPoint().x + rand(-2, 2), z = this.mode.respawnPoint().z + rand(-1, 1), y = 0) {
     const c = this.world.spawnChar(TEAM.PLAYER, 'player', x, z, 100); c.pid = p.id; c.ang = PI; c.y = y;
     p.char = c; p.resetLoadout();
   }
@@ -71,31 +72,36 @@ export class Game {
     this.spawnPlayer(p, mate ? mate.char.x + rand(-.6, .6) : undefined, mate ? mate.char.z + rand(-.6, .6) : undefined, mate ? mate.char.y || 0 : 0);
   }
   makeAlly(c, p) { c.team = TEAM.PLAYER; c.kind = 'ally'; c.owner = p.id; c.bark = 0; c.brain = this.brains.ally; }
-  join(sock, name) {
+  // level: fase pedida na tela de entrada; só vale quando a partida está vazia (o mundo é um só para todos)
+  join(sock, name, level) {
     if (this.players.size >= MAX_PLAYERS) { sock.emit('full'); return null; }
+    if (Object.hasOwn(LEVELS, String(level)) && level !== this.levelName) { if (this.players.size) sock.emit('toast', 'Já tem gente jogando: você entrou na partida em andamento'); else { this.levelName = level; this.reset(); } }
+    this.emptyT = 0;
     const used = new Set([...this.players.values()].map(p => p.col)); let col = 0; while (used.has(col)) col++;
     const p = new PlayerSession(this.pidN++, sock, name, col); this.players.set(p.id, p);
     this.spawnNearMate(p);
     sock.emit('init', initPacket(this, p)); this.io.emit('roster', roster(this.players));
-    this.toastAll(`${p.name} entrou`, p);
+    this.toastAll(`${p.name} entrou`, p); this.mode.joined(p);
     return p;
   }
   leave(p) {
-    this.players.delete(p.id);
+    this.players.delete(p.id); this.mode.left(p);
     if (p.char) { this.world.removeChar(p.char); this.world.emit('rm', p.char.id); }
     for (const c of this.world.chars) if (c.owner === p.id) c.owner = 0;
     this.io.emit('roster', roster(this.players)); this.toastAll(`${p.name} saiu`);
-    if (!this.players.size) this.reset();   // servidor vazio: a próxima pessoa começa numa partida nova
+    // servidor vazio: a próxima pessoa começa numa partida nova (na história, quem volta logo continua de onde parou)
+    if (!this.players.size) { if (this.mode.grace) this.emptyT = this.mode.grace; else this.reset(); }
   }
   respawn(p) {
     const old = p.char, sc = p.scrap, kl = p.kills;
     this.spawnNearMate(p); p.scrap = sc; p.kills = kl; old.pid = p.id;
     p.sock.emit('you', p.char.id); this.io.emit('roster', roster(this.players));
   }
-  end(win, who) {
+  // fim de partida: text aparece na tela e a fase recomeça em seguida
+  end(win, text, title = win ? 'Extração concluída' : 'Esquadrão abatido') {
     this.state = win ? 'win' : 'lose'; this.endT = win ? 9 : 7;
     const stats = [...this.players.values()].map(p => `${p.name}: ${p.scrap} de sucata, ${p.kills || 0} abates`).join(' · ');
-    this.world.emit('end', win ? 1 : 0, win ? `${who.name} chegou à extração. ${stats}` : `O esquadrão caiu. ${stats}`);
+    this.world.emit('end', win ? 1 : 0, `${text} ${stats}`, title);
   }
   toastAll(t, except) { for (const q of this.players.values()) if (q !== except) q.toast(t); }
   bark(c, t, cd = 4) { if (c.bark > 0) return; c.bark = cd; this.world.emit('b', c.id, t); }
@@ -108,8 +114,9 @@ export class Game {
   }
   action(p, a) {
     if (!a) return;
+    if (this.mode.action(p, a)) return;
     if (a.k === 'env') return this.setEnv(a.h, a.w);
-    if (a.k === 'lvl') { const L = Object.keys(LEVELS); this.levelName = L.includes(a.l) ? a.l : L[(L.indexOf(this.levelName) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
+    if (a.k === 'lvl') { const L = ACTION_LEVELS; this.levelName = L.includes(a.l) ? a.l : L[(L.indexOf(this.levelName) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
     if (a.k === 'god' && process.env.DEV && p.char) { p.char.god = !p.char.god; return; }
     if (a.k === 'give' && process.env.DEV && WD[a.w]) { p.inventory.addWeapon(a.w); p.inventory.cur = p.inventory.has(a.w); return; }
     // boneco de teste parado (sem IA) na frente do jogador: { police, civ, dist }
@@ -144,10 +151,10 @@ export class Game {
   tick(dt) {
     const W = this.world; W.t += dt;
     if (this.state !== 'play') { this.endT -= dt; if (this.endT <= 0) { this.reset(); return; } }
-    const live = [...this.players.values()];
+    const live = [...this.players.values()]; if (!live.length && this.emptyT > 0 && (this.emptyT -= dt) <= 0) { this.reset(); return; }
     for (const p of live) this.updatePlayer(p, dt);
-    if (this.state === 'play' && live.length && live.every(p => p.char.dead)) this.end(false);
-    this.director.update(dt);
+    if (this.state === 'play' && live.length && live.every(p => p.char.dead)) this.mode.wiped();
+    this.mode.update(dt);
     this.ai.update(dt);
     this.updateCharacters(dt);
     this.separate();
@@ -179,7 +186,7 @@ export class Game {
     if (!p.firing || inv.reloadT > 0) c.cd = Math.max(c.cd, 0);
     p.regenT -= dt; if (p.regenT <= 0 && c.hp < 100 && !c.down) c.hp = Math.min(100, c.hp + 3 * dt);   // vida volta devagar fora de combate
     this.loot.update(p);
-    if (Math.hypot(c.x - W.exit.x, c.z - W.exit.z) < 2) this.end(true, p);
+    if (Math.hypot(c.x - W.exit.x, c.z - W.exit.z) < 2) this.mode.atExit(p);
   }
   updateCharacters(dt) {
     const W = this.world, slot = {};
