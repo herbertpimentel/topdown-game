@@ -8,7 +8,7 @@ const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) ? Math.ma
 
 export class PlayerSession {
   constructor(id, sock, name, col) {
-    this.id = id; this.sock = sock; this.col = col; this.seq = 0; this.scrap = 0; this.kills = 0;
+    this.id = id; this.sock = sock; this.col = col; this.seq = 0; this.kills = 0;
     this.name = String(name || 'Jogador').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 16) || 'Jogador';
     this.char = null; this.resetLoadout();
   }

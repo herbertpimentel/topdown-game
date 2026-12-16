@@ -5,7 +5,6 @@ import { groundAt, collide, los } from '../../shared/physics.js';
 
 // efeito de cada item; devolve false quando não dá para pegar agora (ex.: vida cheia)
 const COLLECT = {
-  scrap(p) { const n = 2 + (Math.random() * 4 | 0); p.scrap += n; p.toast(`+${n} de sucata`); },
   med(p, _, g) { if (p.char.hp >= 100 && !(p.char.leg > 0)) return false; if (p.char.down) g.damage.revive(p.char, p.char.hp); p.char.leg = 0; p.char.hp = Math.min(100, p.char.hp + 40); p.toast('+40 de vida'); },
   ammo(p) { p.inventory.addAmmoAll(); p.toast('Munição'); },
   grenade(p) { p.gren += 2; p.toast('+2 granadas'); },

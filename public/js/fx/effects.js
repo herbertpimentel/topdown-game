@@ -135,7 +135,7 @@ function destroyFx(id, dx, dz) {
 }
 // from: arma largada por quem morreu; voa da mão dele até o chão
 function addPickup(id, kind, x, z, y = 0, from = null) {
-  const g = new THREE.Group(); const col = WD[kind] ? 0xffd36b : { ammo: 0xb7dc7a, med: 0xff7a7a, scrap: 0x9fc8e8, grenade: 0xc8e07a }[kind];
+  const g = new THREE.Group(); const col = WD[kind] ? 0xffd36b : { ammo: 0xb7dc7a, med: 0xff7a7a, grenade: 0xc8e07a }[kind];
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .6, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.y = .03; g.add(ring);
   const item = new THREE.Group(); g.add(item);
   const add = (x, y, z, w, h, d, c) => { const m = new THREE.Mesh(geoBox, mat(c)); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; item.add(m); return m; };
@@ -143,7 +143,6 @@ function addPickup(id, kind, x, z, y = 0, from = null) {
   else if (kind === 'grenade' && ASSETS.grenade) { for (const sx of [-1, 1]) { const m = ASSETS.grenade.clone(true); m.scale.setScalar(.9); m.position.set(sx * .16, .05, 0); item.add(m); } }
   else if (kind === 'ammo') add(0, .15, 0, .45, .3, .3, '#4f5534');
   else if (kind === 'grenade') { for (const s of [-1, 1]) { const m = new THREE.Mesh(gGeo, mat('#3c4a2a')); m.position.set(s * .15, .14, 0); item.add(m); } }
-  else if (kind === 'scrap') { add(0, .08, 0, .34, .1, .22, '#8a9096'); add(.08, .14, .05, .14, .08, .3, '#6c7278').rotation.y = .6; }
   else { add(0, .13, 0, .42, .26, .32, '#e8e4dc'); add(0, .27, 0, .3, .02, .08, '#c0392b'); add(0, .27, 0, .08, .02, .22, '#c0392b'); }
   g.rotation.y = R(0, TAU); g.position.set(x, y, z); wAdd(g); S.pickMap.set(id, { g, ring, item, x, z, y, t: R(0, 6), toss: from && { t: 0, x: from.x, z: from.z, r: R(-9, 9) } });
 }

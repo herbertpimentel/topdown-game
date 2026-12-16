@@ -73,7 +73,7 @@ def('ai_point', 'IA', { ent: 'pt' });
 // encontro coordenado (formato em server/ai/Encounters.js). Opções: id, w, d (região), squad, trigger, stages, cancel
 def('encounter', 'IA', { ent: 'enc' });
 def('civilian', 'Personagens', { ent: 'civ' });
-def('item', 'Itens', { ent: 'pk' });                // opções: k (shotgun, ammo, med, grenade, scrap...)
+def('item', 'Itens', { ent: 'pk' });                // opções: k (shotgun, ammo, med, grenade...)
 def('fire', 'Efeitos', { ent: 'fire' });            // opções: s (tamanho)
 def('floor', 'Piso', { ent: 'flat' });              // opções: w, d, c (cor)
 

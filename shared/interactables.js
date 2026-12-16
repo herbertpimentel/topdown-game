@@ -35,7 +35,7 @@ export const INTERACTABLES = {
   cache: { n: 'baú', parts: [{ id: 'tampa', n: 'baú', at: [-1, 1, -1, 1], reach: 1.5, snd: 'madeira', does: { loot: 'bau' } }] },
   // a malha dos carros é recortada nas peças pelo id (CUTS em public/js/world/vehicles.js)
   car: { n: 'carro', long: 'z', flip: true, parts: [...CAR_ENDS(), carDoor('porta_fe', 1, -.08, .3), carDoor('porta_fd', -1, -.08, .3), carDoor('porta_te', 1, -.5, -.12), carDoor('porta_td', -1, -.5, -.12)] },
-  wreck: { n: 'carcaça', long: 'z', flip: true, parts: CAR_ENDS('sucata') },
+  wreck: { n: 'carcaça', long: 'z', flip: true, parts: CAR_ENDS('carcaca') },
   dump: { n: 'caçamba', parts: [{ id: 'tampa', n: 'caçamba', at: [-1, 1, -1, 1], reach: 1.2, toggle: true, snd: 'lata', does: { loot: 'lixo' } }] },
 
   /* ---------- móveis ---------- */
