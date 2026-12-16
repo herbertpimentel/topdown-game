@@ -49,6 +49,6 @@ export function updateStory() {
   }
   for (const [id, n] of V.npcs) {
     let t = tags.get(id); if (!t) { t = el('div.lbl.nm.npc', {}, n.n); document.body.append(t); tags.set(id, t); }
-    const c = S.charMap.get(id), on = c && !S.ui && Math.hypot(c.x - pred.x, c.z - pred.z) < 9 && !roofed(c.x, 1, c.z); t.style.display = on ? 'block' : 'none'; if (on) { const p = toScreen(c.x, c.flags & 512 ? 1 : 2, c.z); t.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
+    const c = S.charMap.get(id), d = c ? Math.hypot(c.x - pred.x, c.z - pred.z) : 99, on = d > 2.1 && d < 9 && !S.ui && c.seen !== false && !roofed(c.x, 1, c.z); t.style.display = on ? 'block' : 'none'; if (on) { const p = toScreen(c.x, c.flags & 512 ? 1 : 2, c.z); t.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
   }
 }

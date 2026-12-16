@@ -7,8 +7,8 @@ import { storyModel } from './models.js';
 
 const N = 256, cache = new Map(); let studio = null;
 function setup() {
-  const scene = new THREE.Scene(), key = new THREE.DirectionalLight(0xfff0dc, 2.6), rim = new THREE.DirectionalLight(0x8fb8ff, 1.6); key.position.set(1.2, 1.6, 2); rim.position.set(-2, 1.2, -1.4);
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x5a4a44, 1.5), key, rim); return { scene, cam: new THREE.PerspectiveCamera(26, 1, .05, 20), rt: new THREE.WebGLRenderTarget(N, N, { samples: 4 }) };
+  const scene = new THREE.Scene(), key = new THREE.DirectionalLight(0xfff0dc, 1.9), rim = new THREE.DirectionalLight(0x8fb8ff, 1.6); key.position.set(1.2, 1.6, 2); rim.position.set(-2, 1.2, -1.4);
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x5a4a44, 1.1), key, rim); return { scene, cam: new THREE.PerspectiveCamera(26, 1, .05, 20), rt: new THREE.WebGLRenderTarget(N, N, { samples: 4 }) };
 }
 function shoot(obj, from, at) {
   studio ||= setup(); const { scene, cam, rt } = studio; scene.add(obj); cam.position.copy(from); cam.lookAt(at);
@@ -20,5 +20,5 @@ function shoot(obj, from, at) {
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function cached(key, f) { if (!cache.has(key)) { let u = ''; try { u = f() || ''; } catch (e) { console.error('retrato', key, e); } cache.set(key, u); } return cache.get(key); }
-export const face = look => cached('r' + JSON.stringify(look), () => { const A = buildAvatar(look, GRAD), b = new THREE.Box3().setFromObject(A.head), c = b.getCenter(V(0, 0, 0)); A.root.rotation.y = .28; return shoot(A.root, V(0, c.y + .05, 1.75), V(0, c.y - .06, 0)); });
+export const face = look => cached('r' + JSON.stringify(look), () => { const A = buildAvatar(look, GRAD); A.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(A.head), c = b.getCenter(V(0, 0, 0)); A.root.rotation.y = .28; return shoot(A.root, V(0, c.y + .06, 1.75), V(0, c.y - .02, 0)); });
 export const icon = model => cached('i' + model, () => { const m = storyModel(model); if (!m) return ''; const G = new THREE.Group(), b = new THREE.Box3().setFromObject(m), s = b.getSize(V(0, 0, 0)), c = b.getCenter(V(0, 0, 0)); m.position.sub(c); G.add(m); G.scale.setScalar(1 / Math.max(s.x, s.y, s.z)); G.rotation.y = -.35; return shoot(G, V(0, 1.6, 2), V(0, 0, 0)); });

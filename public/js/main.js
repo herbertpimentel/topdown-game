@@ -138,6 +138,7 @@ function frame(now) {
     const port = camera.aspect < 1, H = (port ? 21 : 15) * (window.__dbgZoom || 1), look = window.__dbgZoom ? 0 : port ? 2 : 3;
     // câmera adianta na direção do cursor (quanto mais longe o cursor, mais ela mostra à frente), como nos shooters de mira livre
     let lx = s * look, lz = co * look; if (mode === 'mouse' && aimPt.ok && !window.__dbgZoom) { lx = Math.max(-5, Math.min(5, (aimPt.x - view.x) * .28)); lz = Math.max(-4, Math.min(4.5, (aimPt.z - view.z) * .28)); }
+    if (S.ui) { lx = 0; lz = 2.6; }   // conversando: sobe a cena para o painel não tapar quem fala
     camLook.lerp(v3.set(view.x + lx, vy * .6, view.z + lz), Math.min(1, rdt * 4)); camKick.multiplyScalar(Math.exp(-rdt * 12));
     S.shake = Math.max(0, S.shake - rdt * 2.2); const sh = S.shake * S.shake * .9;
     camera.position.set(camLook.x + camKick.x + R(-1, 1) * sh, camLook.y + H, camLook.z + H * .82 + camKick.z + R(-1, 1) * sh); camera.lookAt(camLook.x + camKick.x * .5, camLook.y, camLook.z + camKick.z * .5);

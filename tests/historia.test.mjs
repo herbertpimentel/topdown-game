@@ -21,11 +21,11 @@ const next = () => { g.action(p, { k: 'dlg', n: last('dlg').n }); step({}, 2); }
 const killAll = () => { for (const e of W.chars) if (e.team === 'e') { e.hp = 0; e.dead = true; } step({}, 12); };
 
 check('a fase escolhe o modo história', M.id === 'historia' && g.mode === g.modes.historia);
-const ip = initPacket(g, p), wire = JSON.stringify(ip);
+const ip = initPacket(g, p), wire = JSON.stringify([ip.story, ip.obs.map(o => o.slice(18))]);   // sem os números sorteados dos props
 check('pacote inicial leva personagens e missão', ip.story.npcs.length === 3 && ip.story.q[0].id === 'remedio' && ip.mode === 'historia');
 check('código e ordem dos disjuntores não vão para o cliente', !wire.includes('7891') && !wire.includes('order') && !wire.includes('de trás para a frente'));
 check('a fase não muda com K', (g.action(p, { k: 'lvl' }), g.levelName === 'piloto'));
-{ const nav = new Nav(W), ok = [[-2.6, -2.2], [15, 14.4], [4.5, -10], [-10, 12]].every(([x, z]) => nav.find({ x: 0, z: 22, y: 0 }, x, z, 0)); check('dá para chegar à clínica, à oficina, à sala de força e ao Tião', ok); }
+{ const nav = new Nav(W), ok = [[-2.6, -2.2], [15, 14.4], [5, -10], [-10, 12]].every(([x, z]) => nav.find({ x: 0, z: 22, y: 0 }, x, z, 0)); check('dá para chegar à clínica, à oficina, à sala de força e ao Tião', ok); }
 
 c.god = true; killAll();
 check('Tião não entrega a chave a um desconhecido', use(-10, 12) === 'talk' && !M.state.items.has('chave_oficina') && last('dlg').who === 'Tião');
@@ -59,7 +59,7 @@ use(6, -16.7); use(4.8, -16.7); use(3.6, -16.7); check('ordem certa liga a forç
 killAll(); check('limpar a rua libera a etapa seguinte', stage('remedio') === 'codigo');
 
 use(1.9, -6.8); check('recado lido', last('doc')[0] === 'recado');
-use(-4.5, -7); check('porta da farmácia continua travada', !sid('porta_farmacia').open);
+use(-5, -7); check('porta da farmácia continua travada', !sid('porta_farmacia').open);
 use(-3, -6.8); check('teclado abre na tela de quem usou', last('pz').len === 4 && last('pz').code === undefined);
 g.action(p, { k: 'pz', v: '1234' }); check('código errado', last('pzr') === false && !sid('porta_farmacia').open);
 g.action(p, { k: 'pz', v: '7891' }); step({}, 2); check('código certo abre a porta', last('pzr') === true && sid('porta_farmacia').open && stage('remedio') === 'armario');

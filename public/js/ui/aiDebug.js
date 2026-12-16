@@ -1,4 +1,4 @@
-// Tela de depuração da IA (tecla J). Só recebe dados se o servidor rodar com DEV=1 ou AI_DEBUG=1.
+// Tela de depuração da IA (tecla F8). Só recebe dados se o servidor rodar com DEV=1 ou AI_DEBUG=1.
 // Desenha por cima do jogo: campo de visão, memória, caminhos, sons, pontos, reservas e encontros; o painel mostra a
 // agenda, a tarefa, as pontuações e o histórico do NPC mais perto do cursor.
 import { toScreen } from './hud.js';
@@ -9,7 +9,7 @@ let cv = null, g = null, panel = null, data = null;
 const COL = { inativo: '#9aa4ad', patrulhando: '#7cc4ff', alerta: '#ffd24a', investigando: '#ffa63d', combate: '#ff5548', procurando: '#e58bff', reagrupando: '#62e6a7', incapacitado: '#777' };
 const SRC = { visao: '#ff5548', audicao: '#ffd24a', comunicacao: '#56c8ff' };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && e.target?.tagName !== 'INPUT') sock.emit('act', { k: 'aidbg' }); });
+addEventListener('keydown', e => { if (e.code === 'F8' && !e.repeat && e.target?.tagName !== 'INPUT') sock.emit('act', { k: 'aidbg' }); });
 sock.on('ai', d => { data = d; if (d) { if (!cv) open(); } else close(); });
 function open() {
   cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8'; g = cv.getContext('2d');

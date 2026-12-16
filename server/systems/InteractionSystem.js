@@ -44,7 +44,7 @@ export const EFFECTS = {
   loot(x, table) {
     const { g, p, o, part } = x, bit = 1 << defOf(o).parts.indexOf(part); if (!p || o.got & bit) return; o.got |= bit;
     const L = o.loot === undefined ? table : typeof o.loot === 'object' ? o.loot[part.id] ?? table : o.loot, items = L ? rollContainer(L) : [];
-    g.loot.spill(items, x.at, p.char); if (!items.length) p.toast('Vazio');
+    g.loot.spill(items, x.at, p.char); if (!items.length && !(o.sid && o.loot === false)) p.toast('Vazio');   // objeto da história: quem responde é o roteiro
   },
   noise(x, r) { x.g.awareness.noise(x.at.x, x.at.z, r, null, 'impacto'); },
   event(x, name) { x.g.ai.encounters.fire(name, { x: x.at.x, z: x.at.z }); }   // gatilho { event: nome } de um encontro

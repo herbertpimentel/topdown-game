@@ -208,7 +208,7 @@ Chuva, neblina e tempestade reduzem visão e audição (`MURK` e `DAMP` em `Sens
 
 A depuração não existe em produção: só funciona com `DEV=1` ou `AI_DEBUG=1` no servidor.
 
-- **Tecla J** no jogo: estado, agenda, tarefa, campo de visão, sons, memória, caminho, pontos, reservas e as agendas mais bem pontuadas de cada NPC perto de você.
+- **Tecla F8** no jogo: estado, agenda, tarefa, campo de visão, sons, memória, caminho, pontos, reservas e as agendas mais bem pontuadas de cada NPC perto de você.
 - **`AI_LOG=1`** escreve cada decisão no console do servidor; `AI_LOG=json` escreve uma linha JSON por evento.
 - **`AI_SEED=123`** fixa os sorteios da IA para repetir um comportamento.
 - Com `DEV=1`, `sock.emit('act', { k: 'squad', arch: 'rebel', n: 4, dist: 12 })` cria um esquadrão na sua frente.

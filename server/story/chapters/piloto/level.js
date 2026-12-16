@@ -15,13 +15,13 @@ const LEVEL = {
     ['fence', -21, 2, { w: 6 }],
     /* ---- clínica: recepção (z -8..0), farmácia e sala de força (z -18..-8) ---- */
     ['room', 0, -4, { w: 18, d: 8 }], ['room', -4.5, -13, { w: 9, d: 10 }], ['room', 4.5, -13, { w: 9, d: 10 }],
-    wall(-9, -7, -T, T), ['window', -4.1, 0, { w: 5.8 }], ['door', 0, 0, { w: 2.4, hinge: -1 }], ['window', 4.1, 0, { w: 5.8 }], wall(7, 9, -T, T),
+    wall(-9, -7, -T, T), ['window', -4, 0, { w: 6 }], ['door', 0, 0, { w: 2, hinge: -1 }], ['window', 4, 0, { w: 6 }], wall(7, 9, -T, T),
     wall(-9 - T, -9 + T, -18, 0), wall(9 - T, 9 + T, -18, 0), wall(-9, 9, -18 - T, -18 + T), wall(-T, T, -18, -8),
-    wall(-9, -5.2, -8 - T, -8 + T), ['door', -4.5, -8, { w: 1.4, sid: 'porta_farmacia', lock: { flag: 'farmacia', msg: 'Travada por dentro. O teclado ao lado pede um código.' } }], wall(-3.8, 3.8, -8 - T, -8 + T), ['door', 4.5, -8, { w: 1.4 }], wall(5.2, 9, -8 - T, -8 + T),
+    wall(-9, -6, -8 - T, -8 + T), ['door', -5, -8, { w: 2, sid: 'porta_farmacia', lock: { flag: 'farmacia', msg: 'Travada por dentro. O teclado ao lado pede um código.' } }], wall(-4, 4, -8 - T, -8 + T), ['door', 5, -8, { w: 2 }], wall(6, 9, -8 - T, -8 + T),
     ['floor', 0, -9, { w: 18, d: 18, c: '#8fa3a6' }],
     // recepção
     ['counter', -5.6, -3.2, { w: 3.6 }], ['desk', 7.8, -5.6, { rot: 1 }], ['seat', 7.8, -1.4], ['seat', 6.8, -1.4], ['seat', 5.8, -1.4],
-    ['npc', -2.6, -3.4, { id: 'lucia', ang: 0 }], ['npc', 5.8, -4, { id: 'davi', ang: Math.PI / 2 }], ['stretcher', 4.4, -4], ['iv_stand', 6.4, -5.6],
+    ['npc', -2.6, -3.4, { id: 'lucia', ang: 0 }], ['npc', 4, -3.6, { id: 'davi', ang: Math.PI / 2 }], ['stretcher', 6, -4.2], ['iv_stand', 5.1, -5],
     ['keypad', -2.9, -7.78, { sid: 'teclado' }], ['photo_frame', -7.2, -7.8, { sid: 'retrato' }], ['clipboard', 1.9, -7.78, { sid: 'recado', label: 'recado' }],
     // farmácia
     ['medicine', -4.5, -17.3, { sid: 'armario_farmacia' }], ['medicine', -7, -17.3], ['shelf', -7.9, -12, { rot: 1, w: 5 }], ['shelf', -1.2, -12, { rot: 1, w: 5 }],
@@ -30,7 +30,7 @@ const LEVEL = {
     ['lever', 3.6, -17.72, { sid: 'disj_vermelho', label: 'disjuntor vermelho', tint: '#d23a24' }], ['lever', 4.8, -17.72, { sid: 'disj_amarelo', label: 'disjuntor amarelo', tint: '#e8b23a' }], ['lever', 6, -17.72, { sid: 'disj_azul', label: 'disjuntor azul', tint: '#2f6fb8' }],
     /* ---- oficina: x 10..20, z 4..13 ---- */
     ['room', 15, 8.5, { w: 10, d: 9 }],
-    wall(10 - T, 10 + T, 4, 13), wall(20 - T, 20 + T, 4, 13), wall(10, 20, 4 - T, 4 + T), wall(10, 13.8, 13 - T, 13 + T), ['door', 15, 13, { w: 2.4, sid: 'porta_oficina', lock: { item: 'chave_oficina', msg: 'Trancada. O Tião deve ter a chave.' } }], wall(16.2, 20, 13 - T, 13 + T),
+    wall(10 - T, 10 + T, 4, 13), wall(20 - T, 20 + T, 4, 13), wall(10, 20, 4 - T, 4 + T), wall(10, 14, 13 - T, 13 + T), ['door', 15, 13, { w: 2, sid: 'porta_oficina', lock: { item: 'chave_oficina', msg: 'Trancada. O Tião deve ter a chave.' } }], wall(16, 20, 13 - T, 13 + T),
     ['floor', 15, 8.5, { w: 10, d: 9, c: '#6f6a64' }],
     ['workbench', 12, 4.8], ['key_item', 12.2, 6.2, { id: 'fusivel' }], ['desk', 18.8, 8, { rot: 1, sid: 'mesa_oficina', loot: false }], ['lockers', 16, 4.7], ['barrel', 10.8, 11.8], ['crate_small', 19, 11.8],
     /* ---- rua ---- */

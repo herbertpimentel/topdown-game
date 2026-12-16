@@ -6,7 +6,8 @@ import { S } from '../core/state.js';
 import * as THREE from 'three';
 import { camera } from '../render/renderer.js';
 
-const ray = new THREE.Raycaster(), P = new THREE.Vector3(), D = new THREE.Vector3(), H = new THREE.Vector3();
+const ray = new THREE.Raycaster(); ray.camera = camera;   // sprites (clarão de lâmpada) precisam da câmera no teste de raio
+const P = new THREE.Vector3(), D = new THREE.Vector3(), H = new THREE.Vector3();
 // pontos do corpo testados: [de lado, altura]
 const BODY = [[0, 1.75], [-.28, 1.3], [.28, 1.3], [0, .9], [-.22, .3], [.22, .3]];
 const FADED = .16;
@@ -24,7 +25,7 @@ function hides(k) {
   for (const [sx, y] of BODY) {
     P.set(t.x + sx, t.y + y, t.z); D.subVectors(P, camera.position); const L = D.length(); D.divideScalar(L); ray.set(camera.position, D); ray.far = L - .25;
     if (!k.box.containsPoint(camera.position)) { if (!ray.ray.intersectBox(k.box, H) || H.distanceTo(camera.position) > ray.far) continue; }
-    let hit = false; for (const m of k.meshes) if (!hit) hit = ray.intersectObject(m, true).some(h => h.object.visible && !h.object.userData.mark); if (hit) n++;
+    let hit = false; for (const m of k.meshes) if (!hit) hit = ray.intersectObject(m, true).some(h => h.object.visible && !h.object.isSprite && !h.object.userData.mark); if (hit) n++;
   }
   return n;
 }

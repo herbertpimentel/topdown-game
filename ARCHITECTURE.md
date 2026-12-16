@@ -94,6 +94,12 @@ entities/
   Character.js           corpo no mundo: transform, vida, time, memória da IA e o brain
   PlayerSession.js       conexão do jogador: nome, entradas, placar, inventário
   Inventory.js           armas, pente, reserva, troca e recarga
+modes/                   regras de cada tipo de fase: ActionMode (setores, extração) e StoryMode (capítulos); Game chama game.mode
+story/                   motor da história (detalhes em docs/HISTORIA.md)
+  State.js, rules.js     estado do grupo; condições e efeitos usados por todo o roteiro
+  Quests.js, Dialogue.js, Puzzles.js, NpcBrain.js   missões, conversas, enigmas e personagens
+  validate.js            confere os nomes citados num capítulo
+  chapters/              os capítulos, só dados (piloto/ é o exemplo)
 ai/                      comportamento dos NPCs (detalhes em docs/IA.md)
   Brain.js               base: update(c, dt) -> [mx, mz, velocidade]; andar com desvio
   core/                  motor genérico: condições, tarefas, agendas, memória, reservas, esquadrão, falas
@@ -101,7 +107,7 @@ ai/                      comportamento dos NPCs (detalhes em docs/IA.md)
   NpcBrain.js            o cérebro único dos inimigos: sentidos, memória, estado, escolha, tarefa
   Senses.js, states.js, conditions.js, schedules/, tasks/, voices.js   as peças do jogo que o motor usa
   Nav.js, Points.js, Encounters.js, Tactics.js   caminhos, pontos, encontros, abrigo e flanco
-  Debug.js               registro e tela de depuração (tecla J, só com DEV=1)
+  Debug.js               registro e tela de depuração (tecla F8, só com DEV=1)
   AllyBrain.js           segue o dono em formação e dá cobertura
   CivilianBrain.js       espera ser recrutado; ferido, rasteja para longe
 systems/                 regras do jogo (cada uma num lugar)
@@ -128,6 +134,8 @@ net/Protocol.js          formato compacto da rede (init e snapshots)
 - **Nova arma**: adicione em `WD` (`shared/weapons.js`), o modelo em `assets-src/armas/<id>` (com os pontos `cano` e `ejecao`) e o som no cliente.
 - **Novo inimigo**: crie um arquétipo em `shared/npcs.js` herdando de outro (`defineNpc`) e um prefab em `prefabs.js`. Comportamento novo é uma agenda em `server/ai/schedules`. Receitas em `docs/IA.md`.
 - **Nova interação** (alavanca, computador...): adicione um objeto `{ name, find, use }` em `INTERACTIONS` (`InteractionSystem.js`).
+- **Novo capítulo, diálogo, missão ou enigma**: só dados em `server/story/chapters`. Receitas em `docs/HISTORIA.md`.
+- **Novo modo de jogo**: herde de `Mode` (`server/modes`) e registre em `modes/index.js`; a fase escolhe com `mode`.
 - **Novo item**: adicione em `ITEMS` (`shared/items.js`) e o efeito em `COLLECT` (`LootSystem.js`).
 - **Novo prop**: componente em `PROPS`, prefab em `prefabs.js`, modelo em `assets-src` e uma linha em `BUILD` (`world/propModels.js`). Móvel que abre só precisa do modelo `moveis/<use>`.
 
@@ -146,6 +154,7 @@ characters/  avatar.js (personagem por peças), characterView (arma na mão, ani
 fx/          effects (impacto por material, explosão, destruição), fxUpdate (partículas, cápsulas que somem), marks (furos e sangue), project (decalque moldado)
 audio/       sfx.js (sons gravados: uma gravação por arma, variação só de pitch e volume), audio.js
 net/         net.js (Socket.IO, snapshots, predição e eventos do servidor)
+story/       modo história: objetivo, conversa, diário, teclado numérico, retratos e peças móveis
 input/       input.js (teclado, mouse, toque, gamepad), grenadeArc.js
 ui/          hud.js
 ```
@@ -154,4 +163,4 @@ Os módulos trocam funções e constantes por `import`/`export`. O que vários m
 
 ## Testes
 
-`npm test` roda partidas sem rede: na cidade, acha o caminho do início à delegacia, confere que cada bloqueio tem mais de uma passagem e percorre a rota; escada e escalada no galpão, portas, destruição por material, explosões em cadeia, IA e coleta.
+`npm test` roda partidas sem rede: na cidade, acha o caminho do início à delegacia, confere que cada bloqueio tem mais de uma passagem e percorre a rota; escada e escalada no galpão, portas, destruição por material, explosões em cadeia, IA e coleta. `historia.test.mjs` confere o motor da história e joga o piloto do começo ao fim.
