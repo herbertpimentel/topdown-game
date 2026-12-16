@@ -7,11 +7,27 @@ import { dirname, join } from 'node:path';
 import { Game } from './Game.js';
 import { mountModels } from './models.js';
 import { TICK } from '../shared/config.js';
+import { listLevelFiles, readLevel, writeLevel } from './levelLoader.js';
+import { refreshLevels } from './World.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const threePath = join(root, 'node_modules', 'three', 'build', 'three.module.js');
 
 const app = express();
+app.use('/api/levels', express.json({ limit: '10mb' }));
+app.get('/api/levels', (_, res) => {
+  try { res.json({ files: listLevelFiles(), procedural: [{ id: 'cidade', name: 'Cidade procedural' }, { id: 'galpao', name: 'Galp?o procedural' }] }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/levels/:id', (req, res) => {
+  try { res.json(readLevel(req.params.id)); }
+  catch (e) { res.status(e.code === 'ENOENT' ? 404 : 400).json({ error: e.message }); }
+});
+app.put('/api/levels/:id', (req, res) => {
+  try { writeLevel(req.params.id, req.body, req.query.overwrite === 'true'); refreshLevels(); game.changedLevels.add(req.params.id); res.json({ ok: true }); }
+  catch (e) { res.status(e.code === 'EEXIST' ? 409 : 400).json({ error: e.code === 'EEXIST' ? 'J? existe um level com esse identificador.' : e.message }); }
+});
+
 app.get('/health', (_, res) => res.json({ ok: true, players: game.players.size }));
 app.get('/vendor/three.module.js', (_, res) => res.type('application/javascript').sendFile(threePath));
 app.use('/vendor/jsm', express.static(join(root, 'node_modules', 'three', 'examples', 'jsm')));

@@ -1,4 +1,4 @@
-// Índice do código compartilhado (servidor + cliente). Cada assunto tem o seu módulo:
+﻿// Índice do código compartilhado (servidor + cliente). Cada assunto tem o seu módulo:
 //   config.js    constantes do jogo        math.js      matemática e raios
 //   weapons.js   armas (dados)             materials.js materiais e multiplicadores de dano
 //   props.js     tipos de prop por componentes        physics.js   colisão, chão, visão, tiro
@@ -6,7 +6,7 @@
 //   carry.js     carregar e empurrar objetos
 //   vehicle.js   direção dos carros (predição)
 //   interactables.js  o que abre com E: partes, alcance, movimento e efeito
-//   levels/      fases (galpao.js gerada por seed, cidade.js feita de prefabs)
+//   levels/      geradores de fases por seed; mapas fixos ficam em levels/*.json na raiz
 export * from './config.js';
 export * from './math.js';
 export * from './weapons.js';
@@ -21,3 +21,4 @@ export * from './stealth.js';
 export * from './melee.js';
 export * from './interactables.js';
 export { genWorld } from './levels/galpao.js';
+

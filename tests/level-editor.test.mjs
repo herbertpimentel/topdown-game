@@ -1,0 +1,17 @@
+﻿import assert from 'node:assert/strict';
+import { exportLevel } from '../public/js/level-editor/format.js';
+import { buildLevel } from '../shared/prefabs.js';
+const building={id:'b',name:'Casa',x:10,z:20,w:10,d:8,height:3,elevation:0,thickness:.3,rot:1,interior:true,floor:'#888888',walls:[{id:'w',a:{x:0,z:-4},c:{x:0,z:4}}],openings:[{wall:'edge0',at:5,width:1,kind:'door'}],objects:[{kind:'crate',x:2,z:1,options:{}}]};
+const original={id:'teste',start:{x:0,z:0},exit:{x:0,z:30},place:[]};
+const json=JSON.stringify(exportLevel(original,{basePlace:[['tree',1,2]],buildings:[building]}));
+const parsed=JSON.parse(json,(k,v)=>k==='hp'&&v==='Infinity'?Infinity:v);
+const world=buildLevel(parsed,1);
+assert.equal(parsed.editor.buildings[0].walls.length,1);
+assert.ok(world.obs.some(o=>o.t==='door'));
+assert.ok(world.obs.some(o=>o.t==='wall'&&o.hp===Infinity));
+assert.ok(world.obs.some(o=>o.t==='crate'&&o.x===9&&o.z===22));
+assert.equal(world.rooms.length,1);
+const volume=exportLevel(original,{basePlace:[],buildings:[{...building,interior:false}]});
+assert.equal(volume.place[0][0],'building');
+assert.ok(buildLevel(volume,1).obs.some(o=>o.t==='bldg'));
+console.log('Editor: exportação, colisão, porta, interior e rotação corretos');

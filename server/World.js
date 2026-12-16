@@ -1,7 +1,8 @@
 // Estado de uma partida: fase, props, personagens, itens, projéteis, fogo e a fila de eventos do tick.
 // Não tem regra de jogo: as regras ficam nos sistemas (server/systems) e nos brains (server/ai).
 import { genWorld } from '../shared/levels/galpao.js';
-import { genCity } from '../shared/levels/cidade.js';
+import { genCity } from './cityLevel.js';
+import { listLevelFiles, loadLevel } from './levelLoader.js';
 import { genProcedural, buildSector } from '../shared/levels/procedural.js';
 import { CHAPTERS } from './story/chapters/index.js';
 import { setupInteract } from '../shared/interactables.js';
@@ -12,6 +13,14 @@ import { Character } from './entities/Character.js';
 const ACTION = { cidade: genProcedural, galpao: genWorld, cidade_fixa: genCity };
 export const ACTION_LEVELS = Object.keys(ACTION);
 export const LEVELS = { ...ACTION, ...Object.fromEntries(Object.values(CHAPTERS).map(C => [C.id, seed => ({ ...C.level(seed), mode: 'historia', chapter: C.id })])) };
+
+// Novos arquivos ficam dispon?veis sem reiniciar o servidor; cap?tulos preservam seu modo.
+export function refreshLevels() {
+  for (const { id, invalid } of listLevelFiles()) {
+    if (!invalid && !Object.hasOwn(LEVELS, id)) { LEVELS[id] = loadLevel(id); ACTION_LEVELS.push(id); }
+  }
+}
+refreshLevels();
 
 export class World {
   constructor(levelName, seed = Math.random() * 1e9 | 0) {
@@ -52,3 +61,4 @@ export class World {
   // ações agendadas (explosão em cadeia com atraso)
   updateDelayed(dt) { for (let i = this.delayed.length - 1; i >= 0; i--) { const d = this.delayed[i]; d.t -= dt; if (d.t <= 0) { this.delayed.splice(i, 1); d.f(); } } }
 }
+

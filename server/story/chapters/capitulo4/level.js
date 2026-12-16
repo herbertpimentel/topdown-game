@@ -1,2 +1,2 @@
-﻿import { chapterLevel } from '../cenarios.js';
-export default chapterLevel('capitulo4');
+﻿import { loadLevel } from '../../../levelLoader.js';
+export default loadLevel('capitulo4');

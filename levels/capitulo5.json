@@ -1,0 +1,294 @@
+{
+  "id": "capitulo5",
+  "look": "cidade",
+  "floor": "asphalt",
+  "env": [
+    21,
+    "wet"
+  ],
+  "zones": [
+    "Pátio de manutenção"
+  ],
+  "zoneZ": [
+    {
+      "n": "Pátio de manutenção",
+      "z0": 50,
+      "z1": -50
+    }
+  ],
+  "bounds": {
+    "x0": -30,
+    "x1": 30,
+    "z0": -32,
+    "z1": 32
+  },
+  "start": {
+    "x": 0,
+    "z": 26
+  },
+  "exit": {
+    "x": 0,
+    "z": -1000000
+  },
+  "place": [
+    [
+      "npc",
+      -5,
+      24,
+      {
+        "id": "guia",
+        "ang": 0
+      }
+    ],
+    [
+      "npc",
+      18,
+      -21,
+      {
+        "id": "contato",
+        "ang": 0
+      }
+    ],
+    [
+      "spot",
+      0,
+      25,
+      {
+        "id": "inicio",
+        "w": 14,
+        "d": 8
+      }
+    ],
+    [
+      "spot",
+      -18,
+      -20,
+      {
+        "id": "destino",
+        "w": 10,
+        "d": 10
+      }
+    ],
+    [
+      "spot",
+      0,
+      3,
+      {
+        "id": "area",
+        "w": 38,
+        "d": 26
+      }
+    ],
+    [
+      "wreck",
+      0,
+      16
+    ],
+    [
+      "police_car",
+      8,
+      15,
+      {
+        "rot": 1
+      }
+    ],
+    [
+      "roadblock",
+      -8,
+      15
+    ],
+    [
+      "roadblock",
+      11,
+      7
+    ],
+    [
+      "container",
+      -8,
+      4
+    ],
+    [
+      "container",
+      5,
+      -3
+    ],
+    [
+      "container",
+      -8,
+      -10
+    ],
+    [
+      "container",
+      9,
+      -15
+    ],
+    [
+      "crate",
+      -15,
+      6
+    ],
+    [
+      "crate_tall",
+      14,
+      0
+    ],
+    [
+      "barrel",
+      16,
+      -8
+    ],
+    [
+      "fence",
+      -20,
+      3,
+      {
+        "rot": 1,
+        "w": 20
+      }
+    ],
+    [
+      "infected",
+      -3,
+      6,
+      {
+        "n": 4,
+        "r": 3
+      }
+    ],
+    [
+      "infected",
+      5,
+      -12,
+      {
+        "n": 3,
+        "r": 3
+      }
+    ],
+    [
+      "room",
+      -18,
+      -19,
+      {
+        "w": 10,
+        "d": 10
+      }
+    ],
+    [
+      "wall",
+      -18,
+      -23.85,
+      {
+        "w": 10,
+        "d": 0.3000000000000007,
+        "hp": "Infinity"
+      }
+    ],
+    [
+      "wall",
+      -22.85,
+      -19,
+      {
+        "w": 0.3000000000000007,
+        "d": 10,
+        "hp": "Infinity"
+      }
+    ],
+    [
+      "wall",
+      -13.15,
+      -19,
+      {
+        "w": 0.3000000000000007,
+        "d": 10,
+        "hp": "Infinity"
+      }
+    ],
+    [
+      "wall",
+      -21,
+      -13.85,
+      {
+        "w": 4,
+        "d": 0.3000000000000007,
+        "hp": "Infinity"
+      }
+    ],
+    [
+      "door",
+      -18,
+      -14,
+      {
+        "w": 2,
+        "sid": "porta_escritorio",
+        "lock": {
+          "flag": "escritorio_aberto",
+          "msg": "O escritório está trancado. O teclado pede o código."
+        }
+      }
+    ],
+    [
+      "wall",
+      -15,
+      -13.85,
+      {
+        "w": 4,
+        "d": 0.3000000000000007,
+        "hp": "Infinity"
+      }
+    ],
+    [
+      "keypad",
+      -15,
+      -13.7,
+      {
+        "sid": "teclado"
+      }
+    ],
+    [
+      "clipboard",
+      -21,
+      -13.7,
+      {
+        "sid": "aviso"
+      }
+    ],
+    [
+      "desk",
+      -20,
+      -22,
+      {
+        "sid": "mesa_mapa",
+        "loot": false
+      }
+    ],
+    [
+      "lockers",
+      -14,
+      -22
+    ],
+    [
+      "workbench",
+      -15,
+      -18
+    ],
+    [
+      "burn_bin",
+      19,
+      -17
+    ],
+    [
+      "car",
+      22,
+      -24
+    ],
+    [
+      "sign",
+      -18,
+      -13.5,
+      {
+        "text": "MANUTENÇÃO",
+        "w": 8
+      }
+    ]
+  ]
+}

@@ -11,10 +11,15 @@
     "placeholders": "node tools/placeholders/generate.mjs",
     "test": "for t in tests/*.test.mjs; do echo \"== $t\"; node $t || exit 1; done"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "express": "^4.21.2",
     "socket.io": "^4.8.1",
     "three": "0.160.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
   }
 }

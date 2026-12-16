@@ -1,4 +1,4 @@
-# Arquitetura
+﻿# Arquitetura
 
 Shooter top-down cooperativo. O **servidor é autoritário**: ele simula tudo (movimento, tiros, dano, IA, explosões) a 30 Hz e envia snapshots. O **cliente** só desenha, toca som e prevê o movimento do próprio jogador usando o mesmo código do servidor.
 
@@ -26,7 +26,7 @@ tests/    testes de simulação sem rede (npm test)
 | `carry.js` | carregar e empurrar, igual no servidor e no cliente: peso (volume x `density`), o que dá para pegar, onde cabe, um passo de empurrão |
 | `items.js` | itens coletáveis e tabelas de saque |
 | `prefabs.js` | **prefabs**: peças reutilizáveis para montar fases (simples e compostos) |
-| `levels/` | fases: `galpao.js` (gerada pela seed) e `cidade.js` (só dados com prefabs) |
+| `levels/` | geradores de fases por seed; mapas fixos em `levels/*.json` na raiz |
 | `core.js` | índice que reexporta tudo (atalho para imports) |
 
 ### Props por componentes
@@ -186,3 +186,4 @@ Os módulos trocam funções e constantes por `import`/`export`. O que vários m
 ## Testes
 
 `npm test` roda partidas sem rede: na cidade, acha o caminho do início à delegacia, confere que cada bloqueio tem mais de uma passagem e percorre a rota; escada e escalada no galpão, portas, destruição por material, explosões em cadeia, IA e coleta. `historia.test.mjs` confere o motor da história e joga o piloto do começo ao fim.
+

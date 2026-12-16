@@ -12,7 +12,7 @@ import { ROCK, THROWS } from '../shared/stealth.js';
 import { VEST, LIMP, DOWN } from '../shared/wounds.js';
 import { stepPlayer } from '../shared/movement.js';
 import { collide, vstep, move } from '../shared/physics.js';
-import { World, LEVELS, ACTION_LEVELS } from './World.js';
+import { World, LEVELS, ACTION_LEVELS, refreshLevels } from './World.js';
 import { createModes } from './modes/index.js';
 import { TEAM } from './entities/Character.js';
 import { PlayerSession } from './entities/PlayerSession.js';
@@ -33,7 +33,7 @@ import { initPacket, sendSnapshots, roster, chunkPacket } from './net/Protocol.j
 
 export class Game {
   constructor(io) {
-    this.io = io; this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.levelName = process.env.LEVEL || 'cidade';
+    this.io = io; this.changedLevels = new Set(); this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.levelName = process.env.LEVEL || 'cidade';
     this.combat = new CombatSystem(this); this.damage = new DamageSystem(this); this.explosions = new ExplosionSystem(this);
     this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.vehicles = new VehicleSystem(this); this.carry = new CarrySystem(this); this.awareness = new AwarenessSystem(this); this.director = new DirectorSystem(this);
     this.brains = { gunman: new NpcBrain(this, 'militia'), infected: new NpcBrain(this, 'infected'), ally: new AllyBrain(this), civilian: new CivilianBrain(this) };
@@ -78,7 +78,9 @@ export class Game {
   // level: fase pedida na tela de entrada; só vale quando a partida está vazia (o mundo é um só para todos)
   join(sock, name, level) {
     if (this.players.size >= MAX_PLAYERS) { sock.emit('full'); return null; }
+    refreshLevels();
     if (Object.hasOwn(LEVELS, String(level)) && level !== this.levelName) { if (this.players.size) sock.emit('toast', 'Já tem gente jogando: você entrou na partida em andamento'); else { this.levelName = level; this.reset(); } }
+    if (!this.players.size && this.changedLevels.has(this.levelName)) { this.reset(); this.changedLevels.delete(this.levelName); }
     this.emptyT = 0;
     const used = new Set([...this.players.values()].map(p => p.col)); let col = 0; while (used.has(col)) col++;
     const p = new PlayerSession(this.pidN++, sock, name, col); this.players.set(p.id, p);

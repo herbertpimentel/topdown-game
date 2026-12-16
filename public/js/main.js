@@ -181,14 +181,22 @@ requestAnimationFrame(frame);
 
 /* ---------- entrar ---------- */
 try { $('name').value = localStorage.getItem('gtd-name') || ''; } catch (e) { }
-try { const m = document.querySelector(`[name=modo][value="${localStorage.getItem('gtd-modo')}"]`); if (m) m.checked = true; } catch (e) { }
+async function loadLevels() {
+  const response = await fetch('/api/levels'); if (!response.ok) throw new Error('N?o foi poss?vel carregar os levels');
+  const data = await response.json(), select = $('level-choice'); select.replaceChildren();
+  for (const level of [...data.procedural, ...data.files.filter(f => !f.invalid)]) select.add(new Option(level.name, level.id));
+  const requested = new URLSearchParams(location.search).get('level');
+  let saved; try { saved = localStorage.getItem('gtd-modo'); } catch (e) { }
+  select.value = [requested, saved, 'piloto'].find(id => [...select.options].some(o => o.value === id)) || select.options[0]?.value || '';
+  if (!select.value) throw new Error('Nenhum level dispon?vel');
+}
 const noteTxt = isTouch ? 'Dica: no celular, segure o celular deitado ou em pé, os dois funcionam.' : 'Abra o mesmo link em outra aba ou aparelho para jogar junto.';
 $('go').disabled = true; document.querySelector('.note').textContent = 'Carregando modelos…';
-Promise.all([loadAssets(), loadStoryModels()]).then(() => { $('go').disabled = false; document.querySelector('.note').textContent = noteTxt; }).catch(e => { console.error(e); document.querySelector('.note').textContent = 'Falha ao carregar modelos: ' + e.message; });
+Promise.all([loadAssets(), loadStoryModels(), loadLevels()]).then(() => { $('go').disabled = false; document.querySelector('.note').textContent = noteTxt; }).catch(e => { console.error(e); document.querySelector('.note').textContent = 'Falha ao carregar modelos: ' + e.message; });
 $('go').onclick = () => {
   S.myName = ($('name').value || '').trim() || 'Jogador ' + (Math.random() * 90 + 10 | 0);
   try { localStorage.setItem('gtd-name', S.myName); } catch (e) { }
-  S.wantLevel = document.querySelector('[name=modo]:checked').value; try { localStorage.setItem('gtd-modo', S.wantLevel); } catch (e) { }
+  S.wantLevel = $('level-choice').value; try { localStorage.setItem('gtd-modo', S.wantLevel); } catch (e) { }
   initAudio(); $('start').style.display = 'none'; $('net').textContent = 'Conectando…'; $('net').style.display = 'block';
   if (sock.connected) sock.emit('join', S.myName, S.wantLevel); else sock.connect();
 };
