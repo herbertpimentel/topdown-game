@@ -3,7 +3,7 @@ import { raySpan, rayCircle, angDiff, rand, clamp, round2 as r2 } from '../../sh
 import { hitZone, bodyTop, muzzleY, lyingParts, closeBlast, CROUCH_K, KNOCK, AIM_DEFAULT } from '../../shared/wounds.js';
 import { FRIENDLY_FIRE } from '../../shared/config.js';
 import { WIDS, falloff } from '../../shared/weapons.js';
-import { shotBlock, passable } from '../../shared/physics.js';
+import { shotBlock, passable, slabCross } from '../../shared/physics.js';
 import { propType } from '../../shared/props.js';
 import { boxDist } from '../../shared/math.js';
 
@@ -36,8 +36,10 @@ export class CombatSystem {
     for (const o of this.W.obs) {
       const [t0, t1] = raySpan(ox, oz, dx, dz, o); if (t0 >= to) continue;
       if (shotBlock(o, t0, ox, oz, oy, at(t0), hc && hc.c, sh.down || !!free, !!hc && !hc.c.down && hh < .95 * (hc.c.crouch ? CROUCH_K : 1))) { to = t0; ho = o; continue; }
-      // descendo: entrou por cima e caiu no tampo
-      if (!hc && m < 0 && o.h > 0 && at(t0) > o.h && at(t1) < o.h && !passable(o) && !propType(o).shootThrough) { const tt = (o.h - h0) / m; if (tt < to) { to = tt; ho = o; } }
+      // entrou na projeção do prop por cima (ou por baixo): bate no tampo (ou no piso) em vez de atravessar.
+      // Vale com ou sem alvo: quem está num telhado não acerta, através do telhado, quem está embaixo.
+      if (passable(o) || propType(o).shootThrough) continue;
+      const tt = slabCross(o, t0, Math.min(t1, to), h0, m); if (tt < to) { to = tt; ho = o; }
     }
     if (!hc && m < 0 && -h0 / m < to) { to = -h0 / m; ho = null; floor = true; }
     if (ho || floor) return { t: to, c: null, o: ho, floor, y: floor ? 0 : at(to) };

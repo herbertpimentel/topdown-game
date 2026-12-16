@@ -46,7 +46,7 @@ export class Game {
     if (this.ai) this.ai.reset(); else this.ai = new AiSystem(this);
     this.populate(L);
     this.mode.start();
-    for (const p of this.players.values()) { p.scrap = 0; this.spawnPlayer(p); }
+    for (const p of this.players.values()) { p.kills = 0; this.spawnPlayer(p); }
     for (const p of this.players.values()) p.sock.emit('init', initPacket(this, p));
   }
   // nasce inimigos, fogo e civis descritos por uma fase (ou por um setor recém-montado)
@@ -93,14 +93,14 @@ export class Game {
     if (!this.players.size) { if (this.mode.grace) this.emptyT = this.mode.grace; else this.reset(); }
   }
   respawn(p) {
-    const old = p.char, sc = p.scrap, kl = p.kills;
-    this.spawnNearMate(p); p.scrap = sc; p.kills = kl; old.pid = p.id;
+    const old = p.char, kl = p.kills;
+    this.spawnNearMate(p); p.kills = kl; old.pid = p.id;
     p.sock.emit('you', p.char.id); this.io.emit('roster', roster(this.players));
   }
   // fim de partida: text aparece na tela e a fase recomeça em seguida
   end(win, text, title = win ? 'Extração concluída' : 'Esquadrão abatido') {
     this.state = win ? 'win' : 'lose'; this.endT = win ? 9 : 7;
-    const stats = [...this.players.values()].map(p => `${p.name}: ${p.scrap} de sucata, ${p.kills || 0} abates`).join(' · ');
+    const stats = [...this.players.values()].map(p => `${p.name}: ${p.kills || 0} abates`).join(' · ');
     this.world.emit('end', win ? 1 : 0, `${text} ${stats}`, title);
   }
   toastAll(t, except) { for (const q of this.players.values()) if (q !== except) q.toast(t); }

@@ -86,7 +86,7 @@ const gadget = (n, model, w, d, h, y0, o = {}) => def(n, 'Narrativa', { t: 'gadg
 gadget('note', 'bilhete', .34, .26, .06, 0); gadget('clipboard', 'prancheta', .36, .12, 1.75, 1.15); gadget('photo_frame', 'retrato', .5, .1, 1.95, 1.35);
 gadget('keypad', 'teclado', .3, .12, 1.6, 1.15); gadget('lever', 'alavanca', .34, .22, 1.7, 1); gadget('power_panel', 'quadro_forca', .9, .26, 2, .7);
 for (const [n, model, w, d, h] of [['stretcher', 'maca', .85, 2, .85], ['iv_stand', 'soro', .5, .5, 1.9], ['workbench', 'bancada', 2.2, .8, 1], ['generator', 'gerador', 1.6, .9, 1.2]]) def(n, 'Narrativa', { t: 'gadget', model, w, d, h });
-def('item', 'Itens', { ent: 'pk' });                // opções: k (shotgun, ammo, med, grenade, scrap...)
+def('item', 'Itens', { ent: 'pk' });                // opções: k (shotgun, ammo, med, grenade...)
 def('fire', 'Efeitos', { ent: 'fire' });            // opções: s (tamanho)
 def('room', 'Piso', { ent: 'room' });              // ambiente com telhado feito peça por peça. Opções: w, d, h
 def('floor', 'Piso', { ent: 'flat' });              // opções: w, d, c (cor)

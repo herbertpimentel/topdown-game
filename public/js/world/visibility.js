@@ -1,7 +1,7 @@
 // Visão real (inimigo atrás da parede some) e pegadas de passos ouvidos.
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { PI, TAU, los } from '/shared/core.js';
+import { PI, TAU, los, shotClear } from '/shared/core.js';
 import { scene } from '../render/renderer.js';
 import { view } from '../net/net.js';
 import { tucked } from './roofs.js';
@@ -22,7 +22,7 @@ function footprint(x, y, z, ang, side, col, k) {
   const s = Math.sin(ang), co = Math.cos(ang); f.m.position.set(x + co * side * .14, y + .03, z - s * side * .14); f.m.rotation.set(-PI / 2, ang + PI, 0); f.m.material.color.setHex(col); f.m.scale.setScalar(.9 + k * .4); f.t = f.d = 1.7; f.k = k; f.m.visible = true;
 }
 function updateFeet(dt) { for (const f of feet) { if (f.t <= 0) continue; f.t -= dt; const a = Math.max(0, f.t / f.d); f.m.material.opacity = a * (.35 + .55 * f.k); if (f.t <= 0) f.m.visible = false; } }
-let visT = 0;
+let visT = 0; const EYE = 1.65;
 function updateVis(dt, mine) {
   visT -= dt; const check = visT <= 0; if (check) visT = .08;
   const px = mine ? mine.x : view.x, pz = mine ? mine.z : view.z, py = mine ? mine.y || 0 : 0;
@@ -30,7 +30,10 @@ function updateVis(dt, mine) {
     if (c === mine || c.kind === 0 || c.kind === 3 || (S.me && S.me[13])) { c.seen = true; c.hideT = 0; continue; }
     if (check) {
       const dx = c.x - px, dz = c.z - pz, d = Math.hypot(dx, dz), ux = d > .01 ? -dz / d * .32 : 0, uz = d > .01 ? dx / d * .32 : 0, cy = c.y || 0;
-      const see = d < 2.2 || (d < 42 && (los(px, pz, c.x, c.z, S.obsList, py, cy) || los(px, pz, c.x + ux, c.z + uz, S.obsList, py, cy) || los(px, pz, c.x - ux, c.z - uz, S.obsList, py, cy)));
+      // olho de quem vê a 1,65 m; do alvo basta aparecer o alto da cabeça (de pé, agachado ou caído).
+      // Antes as duas pontas ficavam a 1,3 m: um carro de 1,4 m escondia quem atirava por cima dele, bem na sua frente.
+      const th = c.flags & 512 ? .5 : c.flags & 32 ? 1.15 : 1.65, L = (x, z, h) => los(px, pz, x, z, S.obsList, py, cy, EYE, h);
+      const see = c.dead || d < 2.2 || (d < 42 && (L(c.x, c.z, th) || L(c.x, c.z, th * .7) || L(c.x + ux, c.z + uz, th) || L(c.x - ux, c.z - uz, th) || (mine && !c.dead && shotClear({ x: c.x, z: c.z, y: cy, down: c.flags & 512 }, { x: px, z: pz, y: py }, S.obsList))));   // corpo não some; quem tem linha de tiro até você também é visto
       if (see) { c.seen = true; c.hideT = .2; } else if ((c.hideT -= .08) <= 0) c.seen = false;
     }
     // passos: quem anda escondido e perto o bastante para ouvir

@@ -97,7 +97,7 @@ export const CITY = {
     // pátio interno
     pave(-4, 26, 70, 92), ['burn_bin', 8, 82], ['tree', 22, 89], ['tree', 0, 74], deco('bench', 12, 89.4, { ang: PI }), deco('bush', 4, 89.5), deco('paper', 15, 78),
     ['crate', 14, 84], ['crate_small', 15.8, 85.6], ['crate_tall', -1, 84], ['car', 20, 77, H], fence(10, 10.4, 72, 79), ['wreck_cold', 2, 77],
-    item('smg', 18, 74), item('ammo', 4, 88), item('scrap', 22, 80), item('scrap', -2, 72), ['cache', 11.5, 90.6],
+    item('smg', 18, 74), item('ammo', 4, 88), ['cache', 11.5, 90.6],
     inf(7, 81, 3, 2), inf(16, 80, 2, 2), inf(-1, 79, 2, 1), gun(19, 85, -PI * .25),
     // travessa entre os blocos A e C (z 80..86) liga o beco oeste ao pátio
     deco('paper', -14, 83), ['dumpster', -19, 84.6], ['lamp', -10, 85.6], inf(-12, 83, 2, 1.5),
@@ -120,7 +120,7 @@ export const CITY = {
     ['wreck', -14, 39.4, H], ['wreck', 6.6, 39.4, H], ['wreck', -20, 36.6, H], ['wreck', -24.5, 39.4, H],
     ['bus', -3, 38],
     ['store', 18, 38], sign('FERRAGENS', 18, 45.3, '+z', '#6a4a1a'), awning(18, 45.15, '+z', 15.4, '#e0a020'), neon('ABERTO', 22.8, 45.25, '+z', '#ff4a8a', 2.2, 1.7),
-    item('scrap', 14, 40), item('grenade', 21, 36), inf(16, 38, 2, 1.5),
+    item('grenade', 21, 36), inf(16, 38, 2, 1.5),
     inf(-3, 38, 1, .3), inf(-5, 31, 3, 2), inf(6, 28, 2, 2), inf(-15, 24, 3, 1.5), inf(14, 20, 2, 2),
     item('med', 0, 33), item('sniper', -24, 22),
 
@@ -134,7 +134,7 @@ export const CITY = {
     deco('work_light', -14, -12), deco('work_light', 14, -20), ['lamp', -26, -6], ['lamp', 24.5, -24], ['lamp', 2, 6],
     gun(-11, -15, 0), gun(10, -12, 0), gun(-2, -25, 0), gun(16, -34, 0), gun(-20, -34, 0),
     inf(0, 3, 2, 2), inf(-22, -8, 2, 1.5), inf(20, -6, 2, 1.5), inf(4, -20, 2, 2),
-    item('ammo', -22, 6), item('grenade', 8, -16), item('med', -24, -20), item('scrap', 24, -16), ['cache', 17.5, -27.5], ['cache', -12, -36],
+    item('ammo', -22, 6), item('grenade', 8, -16), item('med', -24, -20), ['cache', 17.5, -27.5], ['cache', -12, -36],
     fence(-28, -21, -40.2, -39.8), fence(-17, -5, -40.2, -39.8), fence(5, 26, -40.2, -39.8), ['roadblock', 0, -38.6],
 
     /* ======== setor 6: praça (z -40..-95) ======== */

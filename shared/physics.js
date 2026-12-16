@@ -1,7 +1,7 @@
 // Física do mundo: colisão com props, chão (escadas, mezaninos, caixotes), linha de visão e linha de tiro.
 // Props têm base (y0) e topo (h). Personagens têm altura (y): o que está abaixo do degrau não bloqueia e topos viram chão.
 import { G } from './config.js';
-import { rayBox, boxDist } from './math.js';
+import { rayBox, raySpan, boxDist } from './math.js';
 import { PROPS, propType } from './props.js';
 
 export const STEP = .45, BODY = 1.55;   // altura do degrau e do corpo
@@ -52,11 +52,26 @@ export function move(c, mx, mz, sp, dt, obs) {
   c.x += mx * sp * dt; c.z += mz * sp * dt; collide(c, c.r || .42, obs); vstep(c, dt, obs);
 }
 // linha de visão na altura dos olhos
-export function los(ax, az, bx, bz, obs, ay = 0, by = ay) {
+export function los(ax, az, bx, bz, obs, ay = 0, by = ay, eye = 1.3, eyeB = eye) {
   const d = Math.hypot(bx - ax, bz - az); if (d < .01) return true;
-  const dx = (bx - ax) / d, dz = (bz - az) / d, h0 = ay + 1.3, h1 = by + 1.3;
-  for (const o of obs) { if (passable(o) || seeThrough(o)) continue; const t = rayBox(ax, az, dx, dz, o); if (t >= d) continue; const bh = h0 + (h1 - h0) * t / d; if (bh >= (o.y0 || 0) && bh <= o.h) return false; }
+  const dx = (bx - ax) / d, dz = (bz - az) / d, h0 = ay + eye, h1 = by + eyeB, m = (h1 - h0) / d;
+  for (const o of obs) {
+    if (passable(o) || seeThrough(o)) continue;
+    const [t, t1] = raySpan(ax, az, dx, dz, o); if (t >= d) continue;
+    const bh = h0 + m * t; if (bh >= (o.y0 || 0) && bh <= o.h) return false;
+    if (slabCross(o, t, Math.min(t1, d), h0, m) < d) return false;   // de cima para baixo (ou de baixo para cima) atravessando o piso
+  }
   return true;
+}
+// Uma linha que entra na projeção de um prop por cima (ou por baixo) pode atravessar o tampo (ou a base) sem
+// bater em nenhuma parede lateral: é o caso de quem atira do alto de um telhado ou mezanino para baixo.
+// Devolve a distância em que a linha (altura h0 + m·t) cruza o tampo ou a base dentro de [t0, t1], ou Infinity.
+export function slabCross(o, t0, t1, h0, m) {
+  if (Math.abs(m) < 1e-6 || t1 <= t0) return Infinity;
+  const a = h0 + m * t0, top = o.h, base = o.y0 || 0;
+  if (m < 0 && a >= top) { const t = (top - h0) / m; if (t > t0 && t < t1) return t; }       // descendo: bate no tampo
+  if (m > 0 && a <= base && base > 0) { const t = (base - h0) / m; if (t > t0 && t < t1) return t; }   // subindo: bate embaixo do piso
+  return Infinity;
 }
 
 /* ---------- cobertura e linha de tiro ---------- */
@@ -78,6 +93,10 @@ export function shotBlock(o, t, ax, az, ay, bh, target, fromLow = false, atLow =
 export function shotClear(a, b, obs) {
   const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1e-3) return true;
   const ux = dx / d, uz = dz / d, h0 = (a.y || 0) + (a.down ? .45 : 1.2), h1 = (b.y || 0) + (b.down ? .3 : 1.1);
-  for (const o of obs) { const t = rayBox(a.x, a.z, ux, uz, o); if (t >= d) continue; if (shotBlock(o, t, a.x, a.z, a.y || 0, h0 + (h1 - h0) * t / d, b, !!a.down)) return false; }
+  for (const o of obs) {
+    const [t, t1] = raySpan(a.x, a.z, ux, uz, o); if (t >= d) continue;
+    if (shotBlock(o, t, a.x, a.z, a.y || 0, h0 + (h1 - h0) * t / d, b, !!a.down)) return false;
+    if (!passable(o) && !propType(o).shootThrough && slabCross(o, t, Math.min(t1, d), h0, (h1 - h0) / d) < d) return false;   // o piso do alto entre os dois
+  }
   return true;
 }

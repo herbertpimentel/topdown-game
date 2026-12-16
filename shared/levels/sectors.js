@@ -31,7 +31,7 @@ const tools = R => ({
   ch: p => R() < p,                                            // chance
   pk: a => a[R() * a.length | 0],                              // um elemento
   j: (v, k) => v + (R() - .5) * 2 * k,                         // tremida
-  loot: () => { const r = R(); return r < .32 ? 'ammo' : r < .55 ? 'med' : r < .7 ? 'grenade' : r < .85 ? 'scrap' : ['smg', 'rifle', 'shotgun', 'lmg', 'sniper'][R() * 5 | 0]; },
+  loot: () => { const r = R(); return r < .38 ? 'ammo' : r < .64 ? 'med' : r < .8 ? 'grenade' : ['smg', 'rifle', 'shotgun', 'lmg', 'sniper'][R() * 5 | 0]; },
   car: (x, z, o = {}) => R() < .2 ? ['wreck_cold', x, z, o] : R() < .1 ? ['wreck', x, z, o] : ['car', x, z, o]
 });
 const NEONS = [['HOTEL', '#ffd04a'], ['BAR', '#ff5ab0'], ['LANCHES', '#ffb04a'], ['PENHORES', '#7cff8a'], ['BILHAR', '#7c8aff'], ['CAFÉ', '#ff9a4a'], ['KARAOKÊ', '#ff4af0'], ['PASTEL', '#ffe04a'], ['SALÃO', '#4ac8ff'], ['LAN HOUSE', '#4aff8a']];
@@ -110,7 +110,7 @@ export const SECTORS = {
         // pátio interno
         pave(-4, 23, -16, -38), ['burn_bin', T.j(8, 2), -26], ['tree', 20, -19], ['tree', 0, -34], deco('bench', 12, -18.6, { ang: PI }), deco('bush', 4, -18.5), deco('paper', 15, -30),
         ['crate', T.j(14, 2), -24], ['crate_small', 15.8, -22.4], ['crate_tall', -1, -24], T.car(15, -33, H), fence(10, 10.4, -29, -36), ['wreck_cold', 2, -31],
-        item(T.loot(), 18, -34), item('ammo', 4, -20), item(T.loot(), 21, -28), item('scrap', -2, -36), ['cache', 11.5, -17.4],
+        item(T.loot(), 18, -34), item('ammo', 4, -20), item(T.loot(), 21, -28), ['cache', 11.5, -17.4],
         inf(7, -27, 3, 2), inf(16, -28, 2, 2), inf(-1, -29, 2, 1), gun(17, -21, -PI * .25), T.ch(.5) ? gun(-2, -37, 0) : inf(-2, -37, 2, 1),
         // travessa entre os blocos (z -22..-28)
         deco('paper', -14, -25), ['dumpster', -19, -23.4], ['lamp', -10, -22.4], inf(-12, -25, 2, 1.5),
@@ -140,7 +140,7 @@ export const SECTORS = {
         ['wreck', -14, -20.6, H], ['wreck', 6.6, -20.6, H], ['wreck', -20, -23.4, H],
         ['bus', -3, -22],
         ['store', 18, -22], sign('FERRAGENS', 18, -14.7, '+z', '#6a4a1a'), awning(18, -14.85, '+z', 15.4, '#e0a020'), neon('ABERTO', 22.8, -14.75, '+z', '#ff4a8a', 2.2, 1.7),
-        item('scrap', 14, -20), item(T.loot(), 21, -24), inf(16, -22, 2, 1.5),
+        item(T.loot(), 21, -24), inf(16, -22, 2, 1.5),
         inf(-3, -22, 1, .3), inf(-5, -29, 3, 2), inf(6, -32, 2, 2), inf(-15, -36, 3, 1.5), inf(14, -40, 2, 2),
         item('med', 0, -27), T.ch(.4) ? item('sniper', -22, -38) : item(T.loot(), -22, -38), T.car(-12, -42, H), T.car(9, -45)
       ];

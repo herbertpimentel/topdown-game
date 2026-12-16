@@ -133,7 +133,7 @@ function destroyFx(id, dx, dz) {
 // from: arma largada por quem morreu; voa da mão dele até o chão
 function addPickup(id, kind, x, z, y = 0, from = null) {
   const key = kind.startsWith('q:') && ASSETS.kit['historia/' + ((S.itemModels || {})[kind.slice(2)] || kind.slice(2))];   // item de história
-  const g = new THREE.Group(); const col = key ? 0x7fe0ff : WD[kind] ? 0xffd36b : { ammo: 0xb7dc7a, med: 0xff7a7a, scrap: 0x9fc8e8, grenade: 0xc8e07a }[kind];
+  const g = new THREE.Group(); const col = key ? 0x7fe0ff : WD[kind] ? 0xffd36b : { ammo: 0xb7dc7a, med: 0xff7a7a, grenade: 0xc8e07a }[kind];
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .6, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.y = .03; g.add(ring);
   const item = new THREE.Group(); g.add(item);
   if (key) { const m = key.clone(true), q = key.userData.size, k = .5 / Math.max(q.x, q.y, q.z); m.scale.setScalar(k); m.position.y = .12 - key.userData.min.y * k; item.add(m); }
