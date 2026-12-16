@@ -190,11 +190,15 @@ export class Ragdoll {
 
 /* ---------- transição do ragdoll para uma pose (caído atirando, rastejando, levantando) ---------- */
 const parts = A => [A.body, A.hips, A.chest, A.head, A.legs[0].th, A.legs[0].kn, A.legs[1].th, A.legs[1].kn, A.arms[0].sh, A.arms[0].el, A.arms[1].sh, A.arms[1].el];
-// guarda a pose atual (do ragdoll, com o grupo na origem) já convertida para o grupo na posição final
+// guarda a pose atual (do ragdoll, com o grupo na origem) já convertida para o grupo na posição final.
+// Só o quadril e o peito estão em coordenadas do mundo (o resto do esqueleto é relativo a eles), então só eles
+// são levados para o espaço do grupo. Antes a conversão inteira ia para o "body": a mistura interpolava uma
+// posição de dezenas de metros junto com a rotação e o corpo dava um arco enorme pelo mapa durante a transição.
 export function captureBlend(c, gx, gy, gz, ang) {
   const A = c.A; c.g.position.set(gx, gy, gz); c.g.rotation.set(0, ang, 0); c.g.scale.set(1, 1, 1); c.g.updateMatrix();
-  m4.copy(c.g.matrix).invert(); const bp = new THREE.Vector3(), bq = new THREE.Quaternion(), bs = new THREE.Vector3(); m4.decompose(bp, bq, bs);
-  A.body.position.copy(bp); A.body.quaternion.copy(bq);
+  m4.copy(c.g.matrix).invert(); qI.setFromRotationMatrix(m4);
+  A.body.position.set(0, 0, 0); A.body.quaternion.identity();
+  for (const o of [A.hips, A.chest]) { o.position.applyMatrix4(m4); o.quaternion.premultiply(qI); }
   return { t: 0, from: parts(A).map(o => [o.position.clone(), o.quaternion.clone()]) };
 }
 // guarda a pose atual como está (personagem vivo, ex.: levantando do chão)

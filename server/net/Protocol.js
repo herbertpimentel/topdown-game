@@ -41,7 +41,7 @@ export function sendSnapshots(game) {
     const c = p.char, inv = p.inventory;
     p.sock.emit('s', {
       ...shared, me: [p.seq, r2(c.x), r2(c.z), r2(c.roll), r2(c.rollCd), r2(c.rdx || 0), r2(c.rdz || 0), Math.ceil(Math.max(0, c.hp)), inv.cur,
-        inv.slots.map(v => [ORDER.indexOf(v.id), v.mag, v.res === Infinity ? -1 : v.res]), inv.reloadT > 0 ? r2(1 - inv.reloadT / inv.def.rl) : -1, p.gren, p.scrap, c.dead ? 1 : 0, r2(Math.max(0, p.respawn)), r2(c.vx || 0), r2(c.vz || 0), r2(c.sta ?? 1), r2(c.staD || 0), c.ex ? 1 : 0, r2(c.y || 0), r2(c.vy || 0), c.vault ? [r2(c.vault.t), r2(c.vault.x0), r2(c.vault.z0), r2(c.vault.y0), r2(c.vault.x1), r2(c.vault.z1), r2(c.vault.y1)] : 0, c.slide > 0 ? [r2(c.slide), r2(c.sdx), r2(c.sdz)] : 0, r2(c.slideCd || 0), c.down ? 1 : 0, r2(c.leg || 0)]
+        inv.slots.map(v => [ORDER.indexOf(v.id), v.mag, v.res === Infinity ? -1 : v.res]), inv.reloadT > 0 ? r2(1 - inv.reloadT / inv.def.rl) : -1, p.gren, p.kills, c.dead ? 1 : 0, r2(Math.max(0, p.respawn)), r2(c.vx || 0), r2(c.vz || 0), r2(c.sta ?? 1), r2(c.staD || 0), c.ex ? 1 : 0, r2(c.y || 0), r2(c.vy || 0), c.vault ? [r2(c.vault.t), r2(c.vault.x0), r2(c.vault.z0), r2(c.vault.y0), r2(c.vault.x1), r2(c.vault.z1), r2(c.vault.y1)] : 0, c.slide > 0 ? [r2(c.slide), r2(c.sdx), r2(c.sdz)] : 0, r2(c.slideCd || 0), c.down ? 1 : 0, r2(c.leg || 0)]
     });
   }
   W.events = [];

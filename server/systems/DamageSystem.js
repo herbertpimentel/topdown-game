@@ -118,7 +118,7 @@ export class DamageSystem {
     W.emit('k', c.id, r2(dx), r2(dz), r2(force), src ? src.id : 0, c.lastZone ? ZONE_ID[c.lastZone] : -1, wasDown);
     if (c.team === 'e') {
       if (!c.byNpc) W.kills++; if (src && src.kind === 'player') { const p = this.game.players.get(src.pid); if (p) p.kills++; }
-      this.game.loot.dropWeapon(c, dx, dz); this.game.loot.spawn(rollLoot(LOOT.enemyDrop), c.x, c.z);
+      this.game.loot.dropWeapon(c, dx, dz); const drop = rollLoot(LOOT.enemyDrop); if (drop) this.game.loot.spawn(drop, c.x, c.z);
     } else if (c.kind === 'ally') this.game.toastAll('Aliado abatido');
     if (c.kind === 'player') { const p = this.game.players.get(c.pid); if (p) { p.respawn = 8; this.game.toastAll(`${p.name} caiu`, p); } }
   }

@@ -74,11 +74,10 @@ export function genWorld(seed) {
   ['rifle', 'shotgun', 'sniper', 'lmg', 'rpg'].forEach((k, i) => pk(k, -6 + i * 3, 68.5)); pk('grenade', 6, 71); pk('grenade', -6, 71);
   neutrals.push({ x: 4, z: 70.5 });
   for (let zi = 0; zi < 3; zi++) { const p = place(zi, 1, 1, () => { }, 1.2); if (p) neutrals.push(p); }
-  const LOOT = [[9, 1, 1, 2], [10, 2, 1, 2], [11, 2, 2, 2], [12, 3, 2, 3]];
-  LOOT.forEach(([sc, am, md, ch], zi) => {
+  const LOOT = [[1, 1, 2], [2, 1, 2], [2, 2, 2], [3, 2, 3]];
+  LOOT.forEach(([am, md, ch], zi) => {
     if (zi === 0) add(-16, 50, 1, .7, .7, 'cache');
     for (let i = 0; i < ch; i++) place(zi, 1, .7, (x, z) => add(x, z, 1, .7, .7, 'cache'), 1.4);
-    for (let i = 0; i < sc; i++) place(zi, .4, .4, (x, z) => pk('scrap', x, z), .5);
     for (let i = 0; i < am; i++) place(zi, .4, .4, (x, z) => pk('ammo', x, z), .5);
     for (let i = 0; i < md; i++) place(zi, .4, .4, (x, z) => pk('med', x, z), .5);
   });

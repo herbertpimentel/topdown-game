@@ -23,7 +23,7 @@ function hud(dt) {
   set('bpm', String(Math.round(S.bpm))); set('rnd', String(S.sector + 1)); set('kil', String(teamKills));
   if (S.me) {
     const inv = S.me[9], w = inv[S.me[8]] || inv[0], wid = ORDER[w[0]];
-    set('scr', String(S.me[12])); set('hpv', String(S.me[7])); set('wn', WD[wid].n); set('am', S.me[10] >= 0 ? '…' : String(w[1])); set('res', '/ ' + (w[2] < 0 ? '∞' : w[2])); set('gn', 'Granadas ' + S.me[11]);
+    set('hpv', String(S.me[7])); set('wn', WD[wid].n); set('am', S.me[10] >= 0 ? '…' : String(w[1])); set('res', '/ ' + (w[2] < 0 ? '∞' : w[2])); set('gn', 'Granadas ' + S.me[11]);
     const chip = $('chip');
     if (!S.me[13] && (S.me[10] >= 0 || w[1] === 0)) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] + 28}px,${p[1] + 6}px)`; chip.innerHTML = S.me[10] >= 0 ? 'Recarregando<i style="width:' + Math.round(S.me[10] * 100) + '%"></i>' : '<b>0</b>Recarregar'; }
     else if (S.me[13]) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] - 50}px,${p[1] + 20}px)`; chip.textContent = 'Voltando em ' + Math.ceil(S.me[14]) + 's'; }

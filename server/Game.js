@@ -45,7 +45,7 @@ export class Game {
     // fase procedural: começa com o posto e o setor seguinte; o resto é montado conforme o grupo avança
     if (W.procedural) { this.extendWorld(true); this.extendWorld(true); }
     this.director.reset();
-    for (const p of this.players.values()) { p.scrap = 0; this.spawnPlayer(p); }
+    for (const p of this.players.values()) { p.kills = 0; this.spawnPlayer(p); }
     for (const p of this.players.values()) p.sock.emit('init', initPacket(this, p));
   }
   // nasce inimigos, fogo e civis descritos por uma fase (ou por um setor recém-montado)
@@ -88,13 +88,13 @@ export class Game {
     if (!this.players.size) this.reset();   // servidor vazio: a próxima pessoa começa numa partida nova
   }
   respawn(p) {
-    const old = p.char, sc = p.scrap, kl = p.kills;
-    this.spawnNearMate(p); p.scrap = sc; p.kills = kl; old.pid = p.id;
+    const old = p.char, kl = p.kills;
+    this.spawnNearMate(p); p.kills = kl; old.pid = p.id;
     p.sock.emit('you', p.char.id); this.io.emit('roster', roster(this.players));
   }
   end(win, who) {
     this.state = win ? 'win' : 'lose'; this.endT = win ? 9 : 7;
-    const stats = [...this.players.values()].map(p => `${p.name}: ${p.scrap} de sucata, ${p.kills || 0} abates`).join(' · ');
+    const stats = [...this.players.values()].map(p => `${p.name}: ${p.kills || 0} abates`).join(' · ');
     this.world.emit('end', win ? 1 : 0, win ? `${who.name} chegou à extração. ${stats}` : `O esquadrão caiu. ${stats}`);
   }
   toastAll(t, except) { for (const q of this.players.values()) if (q !== except) q.toast(t); }

@@ -3,6 +3,7 @@
 import { makeGame, check, done } from './helpers.mjs';
 import { AIM, VEST } from '../shared/wounds.js';
 import { WD } from '../shared/weapons.js';
+import { shotClear, los } from '../shared/physics.js';
 
 const { g, p, step } = makeGame('galpao'); const c = p.char, W = g.world; c.god = 1; g.director.t = 1e9;
 W.chars.splice(0, W.chars.length, c); W.obs.length = 0; W.fires.length = 0;   // campo aberto
@@ -58,4 +59,10 @@ clear(); const w = enemy(9, { vest: 1e5 }); fire(1, WD.shotgun, 'shotgun'); chec
 // corpo arremessado para (e não atravessa o mapa)
 clear(); const b = enemy(1.2, { hp: 10, max: 10 }); fire(1, WD.shotgun, 'shotgun'); step({}, 60); const z1 = b.z; step({}, 60);
 check('corpo arremessado para', b.dead && Math.abs(b.z - z1) < .05 && Math.abs(b.z) > 2.5 && Math.abs(b.z) < 12, `parou a ${Math.abs(b.z).toFixed(1)} m`);
+// tiro de cima de um piso elevado (telhado, mezanino) não atravessa o piso: bate no tampo
+clear(); c.aimH = AIM.chest; const slab = { id: 9e5, x: 0, z: -3, w: 8, d: 8, h: 4, y0: 3.7, t: 'plat' }; W.obs.push(slab);
+Object.assign(c, { x: 0, z: -1, y: 4 }); const under = enemy(5);   // c em cima do piso, o inimigo embaixo dele
+const top = fire(20); check('de cima do piso, a bala não pega quem está embaixo', !zones(top).length && top.some(e => e[0] === 's' && e[9] === 4 && e[10] > 3.6), `${zones(top).length} acertos`);
+check('a IA também sabe que não tem linha de tiro', !shotClear(under, c, W.obs) && !shotClear(c, under, W.obs) && !los(under.x, under.z, c.x, c.z, W.obs, 0, 4));
+Object.assign(c, { x: 0, z: 0, y: 0 }); W.obs.length = 0; under.z = -6; check('sem o piso, acerta normalmente', zones(fire(20)).length > 15);
 done();
