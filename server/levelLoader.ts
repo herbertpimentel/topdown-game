@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { buildLevel } from '../shared/prefabs.js';
 
-const directory = new URL('../levels/', import.meta.url);
+const directory = new URL('../../levels/', import.meta.url);
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id) && !['__proto__', 'constructor', 'prototype', 'cidade', 'galpao'].includes(id);
 function fileUrl(id) { if (!validId(id)) throw new Error('Identificador inválido ou reservado.'); return new URL(`${id}.json`, directory); }
 const revive = (key, value) => key === 'hp' && value === 'Infinity' ? Infinity : value;

@@ -10,10 +10,14 @@ npm run build   # gera os GLB em dist/models
 npm start       # jogo com os GLB
 ```
 
+As fontes do servidor, cliente, código compartilhado, ferramentas e testes ficam em `.ts` ou `.mts`. `npm run compile` gera os módulos JavaScript em `.build/`; os imports mantêm a extensão do arquivo gerado. Durante o desenvolvimento, `npm run dev` recompila e reinicia o servidor ao detectar alterações.
+
+Esta é uma migração inicial: o compilador usa `noCheck` para emitir o código legado. Ainda é necessário adicionar tipos e corrigir os diagnósticos antes de ativar a verificação de tipos para todo o projeto.
+
 ## Estrutura
-- `shared/core.js` — constantes, armas, geração do mundo (determinística por seed), movimento/colisão. Usado pelo servidor e pelo cliente.
-- `server/game.js` — simulação autoritária (30 Hz): jogadores, IA, tiros, dano, explosões, fogo, destruição, itens, extração.
-- `server/index.js` — Express + Socket.IO, serve o cliente e roda o loop.
+- `shared/core.ts` — constantes, armas, geração do mundo (determinística por seed), movimento/colisão. Usado pelo servidor e pelo cliente.
+- `server/Game.ts` — simulação autoritária (30 Hz): jogadores, IA, tiros, dano, explosões, fogo, destruição, itens, extração.
+- `server/index.ts` — Express + Socket.IO, serve o cliente e roda o loop.
 - `public/` — cliente: renderização, efeitos, HUD, controles (PC, gamepad, touch), predição do próprio movimento e interpolação dos outros.
 
 ## História

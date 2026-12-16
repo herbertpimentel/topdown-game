@@ -10,7 +10,8 @@ import { TICK } from '../shared/config.js';
 import { listLevelFiles, readLevel, writeLevel } from './levelLoader.js';
 import { refreshLevels } from './World.js';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const compiledRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(compiledRoot, '..');
 const threePath = join(root, 'node_modules', 'three', 'build', 'three.module.js');
 
 const app = express();
@@ -33,7 +34,8 @@ app.get('/vendor/three.module.js', (_, res) => res.type('application/javascript'
 app.use('/vendor/jsm', express.static(join(root, 'node_modules', 'three', 'examples', 'jsm')));
 // código (html/js) sempre revalidado: depois de um deploy o navegador não pode misturar módulos novos e velhos
 const fresh = { setHeaders: (res, path) => { if (/\.(html|js|mjs)$/.test(path)) res.setHeader('Cache-Control', 'no-cache'); } };
-app.use('/shared', express.static(join(root, 'shared'), fresh));
+app.use('/shared', express.static(join(compiledRoot, 'shared'), fresh));
+app.use('/js', express.static(join(compiledRoot, 'public', 'js'), fresh));
 const models = mountModels(app);
 app.use(express.static(join(root, 'public'), fresh));
 

@@ -8,7 +8,7 @@ import catalog from './catalog.mjs';
 import { toModel } from './shapes.mjs';
 import { writeFbx, CREATOR } from './fbxWriter.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets-src'), argv = process.argv.slice(2), refresh = argv.includes('--refresh'), json = argv.includes('--json'), filter = argv.find(a => !a.startsWith('--'));
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'assets-src'), argv = process.argv.slice(2), refresh = argv.includes('--refresh'), json = argv.includes('--json'), filter = argv.find(a => !a.startsWith('--'));
 // JSON legível: listas curtas numa linha só
 const pretty = o => JSON.stringify(o, null, 2).replace(/\[\s+((?:-?[\d.e-]+|"[^"]*")(?:,\s+(?:-?[\d.e-]+|"[^"]*"))*)\s+\]/g, (_, a) => '[' + a.replace(/\s+/g, ' ') + ']') + '\n';
 const mine = f => readFileSync(f).subarray(0, 4096).includes(CREATOR);

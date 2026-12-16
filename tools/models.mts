@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), SRC = join(ROOT, 'assets-src'), OUT = join(ROOT, 'dist', 'models');
+export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), SRC = join(ROOT, 'assets-src'), OUT = join(ROOT, 'dist', 'models');
 
 // um objeto é uma pasta com <nome>.fbx (e, se houver, <nome>.json)
 export function scan() {

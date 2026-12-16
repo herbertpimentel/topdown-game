@@ -22,7 +22,7 @@ check('todo móvel dos prefabs tem modelo', Object.values(PREFABS).filter(p => p
 check('toda arma tem modelo com o ponto "cano"', WIDS.every(w => J.get('armas/' + w)?.sockets?.cano), WIDS.filter(w => !J.get('armas/' + w)?.sockets?.cano).join(', '));
 // shared/weapons.js repete o ponto do cano (o servidor não abre modelos): mão em HOLD (weaponPose.js) + ponto "cano" do JSON
 {
-  const src = fs.readFileSync(new URL('../public/js/characters/weaponPose.js', import.meta.url), 'utf8'), grip = k => (src.match(new RegExp(`^  ${k}: \\{ \\.\\.\\.LONG, g: \\[([^\\]]+)`, 'm')) || src.match(/LONG = \{ g: \[([^\]]+)/))[1].split(',').map(Number);
+  const src = fs.readFileSync(new URL('../../public/js/characters/weaponPose.ts', import.meta.url), 'utf8'), grip = k => (src.match(new RegExp(`^  ${k}: \\{ \\.\\.\\.LONG, g: \\[([^\\]]+)`, 'm')) || src.match(/LONG = \{ g: \[([^\]]+)/))[1].split(',').map(Number);
   const off = WIDS.filter(w => { const g = grip(w), p = J.get('armas/' + w).sockets.cano.pos, c = WD[w].cano; return Math.abs(g[0] + p[0] - c[0]) > .03 || Math.abs(g[2] + p[2] - c[1]) > .03; });
   check('o tiro sai do cano do modelo em toda arma', !off.length, off.join(', '));
 }

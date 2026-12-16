@@ -9,7 +9,7 @@ import models from './placeholders/historia.mjs';
 import { BOX, matDef } from './placeholders/shapes.mjs';
 import { writeGlb } from './glb.mjs';
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'historia'), mats = {}; mkdirSync(OUT, { recursive: true });
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', 'assets', 'historia'), mats = {}; mkdirSync(OUT, { recursive: true });
 const material = n => mats[n] ||= (() => { const d = matDef(n), c = new THREE.Color(d.color); return { name: n, color: [c.r, c.g, c.b].map(v => +v.toFixed(4)), opacity: d.opacity || 1, glow: d.glow || 0 }; })();
 const prim = s => { const g = (s.geo === BOX ? new THREE.BoxGeometry(1, 1, 1) : s.geo).clone(), q = g.index ? g.toNonIndexed() : g; return { mat: material(s.mat), geo: q.applyMatrix4(s.m) }; };
 let bytes = 0;

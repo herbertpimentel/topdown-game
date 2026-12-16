@@ -5,11 +5,12 @@
   "type": "module",
   "description": "Shooter top-down cooperativo em three.js com servidor autoritário em Node + Socket.IO",
   "scripts": {
-    "start": "node server/index.js --dist",
-    "dev": "node --watch server/index.js",
-    "build": "node tools/build.mjs",
-    "placeholders": "node tools/placeholders/generate.mjs",
-    "test": "for t in tests/*.test.mjs; do echo \"== $t\"; node $t || exit 1; done"
+    "start": "npm run compile && node .build/server/index.js --dist",
+    "dev": "npm run compile && concurrently -k \"tsc --watch --preserveWatchOutput\" \"node --watch .build/server/index.js\"",
+    "compile": "tsc -p tsconfig.json",
+    "build": "npm run compile && node .build/tools/build.mjs",
+    "placeholders": "npm run compile && node .build/tools/placeholders/generate.mjs",
+    "test": "npm run compile && node .build/tools/run-tests.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -20,6 +21,7 @@
     "three": "0.160.0"
   },
   "devDependencies": {
+    "concurrently": "^10.1.0",
     "typescript": "^7.0.2"
   }
 }
