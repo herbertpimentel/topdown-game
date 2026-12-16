@@ -30,6 +30,17 @@ export const difficulty = i => ({ hp: 1 + .12 * i, group: 1 + .14 * i });
 // etiquetas valem só dentro do setor (o mesmo molde pode sair duas vezes)
 const tagged = (o, i) => { const t = v => v && `${v}@${i}`; return { ...o, ...(o.tag && { tag: t(o.tag) }), ...(o.id && { id: t(o.id) }), ...(o.squad && { squad: t(o.squad) }), ...(o.stages && { stages: o.stages.map(s => ({ ...s, roles: s.roles?.map(r => ({ ...r, ...(r.point && { point: t(r.point) }) })) })) }) }; };
 
+// mato alto em terreno vazio: até três moitas por setor, longe de prop, piso calçado e cômodo. Sorteio à parte, para não mudar o resto
+const FLOORS = new Set(['sidewalk', 'pavement', 'road']);
+function wild(L, p, len) {
+  const R = rng(p.seed ^ 0x6d61746f), boxes = [...L.obs, ...L.rooms, ...L.decos.filter(d => FLOORS.has(d.k) || d.k === 'tall_grass')]; let n = 0;
+  for (let i = 0; i < 60 && n < 3; i++) {
+    const w = 4 + R() * 3.5, d = 2.5 + R() * 2.5, x = (R() - .5) * (51 - w), z = p.z0 - 3.5 - d / 2 - R() * (len - 7 - d);
+    if (boxes.some(o => Math.abs(o.x - x) < ((o.w || 1) + w) / 2 + .2 && Math.abs(o.z - z) < ((o.d || 1) + d) / 2 + .2)) continue;
+    const g = { k: 'tall_grass', x, z, y: 0, w, d, a: 0 }; L.decos.push(g); boxes.push(g); n++;
+  }
+}
+
 // monta um setor do plano já na posição do mundo (deslocado em z, espelhado em x se sorteado)
 export function buildSector(p, ids) {
   const S = SECTORS[p.k], R = rng(p.seed), D = difficulty(p.i);
@@ -53,6 +64,7 @@ export function buildSector(p, ids) {
   for (const e of [...L.enemies, ...L.points]) { tp(e); if (m < 0) e.ang = -e.ang; }
   for (const x of L.encounters) tp(x);
   for (const k of ['pickups', 'flats', 'lamps', 'rooms', 'fires', 'neutrals']) for (const o of L[k]) tp(o);
+  wild(L, p, S.len);
   const local = (q, k) => q && { x: q.x * m, z: q.z + dz };
   return { ...L, plan: p, start: local(S.start), exit: local(S.exit) };
 }

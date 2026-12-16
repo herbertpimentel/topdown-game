@@ -3,7 +3,7 @@ import { S } from '../core/state.js';
 import * as THREE from 'three';
 import { R, isTouch } from '../core/util.js';
 import { renderer, scene } from './renderer.js';
-import { sun, SUN_DIR, spot, mates } from './lights.js';
+import { sun, SUN_DIR, spot, head2, lamp, mates } from './lights.js';
 import { SM, C } from './particles.js';
 import { sound } from '../audio/audio.js';
 
@@ -38,6 +38,7 @@ function envTarget(hour, weather) {
   return T;
 }
 function setEnv(hour, weather, instant) { envState.hour = hour; envState.weather = weather; const T = envTarget(hour, weather); if (instant || !envCur.sky) Object.assign(envCur, T, { sky: T.sky.clone(), gnd: T.gnd.clone(), sun: T.sun.clone(), bg: T.bg.clone(), fog: T.fog.clone(), dir: T.dir.clone() }); envCur.T = T; }
+const isDark = () => (envCur.torch || 0) > 3.5;   // hora de acender farol
 const hemi = scene.children.find(o => o.isHemisphereLight);
 // chuva: riscos em volta da câmera, reciclados
 const RAIN_N = isTouch ? 500 : 1100, rainPos = new Float32Array(RAIN_N * 6), rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
@@ -55,7 +56,7 @@ function updateEnv(dt, cx, cz) {
   hemi.color.copy(envCur.sky); hemi.groundColor.copy(envCur.gnd); hemi.intensity = envCur.hemi + fl2;
   sun.color.copy(envCur.sun); sun.intensity = envCur.sunI; SUN_DIR.copy(envCur.dir);
   scene.background.copy(envCur.bg); scene.fog.color.copy(envCur.fog); scene.fog.near = envCur.fogN; scene.fog.far = envCur.fogF; renderer.toneMappingExposure = envCur.exp;
-  spot.intensity = envCur.torch; const wantSh = envCur.torch > 4; if (spot.castShadow !== wantSh) { spot.castShadow = wantSh; spot.shadow.mapSize.set(1024, 1024); }
+  spot.intensity = (S.drive ? envCur.torch : Math.max(1.6, envCur.torch * 1.15)) * lamp.own; head2.intensity = envCur.torch * lamp.head2; const wantSh = envCur.torch > 4; if (spot.castShadow !== wantSh) { spot.castShadow = wantSh; spot.shadow.mapSize.set(1024, 1024); }
   for (const m of mates) if (m.intensity > 0) m.intensity = envCur.torch * .55;
   const li = Math.max(0, envCur.torch - 1.5) * 1.6;
   // só 8 luzes de verdade: vão para os postes mais perto da câmera
@@ -77,4 +78,4 @@ function updateEnv(dt, cx, cz) {
 }
 setEnv(17.5, 'clear', true);
 
-export { WEATHER, envState, setEnv, updateEnv };
+export { envCur, isDark, WEATHER, envState, setEnv, updateEnv };

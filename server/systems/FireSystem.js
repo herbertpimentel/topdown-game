@@ -8,7 +8,7 @@ export class FireSystem {
   ignite(o, t = rand(7, 11)) {
     const W = this.W; if (o.burn || o.dead || W.fires.length > 28) return; o.burn = 1;
     const f = { id: W.ids.fire++, x: o.x, z: o.z, t, s: Math.min(1.5, Math.max(.7, Math.max(o.w, o.d) / 3.5)), o };
-    W.fires.push(f); W.emit('f+', f.id, r2(f.x), r2(f.z), r2(f.s));
+    W.fires.push(f); W.emit('f+', f.id, r2(f.x), r2(f.z), r2(f.s), o.id);
   }
   add(x, z, t, s) { const W = this.W, f = { id: W.ids.fire++, x, z, t, s }; W.fires.push(f); W.emit('f+', f.id, r2(x), r2(z), r2(s)); }
   // o prop que queimava sumiu: o fogo dele apaga logo (ou na hora, se virou carcaça com fogo próprio)

@@ -35,8 +35,8 @@ A('InvestigarLugar', {
   tasks: [['Falar', { cat: 'investigar', se: 'LUGAR_SUSPEITO' }], ['Virar', { to: 'suspeita', k: 4 }], ['EsperarReacao'], ['PedirCaminho', { to: 'suspeita' }], ['Andar', { sp: 'search', near: 1 }], ['OlharEmVolta', { t: [2, 3.5], quick: true }], ['MarcarVerificado', { o: 'suspeita' }], ['Falar', { cat: 'limpo' }]],
   onFail: 'CobrirInvestigacao', minT: Infinity, maxT: 25, retry: 6
 });
-A('CobrirInvestigacao', { states: [S.INVESTIGATE], prio: 20, when: ['LUGAR_SUSPEITO'], tasks: [['Virar', { to: 'suspeita', k: 4 }], ['Esperar', { t: [2, 4], face: 'suspeita' }], ['DesistirDoLugar', { t: 12 }]], interrupt: ['SOM_PERCEBIDO', 'RESERVA_LIVRE'] });
-A('ManterProntidao', { states: PRONTO, prio: 5, tasks: [['OlharEmVolta', { t: [1.5, 3], quick: true }]], interrupt: ['SOM_PERCEBIDO', 'RELATO_RECEBIDO', 'INIMIGO_VISIVEL'] });
+A('CobrirInvestigacao', { states: [S.INVESTIGATE], prio: 20, when: ['LUGAR_SUSPEITO'], tasks: [['Virar', { to: 'suspeita', k: 4 }], ['Esperar', { t: [2, 4], face: 'suspeita' }], ['DesistirDoLugar', { t: 12 }]], interrupt: ['SOM_PERCEBIDO', 'LUZ_PERCEBIDA', 'RESERVA_LIVRE'] });
+A('ManterProntidao', { states: PRONTO, prio: 5, tasks: [['OlharEmVolta', { t: [1.5, 3], quick: true }]], interrupt: ['SOM_PERCEBIDO', 'LUZ_PERCEBIDA', 'RELATO_RECEBIDO', 'INIMIGO_VISIVEL'] });
 
 /* ---------- combate ---------- */
 // primeiro contato: avisa, aponta e só então age (o jogador percebe que foi visto)
@@ -75,8 +75,8 @@ A('VerificarUltimaPosicao', {
   states: [S.SEARCH], prio: 50, when: ['ULTIMA_POSICAO'], unless: ['NO_ALTO'], slots: ['investigacao'],
   tasks: [['Falar', { cat: 'perdido' }], ['PedirCaminho', { to: 'ultima' }], ['Andar', { sp: 'search', near: .8 }], ['OlharEmVolta', { t: [1, 2], quick: true }], ['MarcarVerificado', { o: 'ultima' }]], interrupt: ['SOM_PERCEBIDO'], onFail: 'CobrirBusca', maxT: 15, minT: Infinity, retry: 8
 });
-A('VarrerArea', { states: [S.SEARCH], prio: 40, unless: ['NO_ALTO'], slots: ['busca'], tasks: [['Falar', { cat: 'procurar' }], ['AcharBusca'], ['PedirCaminho', { to: 'busca' }], ['Andar', { sp: 'search', near: .7 }], ['OlharEmVolta', { t: [1, 2.2], quick: true }]], interrupt: ['SOM_PERCEBIDO', 'RELATO_RECEBIDO'], onFail: 'CobrirBusca', maxT: 12, minT: Infinity });
-A('CobrirBusca', { states: [S.SEARCH], prio: 15, tasks: [['OlharEmVolta', { t: [1.5, 3], quick: true, crouch: true }]], interrupt: ['SOM_PERCEBIDO', 'RELATO_RECEBIDO', 'RESERVA_LIVRE'] });
+A('VarrerArea', { states: [S.SEARCH], prio: 40, unless: ['NO_ALTO'], slots: ['busca'], tasks: [['Falar', { cat: 'procurar' }], ['AcharBusca'], ['PedirCaminho', { to: 'busca' }], ['Andar', { sp: 'search', near: .7 }], ['OlharEmVolta', { t: [1, 2.2], quick: true }]], interrupt: ['SOM_PERCEBIDO', 'LUZ_PERCEBIDA', 'RELATO_RECEBIDO'], onFail: 'CobrirBusca', maxT: 12, minT: Infinity });
+A('CobrirBusca', { states: [S.SEARCH], prio: 15, tasks: [['OlharEmVolta', { t: [1.5, 3], quick: true, crouch: true }]], interrupt: ['SOM_PERCEBIDO', 'LUZ_PERCEBIDA', 'RELATO_RECEBIDO', 'RESERVA_LIVRE'] });
 /* ---------- grupo e encontros ---------- */
 A('Reagrupar', { states: [S.REGROUP, S.ALERT], prio: 30, when: ['LIDER_LONGE'], unless: ['NO_ALTO'], bonus: { ORDEM_PONTO: -40 }, tasks: [['Falar', { cat: 'reagrupar' }], ['PedirCaminho', { to: 'lider' }], ['Andar', { sp: 'walk', near: 1 }]], onFail: 'VoltarAoPosto', cooldown: 2, retry: 8 });
 A('AssumirPosicao', {

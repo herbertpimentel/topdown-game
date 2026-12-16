@@ -2,7 +2,7 @@
 //   dev (npm run dev)         lê o FBX direto
 //   produção (npm run build)  lê o GLB gerado em dist/models
 // Quem usa pede pelo nome: spawn('rua/poste'). O resultado é um grupo com as peças que se mexem separadas (parts do JSON,
-// vidro_* e roda_*) e todo o resto unido numa malha só, com as cores nos vértices.
+// vidro_*, farol_*, lanterna_* e roda_*) e todo o resto unido numa malha só, com as cores nos vértices.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flatten, parseFbx, place } from './model.js';
@@ -67,7 +67,7 @@ export function mergePrims(prims, tint) {
   }
   return [...G.values()].sort((a, b) => (a.kind !== 'toon') - (b.kind !== 'toon')).map(q => { const geo = q.L.length > 1 ? mergeGeometries(q.L) : q.L[0]; geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, material: material(q.kind, q.map, q.opacity), solid: q.kind === 'toon' }; });
 }
-const FREE = /^(vidro|roda)_|^texto$/;
+const FREE = /^(vidro|roda|farol|lanterna)_|^texto$/;
 export const partList = (J, id) => [].concat(J.parts?.[id] || []).map(p => ({ node: id, axis: 'y', move: 'rotate', value: 0, ...p }));
 export function buildTree(a, tint) {
   const J = a.json, free = new Set(Object.keys(J.parts || {}).flatMap(id => partList(J, id).map(p => p.node))), root = new THREE.Group(), by = new Map(), own = new Map([[root, []]]), home = new Map();

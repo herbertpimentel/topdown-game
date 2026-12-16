@@ -1,10 +1,12 @@
 // Tarefas do infectado: vagar, perseguir e morder. Porta fechada no caminho ele esmurra (doors: 'esmurra' no arquétipo).
-import { turn, TAU } from '../../../shared/math.js';
+import { turn, TAU, boxDist } from '../../../shared/math.js';
 import { ARM_BITS } from '../../../shared/wounds.js';
 import { defineTask as T, RUNNING, DONE, FAILED } from '../core/registry.js';
 import { speedOf, doorAhead, bang } from './move.js';
 
-export const inReach = (e, t) => Math.hypot(t.x - e.x, t.z - e.z) < 1.25 && Math.abs((t.y || 0) - (e.y || 0)) < 1;
+// distância até a presa; quem está no carro é mordido pela janela
+const gap = (e, t) => t.car ? boxDist(t.car, e.x, e.z) + .4 : Math.hypot(t.x - e.x, t.z - e.z);
+export const inReach = (e, t) => gap(e, t) < 1.25 && Math.abs((t.y || 0) - (e.y || 0)) < 1;
 
 T('Vagar', {
   start(m, p, d) { d.t = m.val(p.t); d.a = m.chance(.5) ? null : m.rand(0, TAU); m.npc.crouch = false; },
@@ -24,7 +26,7 @@ T('Perseguir', {
 });
 T('Morder', {
   update(m, p, d, dt) {
-    const e = m.npc, ai = e.ai, E = m.enemy, tg = E?.ch; if (!E?.visible || tg.dead) return DONE; const x = tg.x - e.x, z = tg.z - e.z, l = Math.hypot(x, z) || 1; if (l > 1.35) return DONE;
+    const e = m.npc, ai = e.ai, E = m.enemy, tg = E?.ch; if (!E?.visible || tg.dead) return DONE; const x = tg.x - e.x, z = tg.z - e.z, l = Math.hypot(x, z) || 1; if (gap(e, tg) > 1.35) return DONE;
     e.ang = turn(e.ang, Math.atan2(x, z), dt * 8);
     if (m.now >= (m.tBite || 0)) { m.tBite = m.now + m.rand(.9, 1.3); e.act = 1; e.actT = .45; m.W.emit('ml', e.id, 0, 1); m.game.damage.hurt(tg, m.rand(10, 16) * (e.gone & ARM_BITS ? .6 : 1), x / l, z / l, e, tg.x, tg.z, .25, 2); if (tg.team === 'e' && !tg.dead) tg.ai.stun = Math.max(tg.ai.stun || 0, .35); }
     return RUNNING;

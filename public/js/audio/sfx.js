@@ -184,6 +184,13 @@ export function reloadSfx(w = 'rifle', dur = 1.6) {
   if (w === 'sniper') { play('bolt', .6, 0, 0, { at: .1 }); play('rl_rifle', .6, 0, 0, { i: 1, at: dur * .5 }); play('bolt', .6, 0, 0, { at: dur * .85 }); return; }
   if (!play(k, .6, 0, 0, { i: 0, at: .05 })) return reloadSynth(0, 0); play(k, .6, 0, 0, { i: 1, at: dur * .5 }); play(k, .6, 0, 0, { i: 2, at: dur * .82 });
 }
+// saque: só o último estalo da recarga, baixinho
+export function equipSfx(w = 'rifle') {
+  if (!A) return; if (w === 'shotgun') { play('pump', .4, 0, 0, { at: .3 }); return; } if (w === 'sniper') { play('bolt', .4, 0, 0, { at: .3 }); return; }
+  play('whoosh', .18, 0, 0, {}); play(w === 'pistol' ? 'rl_pistol' : w === 'smg' ? 'rl_smg' : w === 'lmg' ? 'rl_ak' : 'rl_rifle', .35, 0, 0, { i: 2, at: .26 });
+}
+// clique da lanterna
+export function lampSfx(on) { if (!A) return; const o = bus(.3, 0, 0, .05), t = A.currentTime; noiseHit(o, t, { dur: .02, f: on ? 3400 : 2300, q: 3, gain: .9 }); noiseHit(o, t + .035, { dur: .02, f: on ? 4300 : 1700, q: 3, gain: .5 }); }
 export function dryFire() { if (!A) return; if (!play('dry', .7, 0, 0)) drySynth(); }
 // interface: confirmar, mover, tecla, certo, errado, papel, aviso
 export function uiSfx(k) {

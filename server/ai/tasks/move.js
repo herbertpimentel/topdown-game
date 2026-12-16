@@ -55,7 +55,7 @@ export function doorAhead(m, g) { const c = m.npc, d = Math.hypot(g.x - c.x, g.z
 // porta fechada no caminho: esmurra até ceder
 export function bang(m, o, dt) {
   const e = m.npc, ai = e.ai, G = m.game; ai.bang = (ai.bang || 0) - dt;
-  if (ai.bang <= 0) { ai.bang = 1; e.act = 1; e.actT = .45; m.W.emit('ml', e.id, 0, 2); G.damage.damageProp(o, 22, 0, 0, 'melee'); if (o.hp < 40) G.interaction.setDoor(o, true, true); }
+  if (ai.bang <= 0) { ai.bang = 1; e.act = 1; e.actT = .45; m.W.emit('ml', e.id, 0, 2); G.damage.damageProp(o, 22, 0, 0, 'melee'); if (o.hp < 40) G.interaction.setDoor(o, true, true, e); }
   return RUNNING;
 }
 
@@ -131,7 +131,7 @@ T('OcuparPonto', {
 /* ---------- fugas ---------- */
 T('FugirDaGranada', {
   update(m, p, d, dt) {
-    const e = m.npc, g = m.W.grenades.filter(g => e.isHostileTo(g.src)).sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z))[0]; if (!g) return DONE;
+    const e = m.npc, g = m.W.grenades.filter(g => !g.rock && e.isHostileTo(g.src)).sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z))[0]; if (!g) return DONE;
     const l = Math.hypot(g.x - e.x, g.z - e.z) || 1; if (l > GR + 1.2) return DONE; e.crouch = false; const [mx, mz] = m.brain.unstick(e, (e.x - g.x) / l, (e.z - g.z) / l, dt, .3, [.3, .6]); e.ang = turn(e.ang, Math.atan2(mx, mz), dt * 8); m.mv = [mx, mz, 4.2]; return RUNNING;
   }
 });

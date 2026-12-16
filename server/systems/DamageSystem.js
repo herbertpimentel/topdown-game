@@ -1,13 +1,15 @@
 // Vida e dano: personagens (ferir, queimar, morrer) e props destrutíveis (material, explosão em cadeia, carcaça).
 import { rand, round2 as r2 } from '../../shared/math.js';
-import { collide, passable } from '../../shared/physics.js';
+import { collide, passable, los } from '../../shared/physics.js';
 import { rayBox, boxDist } from '../../shared/math.js';
 import { ZONE_MUL, ZONE_ID, VEST, HELMET, LIMP, DOWN, KNOCK, SEVER, LEG_BITS, sideX, limbAt, limbHp, closeBlast } from '../../shared/wounds.js';
 import { dmgMul } from '../../shared/materials.js';
 import { propType } from '../../shared/props.js';
 import { LOOT, rollLoot } from '../../shared/items.js';
+import { DRIVE, placeCar } from '../../shared/vehicle.js';
 import { propRow } from '../net/Protocol.js';
 
+const FALL_T = 1;   // tempo da queda de um poste (a do cliente: knocked.js)
 // tabela de queda (DOWN) de cada tipo de personagem
 const downKind = c => c.kind === 'enemy' ? 'gunman' : c.kind;
 
@@ -19,6 +21,7 @@ export class DamageSystem {
   // hit (opcional, só balas): { zone, h (altura do acerto), wd, dist }. Sem hit o dano é "bruto" (explosão, golpe, mordida).
   hurt(c, dmg, dx, dz, src, hx, hz, knock = .05, force = 2.5, hit = null) {
     if (c.god || c.dead || (c.kind === 'player' && c.roll > 0)) return;   // rolando = invulnerável
+    if (c.car) { dmg *= hit ? DRIVE.shield : DRIVE.soft; }   // dentro do carro quase tudo chega mais fraco
     const zone = hit ? hit.zone : null, raw = dmg; let armor = 0, limb = -1;
     if (zone) {
       limb = limbAt(zone, sideX(c, hx, hz)); const arm = limb === 1 || limb === 2;   // bala de lado no tronco pega o braço: fere menos e o colete não cobre
@@ -35,7 +38,7 @@ export class DamageSystem {
     }
     dmg = Math.max(1, Math.round(dmg)); const before = c.hp;
     c.hp -= dmg; if (c.team === 'e') this.game.awareness.alert(c, !!src && src.team === 'e', src);
-    c.x += dx * knock; c.z += dz * knock; collide(c, c.r, this.W.obs);
+    if (!c.car) { c.x += dx * knock; c.z += dz * knock; collide(c, c.r, this.W.obs); }   // o motorista não sai do banco
     this.W.emit('h', c.id, r2(hx), r2(hz), r2(dx), r2(dz), src ? src.id : 0, dmg, zone ? ZONE_ID[zone] : -1, r2(hit ? hit.h : 1.1), armor, r2(force));
     this.pauseRegen(c); c.lastSrc = src; c.lastZone = zone;
     if (c.hp <= 0) {
@@ -80,7 +83,7 @@ export class DamageSystem {
   }
   goDown(c, dx, dz, src, keepHp = false, force = 3) {
     const D = DOWN[downKind(c)]; c.down = true; c.knock = 0; c.hp = keepHp ? Math.min(c.hp, D.hp) : D.hp; c.bleed = D.bleed;
-    c.crouch = false; c.sprint = false; c.roll = 0; c.slide = 0; c.vault = null; c.ai.stun = 0;
+    c.crouch = c.prone = false; c.sprint = false; c.roll = 0; c.slide = 0; c.vault = null; c.ai.stun = 0;
     c.x += dx * .35; c.z += dz * .35; collide(c, c.r, this.W.obs);
     this.W.emit('dn', c.id, r2(dx), r2(dz), src ? src.id : 0, r2(force));
     if (c.kind === 'player') { const p = this.game.players.get(c.pid); if (p) this.game.toastAll(`${p.name} está caído: E perto dele para levantar`, p); }
@@ -91,7 +94,7 @@ export class DamageSystem {
   knockdown(c, dx, dz, src, force) {
     if (c.dead || c.god || c.kind === 'player') return;
     c.fly = { vx: dx * force, vz: dz * force, spin: 0 }; if (c.bleed > 0 || c.crawl) { this.W.emit('dn', c.id, r2(dx), r2(dz), src ? src.id : 0, r2(force)); return; }
-    c.down = true; c.knock = rand(...KNOCK.t); c.crouch = false; c.stag = 0; c.ai.stun = 0;
+    c.down = true; c.knock = rand(...KNOCK.t); c.crouch = c.prone = false; c.stag = 0; c.ai.stun = 0;
     this.W.emit('dn', c.id, r2(dx), r2(dz), src ? src.id : 0, r2(force));
   }
   revive(c, hp) { c.down = false; c.knock = 0; c.hp = hp; c.bleed = 0; c.leg = Math.max(c.leg || 0, .5); this.W.emit('up', c.id); }
@@ -106,7 +109,7 @@ export class DamageSystem {
   }
   burn(c, d) {
     if (c.dead || c.team === 'n' || (c.kind === 'player' && c.roll > 0)) return;
-    c.hp -= d; if (c.team === 'e') this.game.awareness.alert(c);
+    c.hp -= c.car ? d * DRIVE.soft : d; if (c.team === 'e') this.game.awareness.alert(c);
     this.W.emit('u', c.id); this.pauseRegen(c);
     if (c.kind === 'ally') this.game.bark(c, 'Tô pegando fogo!', 5);
     if (c.hp <= 0) this.kill(c, rand(-1, 1), rand(-1, 1), null, 1.5);
@@ -130,14 +133,28 @@ export class DamageSystem {
     const T = propType(o); if (T.ignitesBelow && o.hp < T.ignitesBelow) this.game.fire.ignite(o, 999);
     if (o.hp <= 0) this.destroyProp(o, dx, dz);
   }
-  destroyProp(o, dx = 0, dz = 0) {
-    const W = this.W, T = propType(o); if (o.dead) return; o.dead = true; W.removeProp(o);
-    W.emit('d', o.id, r2(dx), r2(dz)); this.game.awareness.noise(o.x, o.z, 14, null, 'impacto');
+  // poste ou árvore tombando: escolhe para onde (mais ou menos na direção da pancada) e machuca quem estiver embaixo na hora da queda
+  fall(o, dx, dz) {
+    const W = this.W, a = (dx || dz ? Math.atan2(dx, dz) : rand(-Math.PI, Math.PI)) + rand(-.35, .35), sx = Math.sin(a), sz = Math.cos(a), H = (o.h - (o.y0 || 0)) * .95;
+    if (H > 2) W.later(FALL_T, () => {
+      for (const c of [...W.chars]) {
+        if (c.dead || c.car || Math.abs((c.y || 0) - (o.y0 || 0)) > 1) continue; const t = (c.x - o.x) * sx + (c.z - o.z) * sz, s = (c.x - o.x) * sz - (c.z - o.z) * sx;
+        if (t < .4 || t > H || Math.abs(s) > c.r + .2 || !los(o.x, o.z, c.x, c.z, W.obs)) continue; const k = Math.sign(s) || 1; this.hurt(c, 35, sz * k, -sx * k, null, c.x, c.z, .2, 4); this.knockdown(c, sz * k, -sx * k, null, 2);
+      }
+    });
+    return [sx, sz];
+  }
+  // v: velocidade de quem o derrubou (carro); o que tomba (falls) cai mais depressa
+  destroyProp(o, dx = 0, dz = 0, v = 0) {
+    const W = this.W, T = propType(o); if (o.dead) return; o.dead = true; W.removeProp(o); if (o.drv) this.game.vehicles.release(o);
+    if (o.held > 0) { const c = W.chars.find(q => q.carry === o); if (c) c.carry = null; } else if (!o.held) this.game.carry.topple(o);
+    if (T.falls === 'post') [dx, dz] = this.fall(o, dx, dz);
+    W.emit('d', o.id, r2(dx), r2(dz), r2(v)); this.game.awareness.noise(o.x, o.z, 14, null, 'impacto');
     this.game.fire.detach(o, T.leavesWreck);
     for (const q of [...W.obs]) if (q.t === 'furniture' && q.y0 > .5 && Math.abs(q.y0 - o.h) < .15 && boxDist(o, q.x, q.z) === 0) this.destroyProp(q, dx, dz);   // o que estava em cima cai junto (caixa registradora)
     if (T.explosive) W.later(T.explosive.delay, () => {
       const e = T.explosive; this.game.explosions.explode(o.x, o.z, e.r, e.dmg, null, e.scale);
-      if (T.leavesWreck) { const wr = { id: W.ids.prop++, x: o.x, z: o.z, w: o.w * .95, d: o.d * .95, h: .9, t: 'wreck', hp: Infinity, vs: o.vs, y0: 0, rot: o.rot, model: o.model }; W.obs.push(wr); W.emit('o+', propRow(wr)); }
+      if (T.leavesWreck) { const turned = o.yaw !== undefined, wr = { id: W.ids.prop++, x: o.x, z: o.z, w: (turned ? o.hw * 2 : o.w) * .95, d: (turned ? o.hd * 2 : o.d) * .95, h: o.h > 1.6 ? r2(o.h * .92) : .9, t: 'wreck', hp: Infinity, vs: o.vs, y0: 0, rot: turned ? 0 : o.rot, model: o.model }; if (turned) placeCar(wr, o.x, o.z, o.yaw); W.obs.push(wr); W.emit('o+', propRow(wr)); }
       if (T.fireOnDestroy) this.game.fire.add(o.x, o.z, T.fireOnDestroy.t, T.fireOnDestroy.s);
     });
   }

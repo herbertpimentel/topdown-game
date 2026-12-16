@@ -30,6 +30,7 @@ for (let i = 0; i < TORSO.length; i++) for (let j = i + 1; j < TORSO.length; j++
 const G = -15, SUB = 1 / 90, ITER = 6;
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), m4 = new THREE.Matrix4();
 const qT = new THREE.Quaternion(), qTi = new THREE.Quaternion(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qI = new THREE.Quaternion();
+const Q0 = new THREE.Quaternion();
 const active = new Set();
 
 // base ortonormal com Y no osso (a peça do avatar pende em -y) e X puxado do X do pai
@@ -178,7 +179,7 @@ export class Ragdoll {
     for (let s = 0; s < 2; s++) {
       const L = A.legs[s], hp = s ? P.hipR : P.hipL, kn = s ? P.kneeR : P.kneeL, ft = s ? P.footR : P.footL;
       boneQuat(qA, v2.subVectors(p[hp], p[kn]), tx); L.th.quaternion.copy(qTi).multiply(qA);
-      boneQuat(qB, v2.subVectors(p[kn], p[ft]), tx); L.kn.quaternion.copy(qA.invert()).multiply(qB);
+      boneQuat(qB, v2.subVectors(p[kn], p[ft]), tx); L.kn.quaternion.copy(qA.invert()).multiply(qB); L.ft.quaternion.slerp(Q0, .12);   // o pé solta aos poucos
       const R = A.arms[s], sh = s ? P.shR : P.shL, el = s ? P.elR : P.elL, hd = s ? P.handR : P.handL;
       boneQuat(qA, v2.subVectors(p[sh], p[el]), tx); R.sh.quaternion.copy(qTi).multiply(qA);
       boneQuat(qB, v2.subVectors(p[el], p[hd]), tx); R.el.quaternion.copy(qA.invert()).multiply(qB);
@@ -189,7 +190,7 @@ export class Ragdoll {
 }
 
 /* ---------- transição do ragdoll para uma pose (caído atirando, rastejando, levantando) ---------- */
-const parts = A => [A.body, A.hips, A.chest, A.head, A.legs[0].th, A.legs[0].kn, A.legs[1].th, A.legs[1].kn, A.arms[0].sh, A.arms[0].el, A.arms[1].sh, A.arms[1].el];
+const parts = A => [A.body, A.hips, A.chest, A.head, A.legs[0].th, A.legs[0].kn, A.legs[0].ft, A.legs[1].th, A.legs[1].kn, A.legs[1].ft, A.arms[0].sh, A.arms[0].el, A.arms[1].sh, A.arms[1].el];
 // guarda a pose atual (do ragdoll, com o grupo na origem) já convertida para o grupo na posição final.
 // Só o quadril e o peito estão em coordenadas do mundo (o resto do esqueleto é relativo a eles), então só eles
 // são levados para o espaço do grupo. Antes a conversão inteira ia para o "body": a mistura interpolava uma
@@ -207,7 +208,7 @@ export function capturePose(c) { return { t: 0, from: parts(c.A).map(o => [o.pos
 export function resetRig(A) {
   A.root.position.set(0, 0, 0); A.root.quaternion.identity(); A.body.position.set(0, 0, 0); A.body.rotation.set(0, 0, 0);
   A.hips.position.set(0, DIM.hip, 0); A.hips.rotation.set(0, 0, 0); A.chest.position.set(0, DIM.hip + .04, 0); A.chest.rotation.set(0, 0, 0); A.head.rotation.set(0, 0, 0);
-  for (const L of A.legs) { L.th.rotation.set(0, 0, 0); L.kn.rotation.set(0, 0, 0); }
+  for (const L of A.legs) { L.th.rotation.set(0, 0, 0); L.kn.rotation.set(0, 0, 0); L.ft.rotation.set(0, 0, 0); }
   for (const R of A.arms) R.el.rotation.set(0, 0, 0);
   A.gunHold.position.set(...DIM.gun); A.gunHold.rotation.set(0, 0, 0);
 }

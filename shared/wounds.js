@@ -16,7 +16,9 @@ export const CROUCH_K = .72;
 export const AIM = { legs: .45, belly: .92, chest: 1.15, head: 1.6 };
 export const AIM_DEFAULT = AIM.chest;
 // altura do cano: em pé ou agachado atira por cima do abrigo; caído, rente ao chão
-export const muzzleY = c => c.down ? .45 : 1.2;
+// low: corpo no chão, ferido (down) ou rastejando de propósito (prone, ver movement.js)
+export const low = c => !!(c.down || c.prone);
+export const muzzleY = c => low(c) ? .45 : 1.2;
 
 // região atingida por uma bala que chega na altura h (relativa aos pés)
 export function hitZone(h, crouch) {
@@ -27,9 +29,9 @@ export function hitZone(h, crouch) {
   return 'head';
 }
 // altura do corpo inteiro (a bala passa por cima de quem está agachado ou caído)
-export const bodyTop = c => c.down ? .55 : c.crouch ? 1.86 * CROUCH_K : 1.86;
+export const bodyTop = c => low(c) ? .55 : c.crouch ? 1.86 * CROUCH_K : 1.86;
 // corpo caído ocupa quase 2 m no chão: três círculos ao longo dele [x, z, raio, região].
-// Quem caiu de costas tem os pés para a mira; o civil rasteja de bruços, com a cabeça para a frente (prone).
+// Quem caiu de costas tem os pés para a mira; o civil e quem rasteja de propósito ficam de bruços, com a cabeça para a frente (prone).
 const LYING = [[.52, .3, 'legs'], [-.08, .34, 'chest'], [-.62, .24, 'head']];
 export function lyingParts(x, z, ang, prone) {
   const s = Math.sin(ang) * (prone ? -1 : 1), c = Math.cos(ang) * (prone ? -1 : 1);

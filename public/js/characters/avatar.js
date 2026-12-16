@@ -3,6 +3,8 @@
 // Cada segmento do corpo é uma malha só, com as cores nos vértices; um único material serve para todos os personagens.
 import * as THREE from 'three';
 import { asset, has, info, mergePrims, names, toonMaterial } from '../assets/library.js';
+import { gunState, poseGun } from './weaponPose.js';
+export { pronePose, downPose, crawlPose } from './lying.js';
 
 const PI = Math.PI, TAU = PI * 2;
 export const SKINS = ['#f5d0ae', '#e8b48e', '#c98d65', '#a06a46', '#714a32', '#fbe3cf'];
@@ -101,19 +103,19 @@ export function buildAvatar(S, gradientMap) {
   const tt = topTint(S), lt = legTint(S), shoe = ['calcado/' + (S.shoe && has(P + 'calcado/' + S.shoe) ? S.shoe : 'base'), { ...skinOf(S), cor1: S.shoeC }];
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const hips = new THREE.Group(); hips.position.y = DIM.hip; body.add(hips); hips.add(boneMesh([one('quadril', S.pants, lt, 1)]));
-  const legs = [-1, 1].map(sx => { const th = new THREE.Group(); th.position.set(sx * .095, 0, 0); hips.add(th); th.add(boneMesh([one('coxa', S.pants, lt, sx)])); const kn = new THREE.Group(); kn.position.y = -DIM.thigh; th.add(kn); kn.add(boneMesh([one('canela', S.pants, lt, sx), shoe])); return { th, kn }; });
+  const legs = [-1, 1].map(sx => { const th = new THREE.Group(); th.position.set(sx * .095, 0, 0); hips.add(th); th.add(boneMesh([one('coxa', S.pants, lt, sx)])); const kn = new THREE.Group(); kn.position.y = -DIM.thigh; th.add(kn); kn.add(boneMesh([one('canela', S.pants, lt, sx)])); const ft = new THREE.Group(), sm = boneMesh([shoe]); ft.position.y = -DIM.shin; sm.position.y = DIM.shin; ft.add(sm); kn.add(ft); return { th, kn, ft }; });   // ft: tornozelo (a peça do calçado tem a origem no joelho)
   const chest = new THREE.Group(); chest.position.y = DIM.hip + .04; body.add(chest); chest.add(boneMesh(chestParts(S)));
   const head = new THREE.Group(); head.position.y = DIM.neck - .04; chest.add(head); head.add(boneMesh(headParts(S)));
   let helmet = null; if (info(P + 'chapeu/' + S.hat).loose) { helmet = boneMesh([['chapeu/' + S.hat, hatTint(S)]]); const o = info(P + 'chapeu/' + S.hat).seat || [0, .33, -.01]; helmet.position.set(...o); head.add(helmet); }   // peça separada: um tiro a arranca
   const arms = [-1, 1].map(sx => { const sh = new THREE.Group(); sh.position.set(sx * DIM.sh[0], DIM.sh[1], 0); chest.add(sh); sh.add(boneMesh([one('braco', S.top, tt, sx)])); const el = new THREE.Group(); el.position.y = -DIM.upper; sh.add(el); el.add(boneMesh([one('antebraco', S.top, tt, sx)])); return { sh, el, sx }; });
   const gunHold = new THREE.Group(); gunHold.position.set(...DIM.gun); chest.add(gunHold);
-  return { root, body, hips, legs, chest, head, helmet, arms, gunHold, S, ph: 0, legYaw: 0, blink: 2 + Math.random() * 3 };
+  return { root, body, hips, legs, chest, head, helmet, arms, gunHold, S, ph: 0, legYaw: 0, mv: 0, runK: 0, slK: 0, dx: 0, dz: 1, blink: 2 + Math.random() * 3 };
 }
 
 /* ---------- animação procedural ---------- */
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), Dt = new THREE.Vector3(), Pole = new THREE.Vector3(), U = new THREE.Vector3(), mm = new THREE.Matrix4();
 // IK de dois ossos: aponta o braço (osso que pende em -y) para a mão alcançar o alvo; o cotovelo aponta para o "pole"
-function reach(arm, tx, ty, tz, px, py, pz) {
+export function reach(arm, tx, ty, tz, px, py, pz) {
   const L1 = DIM.upper, L2 = DIM.fore + .03, sp = arm.sh.position;
   Dt.set(tx - sp.x, ty - sp.y, tz - sp.z); let d = Dt.length(); Dt.divideScalar(d || 1); d = Math.min(Math.max(d, .12), L1 + L2 - .005);
   const a = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))), b = PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
@@ -122,75 +124,124 @@ function reach(arm, tx, ty, tz, px, py, pz) {
 }
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const angD = (a, b) => ((a - b + PI) % TAU + TAU) % TAU - PI;
-// mancando: passada assimétrica. A perna ferida (sg: -1 esquerda, 1 direita) não dobra, é arrastada por fora com o pé aberto e
-// aguenta o peso só um instante; o tronco tomba para o lado dela, e a perna boa dá o passo comprido para compensar.
-// Parado, o peso fica todo na perna boa e a ferida só encosta a ponta do pé.
-function limpPose(A, st, k, sg, amp, moving, s, c) {
-  const i = sg > 0 ? 1 : 0, H = A.legs[i], G = A.legs[1 - i], p = i ? -s : s, q = i ? -c : c, mix = (o, a, v) => { o[a] += (v - o[a]) * k; };
-  if (moving) {
-    const sw = Math.max(0, q), wt = Math.max(0, -q), g = Math.max(.35, amp);   // sw: perna ferida no ar (arrastando); wt: peso nela
-    mix(H.th.rotation, 'x', -p * g * .55 + .06); mix(H.th.rotation, 'y', sg * .38); mix(H.th.rotation, 'z', sg * (.07 + .2 * sw)); mix(H.kn.rotation, 'x', .08 + .1 * sw);
-    mix(G.th.rotation, 'x', p * g * 1.2 - .12 - .28 * wt); mix(G.kn.rotation, 'x', .18 + 1.25 * wt * g + .22 * sw);
-    A.body.position.y -= (.085 * wt + .02 * sw) * k; A.body.position.x = -sg * (.045 * sw - .05 * wt) * k; A.body.rotation.z = -sg * .1 * wt * k;
-    A.chest.rotation.z += -sg * (.2 * wt - .07 * sw) * k; A.chest.rotation.x += (.1 + .14 * wt) * k; A.head.rotation.z += sg * .14 * wt * k; A.head.rotation.x += .1 * wt * k;
-  } else {
-    const br = Math.sin(performance.now() / 420) * .02;
-    mix(H.th.rotation, 'x', -.34); mix(H.th.rotation, 'y', sg * .42); mix(H.th.rotation, 'z', sg * .12); mix(H.kn.rotation, 'x', .52); mix(G.th.rotation, 'x', -.1); mix(G.kn.rotation, 'x', .2);
-    A.body.position.y -= .03 * k; A.body.position.x = -sg * .06 * k; A.body.rotation.z = 0; A.chest.rotation.z += sg * .09 * k; A.chest.rotation.x += (.14 + br) * k;
-  }
+const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+
+/* passada: cada pé segue uma trajetória e a perna é resolvida por IK (joelho e tornozelo saem dela).
+   u 0..1 é a fase do pé. Apoio (u < D): o pé fica parado no chão enquanto o corpo passa por cima, e no fim o calcanhar sobe.
+   Balanço: o calcanhar vem em direção ao quadril, o joelho passa dobrado à frente e a perna estica para pousar.
+   E: quanto o corpo anda durante o apoio; H: altura do tornozelo no balanço; r: 0 andando .. 1 correndo; tip: quanto o pé sai pela ponta. Devolve em F: p (à frente), h (altura), a (inclinação do pé) */
+const SOLE = .08, TOE = .185, HEEL = .095, F = { p: 0, h: 0, a: 0 };   // do tornozelo até a sola, a ponta e o calcanhar
+// quanto o tornozelo sobe para o pé inclinado (a > 0: na ponta) encostar no chão sem afundar
+const rise = a => { const s = Math.sin(a); return SOLE * Math.cos(a) + Math.max(TOE * s, -HEEL * s) - SOLE; };
+function footPath(u, D, E, H, r, tip) {
+  const f = lerp(.5, .42, r), off = lerp(.5, .8, r) * tip, p0 = -E * (1 - f), p1 = E * f;
+  if (u < D) { const k = u / D; F.p = p1 - E * k; F.a = off * smooth((k - .5) / .5) - .16 * (1 - smooth(k * 6)); F.h = rise(F.a); return; }
+  const k = (u - D) / (1 - D), k2 = k * k, k3 = k2 * k, m = -.45 * E;   // Hermite: sai e chega andando para trás, sem tranco no chão
+  F.p = (2 * k3 - 3 * k2 + 1) * p0 + (k3 - 2 * k2 + k) * m + (3 * k2 - 2 * k3) * p1 + (k3 - k2) * m;
+  F.h = rise(off) * (1 - k) * (1 - k) + H * Math.pow(Math.sin(PI * Math.pow(k, .8)), 1.3);
+  F.a = k < .3 ? lerp(off, off + .45 * r, smooth(k / .3)) : lerp(off + .45 * r, -.16, smooth((k - .3) / .55));
 }
-// st: { limp (-1 perna esquerda ferida, 1 direita, 0 nada), vx, vz (m/s, mundo), aim (rad), gun (0 sem arma, ou comprimento), crouch 0..1, sprint, slide, vault, shoot, act ('punch'|'kick'|'throw'|'use'), actT 0..1, zombie, dead }
+// IK da perna: o tornozelo vai ao alvo (T, no espaço do quadril), o joelho dobra sempre para a frente
+const T = new THREE.Vector3(), mH = new THREE.Matrix4(), qH = new THREE.Quaternion(), qF = new THREE.Quaternion(), eF = new THREE.Euler(0, 0, 0, 'YXZ'), LMAX = (DIM.thigh + DIM.shin) * .992;
+function solveLeg(L) {
+  const a = DIM.thigh, b = DIM.shin; T.sub(L.th.position); const d = clamp(T.length(), .2, LMAX); T.setLength(d);
+  const kn = PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1)), A = a + b * Math.cos(kn), z = Math.asin(clamp(T.x / A, -.98, .98));
+  let x = Math.atan2(T.z, T.y) - Math.atan2(-b * Math.sin(kn), -A * Math.cos(z)); x = ((x + PI) % TAU + TAU) % TAU - PI;
+  L.th.rotation.set(x, 0, z); L.kn.rotation.set(kn, 0, 0);
+}
+// mãos no objeto: o alvo vem no espaço do personagem e passa para o do tronco, então elas não soltam quando o corpo inclina ou se abaixa
+const mC = new THREE.Matrix4(), HP = new THREE.Vector3();
+function holdLoad(A, ld, K, shake, dt) {
+  A.chest.updateMatrix(); mC.multiplyMatrices(A.body.matrix, A.chest.matrix).invert(); const h = A.ldH || (A.ldH = { x: 0, y: .8, z: .25 });
+  if (K < .25) { h.x = 0; h.y = .85; h.z = .25; } for (const k of ['x', 'y', 'z']) h[k] = damp(h[k], ld[k], 24, dt);
+  for (const a of A.arms) { HP.set(h.x + a.sx * ld.hx + shake, h.y, h.z).applyMatrix4(mC); if (ld.push) reach(a, HP.x, HP.y, HP.z, a.sx, -.9, -.3); else reach(a, HP.x, HP.y, HP.z, a.sx * lerp(1, .45, ld.w), -1, -.5); }   // pesado: cotovelos junto ao corpo
+}
+// põe o pé i no ponto (x, y, z) do espaço do personagem, com a inclinação a e o giro yaw (usado deitado: lying.js)
+export function footTo(A, i, x, y, z, a, yaw) {
+  const g = A.legs[i]; A.body.updateMatrix(); A.hips.updateMatrix(); mH.multiplyMatrices(A.body.matrix, A.hips.matrix); qH.setFromRotationMatrix(mH).invert(); mH.invert(); T.set(x, y, z).applyMatrix4(mH); solveLeg(g);
+  qF.copy(g.th.quaternion).multiply(g.kn.quaternion).invert().multiply(qH); g.ft.quaternion.setFromEuler(eF.set(a, yaw, 0)).premultiply(qF);
+}
+// st: { load (objeto carregado ou empurrado, ver load.js), heaveW (peso do arremesso), climb (subindo por uma beirada), limp (-1 perna esquerda ferida, 1 direita, 0 nada), vx, vz (m/s, mundo), aim (rad), gun (0 sem arma, ou comprimento), hold (nome da arma, ver HOLD em weaponPose.js), rl (recarga 0..1, ou -1), eq (saque 0..1), crouch 0..1, sprint, slide, vault, shoot, lean e tilt (inclinação do corpo em rad; os pés continuam no chão), act ('punch'|'kick'|'throw'|'use'), actT 0..1, zombie, dead }
 export function poseAvatar(A, st, dt) {
-  const sp = Math.hypot(st.vx, st.vz), moving = sp > .35, cr = st.crouch || 0;
-  // pernas viram para onde você anda; andando para trás, elas viram de frente para a mira e o passo roda ao contrário
-  let back = false;
+  const sp = Math.hypot(st.vx, st.vz), moving = sp > .35;
+  // objeto nas mãos ou sendo empurrado: lw é o peso (0..1), ck e pk quanto da pose de carregar e de empurrar já entrou (o pesado demora mais)
+  const ld = st.load; if (ld) { A.ldW = ld.w; A.ldP = ld.push; } const lK = A.ldK = damp(A.ldK || 0, ld ? 1 : 0, ld ? 13 - 6 * ld.w : 11, dt), lw = A.ldW || 0, ck = A.ldP ? 0 : lK, pk = A.ldP ? lK : 0;
+  const bend = A.ldB = damp(A.ldB || 0, ld ? ld.bend : 0, 16, dt), cr = Math.max(st.crouch || 0, bend * .95, ck * .16 * lw, pk * (.12 + .3 * lw));
+  // pernas viram para onde você anda; andando para trás, elas viram de frente para a mira e o pé faz o caminho inverso
   // postura militar: com arma e sem correr, o quadril fica quase de frente para a mira e o passo de lado vira passo cruzado
-  const tac = st.gun && !st.sprint && !st.zombie, lim = tac ? .55 : 1.6; let moveRel = 0;
-  if (moving) { let rel = angD(Math.atan2(st.vx, st.vz), st.aim); if (Math.abs(rel) > 1.95) { rel = angD(rel + PI, 0); back = true; } moveRel = rel; rel = Math.max(-lim, Math.min(lim, rel)); A.legYaw = A.legYaw + angD(rel, A.legYaw) * (1 - Math.exp(-14 * dt)); }
+  const tac = st.gun && !st.sprint && !st.zombie, lim = tac ? .55 + .6 * cr : 1.6;   // agachado, o quadril vira mais: anda quase de frente em vez de abrir as pernas de lado
+  if (moving) { let rel = angD(Math.atan2(st.vx, st.vz), st.aim); if (Math.abs(rel) > 1.95) { rel = angD(rel + PI, 0); } rel = Math.max(-lim, Math.min(lim, rel)); A.legYaw = A.legYaw + angD(rel, A.legYaw) * (1 - Math.exp(-14 * dt)); }
   else A.legYaw = damp(A.legYaw, Math.abs(A.legYaw) > .9 ? A.legYaw * .5 : A.legYaw, 4, dt);
   A.hips.rotation.y = A.legYaw; A.chest.rotation.y = -A.legYaw * .0 + (st.zombie ? Math.sin(A.ph * .5) * .08 : 0);
-  // fase do passo pela distância percorrida: o pé não escorrega no chão
-  const run = st.sprint || sp > 5, stride = run ? 1.15 : st.zombie ? .62 : .78;
-  const sg = st.limp || A.limpS || 0, lk = A.limpK = st.slide || st.vault ? 0 : damp(A.limpK || 0, st.limp ? 1 : 0, 9, dt); A.limpS = lk > .01 ? sg : 0;
-  const beat = sg && Math.cos(A.ph) * (sg > 0 ? -1 : 1) < 0 ? 1.8 : .66;   // tempo quebrado: rápido sobre a perna ferida, demorado sobre a boa
-  if (moving) A.ph += (sp * dt / stride) * PI * (back ? -1 : 1) * (1 + (beat - 1) * lk); else A.ph = damp(A.ph, Math.round(A.ph / PI) * PI, 8, dt);
-  const amp = moving ? Math.min(1, sp / 3) * (run ? .9 : st.zombie ? .45 : .62) * (1 - cr * .5) : 0, s = Math.sin(A.ph), c = Math.cos(A.ph);
-  const L = A.legs[0], R = A.legs[1];
-  if (st.slide) { L.th.rotation.set(-1.35, 0, 0); L.kn.rotation.x = .25; R.th.rotation.set(-.9, 0, 0); R.kn.rotation.x = 1.3; }
-  else if (st.vault) { L.th.rotation.set(-1.2, 0, 0); L.kn.rotation.x = 1.6; R.th.rotation.set(-.6, 0, 0); R.kn.rotation.x = 1.2; }
-  else {
-    const kneeL = Math.max(0, c) * amp * 1.5, kneeR = Math.max(0, -c) * amp * 1.5, res = moving ? angD(moveRel, A.legYaw) : 0, fwd = Math.cos(res), side = Math.sin(res) * (back ? -1 : 1);
-    const rdy = tac ? .22 * (1 - cr) : 0; // joelhos levemente dobrados, peso à frente
-    L.th.rotation.set(-s * amp * fwd - cr * 1.15 - rdy, 0, -.04 + s * amp * side * .8); R.th.rotation.set(s * amp * fwd - cr * 1.15 - rdy, 0, .04 - s * amp * side * .8);
-    L.kn.rotation.x = kneeL * Math.abs(fwd) + cr * 1.95 + rdy * 1.8; R.kn.rotation.x = kneeR * Math.abs(fwd) + cr * 1.95 + rdy * 1.8;
+  const run = st.sprint || sp > 5, fly = st.slide || st.vault || st.climb, zb = st.zombie ? 1 : 0;
+  const mv = A.mv = damp(A.mv, moving ? 1 : 0, 11, dt), r = A.runK = damp(A.runK, clamp((sp - 1.5) / 5, 0, 1) * (1 - cr) * (1 - .5 * zb), 8, dt), sl = A.slK = damp(A.slK, fly ? 1 : 0, 18, dt);
+  if (moving) { const k = mv < .15 ? 1 : 1 - Math.exp(-12 * dt); A.dx += (st.vx / sp - A.dx) * k; A.dz += (st.vz / sp - A.dz) * k; }
+  // mancando: sg é o lado ferido (-1 esquerda, 1 direita), lk quanto manca
+  const sg = st.limp || A.limpS || 0, lk = A.limpK = fly ? 0 : damp(A.limpK || 0, st.limp ? 1 : 0, 9, dt); A.limpS = lk > .01 ? sg : 0;
+  // fase pela distância percorrida (uma volta = dois passos): o pé não escorrega no chão. Mais rápido = passo mais comprido
+  const sdw = Math.abs(A.dx) * cr, step = (.42 + .135 * sp) * (1 - .28 * sdw) * (1 - .15 * cr) * (1 - .15 * lk) * (1 - .15 * zb) * (1 - .28 * lw * ck); if (moving) A.ph += sp * dt / step * PI;
+  // quanto o passo é para a frente das pernas (1), de lado (0) ou para trás (-1)
+  const fwd = A.dx * Math.sin(A.legYaw) + A.dz * Math.cos(A.legYaw), side = 1 - Math.min(1, Math.abs(fwd)), D0 = lerp(.62, .33, r) + .04 * cr + .08 * lw * lK, cy = Math.cos(A.legYaw), sy = Math.sin(A.legYaw), gun = st.gun ? 1 : 0;
+  const GS = gunState(A, st, dt, run), rc = GS.rc, gk = gun * (1 - GS.gw);   // arma: corrida, recarga, saque e coice
+  const now = performance.now(), P = A.feet || (A.feet = [{}, {}]);
+  for (let i = 0; i < 2; i++) {
+    const sx = i ? 1 : -1, o = P[i], hurt = sx === sg ? lk : 0, good = sx === sg ? 0 : lk;
+    // perna ferida: apoio curto e pé baixo, aberto para fora; a boa pousa logo e segura o peso por mais tempo
+    const D = Math.min(.8, D0 * (1 - .35 * hurt) * (1 + .25 * good)), u = (((A.ph / TAU + i * .5 + .12 * good) % 1) + 1) % 1;
+    footPath(u, D, 2 * step * D * (1 - side * lerp(.3, .55, cr)), lerp(.11, .37, r) * (fwd > 0 ? 1 : 1 - .45 * Math.min(1, -fwd)) * (1 - .4 * side) * (1 - .5 * zb) * (1 - .5 * hurt), r * Math.max(0, fwd), 1 + Math.min(0, fwd) * .6);
+    const air = u > D ? Math.sin((u - D) / (1 - D) * PI) : 0; o.wt = u < D ? Math.sin(u / D * PI) * mv : 0; if (hurt) { const q = Math.abs(((u - D / 2 + 1.5) % 1) - .5); o.hw = q < .3 ? (.5 + .5 * Math.cos(q / .3 * PI)) * mv : 0; } o.p = F.p * mv; o.u = u; o.D = D;
+    // parado: pés afastados, um à frente do outro com arma; agachado, o de trás fica na ponta. Ferido: só encosta a ponta do pé
+    const st0 = -sx * (.17 * pk + .03 + .06 * gun + .12 * cr) * (1 - lk) + hurt * .17, a0 = (i ? .75 * cr : 0) * (1 - lk) + hurt * .35, h0 = rise(a0);
+    const w = lerp(.11 + .03 * cr, lerp(.085, .05, r) + .05 * cr, mv) + (.035 * ck + .02 * pk) * lw + hurt * (.03 + .07 * air), q = F.p * mv;
+    const lat = sx * w, fr = st0 * (1 - mv) - sx * .05 * side * mv;
+    const back = pk * (.27 + .36 * lw);   // empurrando, os pés ficam para trás e o corpo cai sobre o objeto
+    o.x = lat * cy + fr * sy + A.dx * q; o.z = -lat * sy + fr * cy + A.dz * q - back; o.y = SOLE + lerp(h0, F.h, mv); o.a = lerp(a0, F.a, mv); o.yaw = A.legYaw + sx * (lerp(.2, .06, mv) + .12 * cr + .3 * hurt);
   }
-  if (st.act === 'kick' && st.actT < 1) { const k = Math.sin(Math.min(1, st.actT) * PI); R.th.rotation.x = -1.6 * k; R.kn.rotation.x = .9 * (1 - k); }
-  // corpo: abaixa no agachar, balança no passo, inclina na corrida
-  const bob = moving ? Math.abs(c) * (run ? .07 : .04) : Math.sin(performance.now() / 600) * .006;
-  A.body.position.y = (tac ? bob * .4 - .05 * (1 - cr) : bob) - cr * .3 - (st.slide ? .25 : 0);
-  A.chest.rotation.x = cr * .22 + (run && !st.gun ? .22 : run ? .14 : 0) + (tac ? .13 : 0) + (st.zombie ? .32 : 0);
-  A.chest.rotation.z = moving ? s * .04 : 0;
-  A.head.rotation.set(st.zombie ? -.15 + Math.sin(A.ph * .7) * .1 : -cr * .15, 0, st.zombie ? Math.sin(A.ph * .5) * .25 : 0);
-  A.body.position.x = 0; A.body.rotation.z = 0; if (lk > .01) limpPose(A, st, lk * (1 - cr * .6), sg, amp, moving, s, c);
+  const [PL, PR] = P, wt = lk > .01 ? (sg > 0 ? PR : PL).hw * lk * (1 - .35 * r) || 0 : 0, gap = clamp((PR.p - PL.p) / .7, -1, 1) * (1 - sl), beat = Math.cos((PL.u - PL.D / 2) * TAU * 2) * mv * (1 - sl);   // beat: 1 no meio do apoio, -1 entre os passos
+  // quadril: correndo, afunda no apoio e sobe no voo; andando, o contrário. Gira com a perna que vai à frente e cai do lado da perna no ar
+  const bob = beat * lerp(-.012, .045, r) * (1 - .6 * lk), breath = Math.sin(now / 600) * .006 * (1 - mv) * (1 + 1.8 * lw * lK);
+  // peso: cada passo afunda e joga o corpo para o lado do pé de apoio; parado fazendo força contra o que não anda, treme
+  const dip = Math.max(PL.wt, PR.wt) * .035 * lw * lK, sway = (PR.wt - PL.wt) * .045 * lw * ck, strain = pk * (1 - mv) * (.3 + .7 * lw) * Math.sin(now / 23) * .006, surge = pk * mv * (.5 + .5 * beat) * .07 * lw;
+  const lean = (st.lean || 0) * (1 - lK) - ck * (.04 + .15 * lw) * (1 - bend) + pk * (.15 + .22 * lw) + surge; A.ldSway = sway; A.ldBob = (breath * 1.5 - bob - dip) * ck;
+  A.body.position.set(sway + strain + (PR.wt - PL.wt) * .025 * (1 - r * .5) - sg * .05 * lk * (1 - mv) + sg * .03 * wt, -.015 + .04 * (1 - mv) * (1 - cr) * (1 - .3 * gun) - .045 * r * (1 - sl) - .015 * (tac ? 1 : 0) * (1 - cr) + breath - bob - cr * lerp(.34, .29 - .07 * sdw, mv) - .25 * sl * (st.slide ? 1 : 0) - .06 * wt - dip - rc.z * .12, -.07 * cr * (1 - ck) + .07 * ck - pk * (.27 + .36 * lw) - rc.z * .3);
+  A.body.rotation.set(lean, 0, (st.tilt || 0) - sway * .9 - sg * .09 * wt);
+  const turn = -gap * lerp(.16, .3, r) * Math.max(0, fwd) * (1 - .5 * lk); A.hips.rotation.set(.12 * r * (1 - sl) + .25 * cr, A.legYaw * (1 - .2 * cr) + turn + GS.blade * .45 * (1 - mv * .5), (PR.wt - PL.wt) * lerp(.05, .08, r));
+  A.body.updateMatrix(); A.hips.updateMatrix(); mH.multiplyMatrices(A.body.matrix, A.hips.matrix); qH.setFromRotationMatrix(mH).invert(); mH.invert();
+  const [L, R] = A.legs;
+  for (let i = 0; i < 2; i++) {
+    const g = A.legs[i], o = P[i]; T.set(o.x, o.y, o.z).applyMatrix4(mH); solveLeg(g);
+    qF.copy(g.th.quaternion).multiply(g.kn.quaternion).invert().multiply(qH); g.ft.quaternion.setFromEuler(eF.set(o.a, o.yaw, 0)).premultiply(qF);   // pé com a inclinação da passada, qualquer que seja a canela
+  }
+  if (sl > .01) {   // deslize, pulo de obstáculo e escalada: poses próprias, misturadas
+    const m = (g, x, k) => { const t = g.th.rotation, f = g.ft.rotation; t.set(lerp(t.x, x, sl), 0, lerp(t.z, 0, sl)); g.kn.rotation.x = lerp(g.kn.rotation.x, k, sl); f.set(f.x * (1 - sl), f.y * (1 - sl), f.z * (1 - sl)); };
+    if (fly) A.flyV = st.slide ? 0 : st.climb ? 2 : 1;
+    if (A.flyV === 2) { const a = Math.sin(now / 110); m(L, -.75 - a * .5, 1.1 + a * .4); m(R, -.75 + a * .5, 1.1 - a * .4); }   // pés procurando apoio na parede
+    else if (A.flyV) { m(L, -1.2, 1.6); m(R, -.6, 1.2); } else { m(L, -1.35, .25); m(R, -1.2, 1.6); }
+  }
+  if (st.act === 'kick' && st.actT < 1) { const k = Math.sin(Math.min(1, st.actT) * PI); R.th.rotation.x = lerp(R.th.rotation.x, -1.6, k); R.kn.rotation.x = lerp(R.kn.rotation.x, .1, k); R.ft.rotation.x = lerp(R.ft.rotation.x, -.2, k); }
+  // tronco: inclina na corrida e no agachar, absorve o passo com um leve atraso; os ombros giram ao contrário do quadril
+  const pitch = cr * .36 + r * (gun ? .14 : .24) + (tac ? .13 : 0) + zb * .32 + lk * (.1 + .12 * wt) + Math.sin((PL.u - PL.D / 2) * TAU * 2) * .03 * r * mv + bend * .5 + pk * (.1 + .12 * lw) + ck * .05 * lw;
+  A.chest.rotation.set(pitch - rc.z * 1.3 + GS.kr * .07, (zb ? Math.sin(A.ph * .5) * .08 : 0) - turn * lerp(1, .25, gk) + GS.blade + rc.z * 1.5 * gun, (PL.wt - PR.wt) * .035 - sg * (.16 * wt - .08 * (1 - mv) * lk));
+  A.head.rotation.set(zb ? -.15 + Math.sin(A.ph * .7) * .1 : -cr * .3 - r * .12 - .06 * lk, zb ? 0 : turn * lerp(.8, .25, gk) - GS.blade * (1 - .25 * GS.kr) - rc.z * .9 * gun, (zb ? Math.sin(A.ph * .5) * .25 : 0) + sg * .12 * wt - (st.shoot && GS.H.blade > .3 ? .1 : .04) * gk);   // encosta o rosto na arma
+  A.head.rotation.x += rc.z * .7 - rc.p * .12 + GS.kr * .3 - pk * (.12 + .1 * lw) + (pk * (1 - mv) + ck * .4) * lw * .28;   // olha para a frente; no esforço, abaixa a cabeça
   // braços
-  const [AL, AR] = A.arms, g = A.gunHold.position;
+  const [AL, AR] = A.arms;
   if (st.dead) return;
-  if (st.zombie) {
+  if (st.climb) { for (const a of A.arms) { a.sh.rotation.set(-2.75, 0, a.sx * .1); a.el.rotation.set(-.35, 0, 0); } A.head.rotation.x = -.45; }   // mãos na beirada
+  else if (ld) holdLoad(A, ld, lK, strain, dt);
+  else if (st.act === 'heave' && st.actT < 1) {   // arremesso com os dois braços: o pesado leva o corpo junto
+    const t = st.actT, k = Math.sin(Math.min(1, t * 1.5) * PI * .5) * (1 - smooth((t - .55) / .45)), w = st.heaveW || 0;
+    for (const a of A.arms) { a.sh.rotation.set(-1.1 - k * .95, 0, -a.sx * .08); a.el.rotation.set(-.9 * (1 - k), 0, 0); } A.chest.rotation.x += lerp(-.18, .2 + .45 * w, smooth(t * 2.2)) * (1 - smooth((t - .6) / .4));
+  }
+  else if (st.zombie) {
     for (const a of A.arms) { a.sh.rotation.set(-1.35 + Math.sin(A.ph + a.sx) * .15, 0, -a.sx * .12); a.el.rotation.set(-.25, 0, 0); }
     if (st.act === 'punch' && st.actT < 1) { const k = Math.sin(st.actT * PI); AR.sh.rotation.x = -1.35 - k * .6; AL.sh.rotation.x = -1.35 - k * .6; }
-  } else if (st.gun && !(st.act && st.actT < 1 && st.act !== 'kick')) {
-    // segurando a arma: mão direita no cabo, esquerda na frente do cano
-    const low = run && !st.shoot ? 1 : 0; A.gunBase = damp(A.gunBase || 0, low ? .65 : 0, 12, dt); A.gunHold.rotation.x = A.gunBase - (st.recoil || 0) * 1.5;   // coice: o cano sobe
-    const ca = Math.cos(A.gunHold.rotation.x), sa = Math.sin(A.gunHold.rotation.x), fwd = Math.min(.36, st.gun * .55), rk = st.recoil || 0;
-    reach(AR, g.x + .02, g.y - .05, g.z - .06 - rk, 1, -1.2, -.6);
-    const cl = A.clutch = damp(A.clutch || 0, st.limp && !st.shoot && !run ? 1 : 0, st.shoot ? 22 : 5, dt), m = (a, b) => a + (b - a) * cl;   // mancando sem atirar: a mão de apoio aperta a coxa
-    reach(AL, m(g.x, sg * .12), m(g.y - .02 - sa * fwd, -.1), m(g.z + ca * fwd - .06 - rk, .17), -1, -1.2, -.4);
-    A.gunHold.position.z = DIM.gun[2] - rk; A.gunHold.position.y = damp(A.gunHold.position.y, DIM.gun[1] + (st.shoot ? .07 : 0), 14, dt); A.head.rotation.x += st.shoot ? .12 : 0; if (A.torso) A.torso.rotation.x = -(st.recoil || 0) * .5;
-  } else {
+  } else if (st.gun) poseGun(A, st, dt, { gap, beat, mv, r, breath, lean, lk, sg, run });   // weaponPose.js
+  else {
     // braços soltos: balançam ao contrário das pernas; golpe, arremesso e "usar" por cima
-    const swing = moving ? amp * .9 : 0;
-    AL.sh.rotation.set(s * swing + (run ? -.3 : 0), 0, .12); AL.el.rotation.set(run ? -1.2 : -.25, 0, 0);
-    AR.sh.rotation.set(-s * swing + (run ? -.3 : 0), 0, -.12); AR.el.rotation.set(run ? -1.2 : -.25, 0, 0);
+    // correndo, cotovelo fechado e mão subindo na frente; andando, braço quase solto
+    const arm = (a, f) => { const sw = f * mv * (1 - .4 * cr); a.sh.rotation.set(-sw * lerp(.5, .95, r) + .12 * r - .35 * cr, 0, -a.sx * (.12 + .06 * r)); a.el.rotation.set(-lerp(.28, 1.55, r) - Math.max(0, sw) * .4 - .5 * cr, 0, 0); };
+    arm(AL, gap); arm(AR, -gap);
     if (lk > .3 && !(st.act && st.actT < 1)) reach(sg > 0 ? AR : AL, sg * .15, -.12, .15, sg, -.3, -1);   // mão livre segurando a coxa ferida
     if (st.act && st.actT < 1) {
       const k = Math.sin(Math.min(1, st.actT) * PI);
@@ -209,35 +260,4 @@ export function deadPose(A, k) {
   for (const a of A.arms) { a.sh.rotation.set(-.3 * e, 0, a.sx * (.3 + 1.1 * e)); a.el.rotation.set(-.3 * e, 0, 0); }
   A.legs[0].th.rotation.set(0, 0, -.25 * e); A.legs[1].th.rotation.set(-.2 * e, 0, .3 * e); A.legs[0].kn.rotation.x = .2 * e; A.legs[1].kn.rotation.x = .5 * e;
   A.head.rotation.set(-.2 * e, 0, .4 * e); A.hips.rotation.y = 0; A.chest.rotation.set(0, 0, 0);
-}
-
-/* ---------- caído (ainda vivo) ---------- */
-// de costas, tronco meio erguido, pés para a mira, arma apontada; se arrasta empurrando com as pernas
-export function downPose(A, st, dt) {
-  const sp = Math.hypot(st.vx, st.vz); if (sp > .2) A.ph += dt * sp * 9; const s = Math.sin(A.ph), moving = sp > .2 ? 1 : 0;
-  A.body.rotation.set(-1.22, 0, 0); A.body.position.set(0, -.08, .72); A.hips.rotation.set(0, 0, 0); A.hips.position.y = DIM.hip;
-  const [L, R] = A.legs;
-  L.th.rotation.set(-.8 - s * .35 * moving, 0, -.12); L.kn.rotation.x = 1.25 + s * .4 * moving;
-  R.th.rotation.set(-.4 + s * .35 * moving, 0, .1); R.kn.rotation.x = .35 - s * .3 * moving;
-  A.chest.rotation.set(.42, 0, Math.sin(performance.now() / 260) * .03); A.head.rotation.set(.45, 0, 0);
-  const [AL, AR] = A.arms, g = A.gunHold.position;
-  if (st.gun) {
-    // braços esticados segurando a arma na linha da mira (compensa o tronco inclinado)
-    A.gunHold.rotation.x = .8 - (st.recoil || 0) * 1.5; A.gunHold.position.set(DIM.gun[0], DIM.gun[1] + .02, DIM.gun[2] + .06);
-    const ca = Math.cos(A.gunHold.rotation.x), sa = Math.sin(A.gunHold.rotation.x), fwd = Math.min(.36, st.gun * .55);
-    reach(AR, g.x + .02, g.y - .05, g.z - .06, 1, -1.2, -.6); reach(AL, g.x, g.y - .02 - sa * fwd, g.z + ca * fwd - .06, -1, -1.2, -.4);
-  } else {
-    // sem arma: uma mão aperta a ferida, a outra apoia no chão
-    AL.sh.rotation.set(.5, 0, .9); AL.el.rotation.set(-.4, 0, 0); AR.sh.rotation.set(-.6, 0, -.3); AR.el.rotation.set(-1.6, 0, 0);
-  }
-}
-// rastejando de bruços, puxando o corpo com os braços e arrastando as pernas
-export function crawlPose(A, st, dt) {
-  const sp = Math.hypot(st.vx, st.vz); A.ph += dt * (sp > .15 ? 2.2 + sp * 4 : .4); const s = Math.sin(A.ph), c = Math.cos(A.ph);
-  A.body.rotation.set(1.42, 0, s * .06); A.body.position.set(0, .1, -.74); A.hips.rotation.set(0, 0, s * .1);
-  const [L, R] = A.legs; L.th.rotation.set(.05 + s * .12, 0, -.15); L.kn.rotation.x = .25 + Math.max(0, s) * .6; R.th.rotation.set(.05 - s * .12, 0, .15); R.kn.rotation.x = .25 + Math.max(0, -s) * .6;
-  A.chest.rotation.set(-.32 - Math.abs(c) * .06, 0, -s * .08); A.head.rotation.set(-.75, 0, s * .1);
-  const [AL, AR] = A.arms;
-  AL.sh.rotation.set(-2.55 + s * .5, 0, -.35); AL.el.rotation.set(-.25 - Math.max(0, -s) * .9, 0, 0);
-  AR.sh.rotation.set(-2.55 - s * .5, 0, .35); AR.el.rotation.set(-.25 - Math.max(0, s) * .9, 0, 0);
 }

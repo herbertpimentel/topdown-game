@@ -21,7 +21,7 @@ export function findCover(W, e, tx, tz, taken = () => false) {
     const sx = o.x + ax * ext, sz = o.z + az * ext;
     const sc = Math.hypot(sx - e.x, sz - e.z) + Math.abs(al - 9) * .35 + (isLow(o) ? 0 : 1); if (sc >= bs) continue;
     if (Math.abs(sx) > lim || W.obs.some(q => boxDist(q, sx, sz) < .45) || taken(sx, sz) || !coverValid(o, sx, sz, tx, tz)) continue;
-    if (W.grenades.some(g => Math.hypot(g.x - sx, g.z - sz) < GR + .5)) continue;
+    if (W.grenades.some(g => !g.rock && Math.hypot(g.x - sx, g.z - sz) < GR + .5)) continue;
     bs = sc; best = { x: sx, z: sz, o };
   }
   return best;

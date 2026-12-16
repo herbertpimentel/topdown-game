@@ -47,7 +47,7 @@ say('A Dona Lúcia'); check('a chave entra nos itens do grupo', M.state.items.ha
 check('missão secundária começa', stage('foto') === 'achar' && M.view().q.find(q => q.id === 'foto').side);
 
 use(15, 14); check('com a chave a porta abre', sid('porta_oficina').open && !sid('porta_oficina').lock);
-go(12.2, 6.4); step({}, 5); check('item de história é pego do chão', M.state.items.has('fusivel') && stage('remedio') === 'quadro');
+use(12.2, 6.4); step({}, 20); check('item de história é pego do chão', M.state.items.has('fusivel') && stage('remedio') === 'quadro');
 use(17.6, 8.4); use(17.6, 8.4); check('a gaveta guarda a foto', M.state.items.has('foto') && stage('foto') === 'devolver');
 use(-10, 12); check('devolver a foto dá a recompensa', M.state.quests.get('foto').done && !M.state.items.has('foto') && [...W.pickups.values()].some(k => k.kind === 'shotgun')); next();
 

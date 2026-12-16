@@ -29,7 +29,7 @@ export const npcNames = () => Object.keys(A).filter(n => !A[n].abstract);
 defineNpc('soldier', null, {
   abstract: true, faction: 'e', arsenal: 'militia',
   body: { hp: 60, skin: 1, helmet: true, vest: false },
-  senses: { range: 14, sprint: 17, crouch: 7, back: 3.5, backStill: 1.6, backSprint: 7, backCrouch: 1, combat: 22, fov: 1.05, fovAlert: 2, vfov: 1.1, gain: 1, hearing: 1, shout: 10 },
+  senses: { range: 14, sprint: 17, crouch: 7, prone: 4, back: 3.5, backStill: 1.6, backSprint: 7, backCrouch: 1, backProne: .6, combat: 22, fov: 1.05, fovAlert: 2, vfov: 1.1, gain: 1, hearing: 1, shout: 10 },
   memory: { persist: 8, soundTrust: .45 },
   temper: { react: [.3, .7], think: .2, decide: [.6, 1.1], search: [14, 22], calm: [5, 9], jitter: 4, navTries: 4 },
   speed: { patrol: 1.5, search: 2.2, walk: 2.6, run: 3.7 },
@@ -56,7 +56,7 @@ defineNpc('rebel', 'soldier', {
 defineNpc('infected', null, {
   faction: 'z', inf: true, arsenal: null, doors: 'esmurra', huntsCivilians: true,
   body: { hp: 70, skin: 2, helmet: false, vest: false, speed: [1.9, 2.7] },
-  senses: { range: 14, sprint: 17, crouch: 7, back: 3.5, backStill: 1.6, backSprint: 7, backCrouch: 1, combat: 24, fov: 1.05, fovAlert: 3.2, vfov: 1.2, gain: 1, hearing: 1.35, shout: 10 },
+  senses: { range: 14, sprint: 17, crouch: 7, prone: 4, back: 3.5, backStill: 1.6, backSprint: 7, backCrouch: 1, backProne: .6, combat: 24, fov: 1.05, fovAlert: 3.2, vfov: 1.2, gain: 1, hearing: 1.35, shout: 10 },
   memory: { persist: 14, soundTrust: .85 },
   temper: { react: [0, .15], think: .25, decide: [.8, 1.4], search: [8, 14], calm: [3, 6], jitter: 3, navTries: 8 },
   speed: { patrol: 1.2, search: 1.6, walk: 1.6, run: null },   // run null: usa a velocidade sorteada do corpo

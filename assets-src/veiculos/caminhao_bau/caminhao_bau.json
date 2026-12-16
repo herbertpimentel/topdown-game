@@ -1,0 +1,36 @@
+{
+  "size": [2.4, 3, 7],
+  "parts": {
+    "porta_fe": {
+      "move": "rotate",
+      "axis": "y",
+      "value": -62
+    },
+    "porta_fd": {
+      "move": "rotate",
+      "axis": "y",
+      "value": 62
+    },
+    "porta_traseira_e": {
+      "move": "rotate",
+      "axis": "y",
+      "value": -150
+    },
+    "porta_traseira_d": {
+      "move": "rotate",
+      "axis": "y",
+      "value": 150
+    }
+  },
+  "colors": {
+    "cor1": ["#b8352a", "#2f6fb8", "#e8b23a", "#3f7f54", "#e6e2d8"]
+  },
+  "sockets": {
+    "motor": {
+      "pos": [0, 1.4, 3.1]
+    },
+    "escapamento": {
+      "pos": [-0.5, 0.5, -3]
+    }
+  }
+}

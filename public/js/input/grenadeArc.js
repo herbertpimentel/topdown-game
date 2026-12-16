@@ -1,8 +1,9 @@
 // Arco de mira da granada e detecção do que dá para usar (E).
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { GR, G, PI, grenadeVel, findVault, los, findPart, partLabel } from '/shared/core.js';
+import { THROWS, throwable, MELEE, MIDS, WD, findPickup, partFirst, GR, G, PI, grenadeVel, findVault, climbReach, findCarry, los, findPart, partLabel, inBox, carSpeed, specOf } from '/shared/core.js';
 import { scene } from '../render/renderer.js';
+import { isTouch } from '../core/util.js';
 import { pred } from '../net/net.js';
 import { gAim, lastMv } from './input.js';
 
@@ -17,23 +18,34 @@ function drawArc(t) {
   let x = sx, y = v.sy, z = sz, lx = t.x, lz = t.z, hit = false; const dt = v.T / (ARC_N - 1);
   for (let i = 0; i < ARC_N; i++) {
     const tt = i * dt, nx = sx + v.vx * tt, nz = sz + v.vz * tt, ny = v.sy + v.vy * tt - .5 * G * tt * tt;
-    if (!hit && S.obsList.some(o => ny < o.h && Math.abs(nx - o.x) < o.w / 2 + .13 && Math.abs(nz - o.z) < o.d / 2 + .13)) { hit = true; lx = x; lz = z; }
+    if (!hit && S.obsList.some(o => ny < o.h && inBox(o, nx, nz, .13))) { hit = true; lx = x; lz = z; }
     if (!hit) { x = nx; y = ny; z = nz; } P[i * 3] = x; P[i * 3 + 1] = Math.max(.1, y); P[i * 3 + 2] = z;
   }
+  const rock = !!gAim.rock; arcRing.material.color.setHex(rock ? 0xfff0b0 : 0xff5a3a); arcDisc.material.color.setHex(rock ? 0xfff0b0 : 0xff5a3a); arcRing.scale.setScalar(rock ? THROWS[gAim.t].noise / GR : 1); arcDisc.scale.setScalar(rock ? .06 : 1); arcDisc.material.opacity = rock ? .7 : .08;   // pedra: o anel é até onde o barulho chega
   arcGeo.attributes.position.needsUpdate = true;
-  const pulse = .4 + .15 * Math.sin(performance.now() / 90); arcRing.position.x = arcDisc.position.x = lx; arcRing.position.z = arcDisc.position.z = lz; arcRing.material.opacity = pulse;
+  const pulse = .4 + .15 * Math.sin(performance.now() / 90); arcRing.position.x = arcDisc.position.x = lx; arcRing.position.z = arcDisc.position.z = lz; arcRing.material.opacity = gAim.rock ? .14 : pulse;   // arremesso de distração: anel fixo e discreto; só a granada pulsa
 }
 const npc = c => S.story && S.story.npcs.get(c.id);   // personagem da história
+// item do chão que a mão alcança, com a mesma regra do servidor
+const PN = { med: 'curativo', ammo: 'munição', grenade: 'granadas' }, pickName = k => WD[k] ? WD[k].n : MELEE[k] ? MELEE[k].n.toLowerCase() : throwable(k) ? throwable(k).n.toLowerCase() : PN[k] || 'item';
+function nearPickup() {
+  const me = S.charMap.get(S.myChar), s = { hp: S.me[7], leg: S.me[26], mel: MIDS[me && me.mel] || 'fist' }; for (const t of THROWS) s[t.bag] = S.me[t.me] || 0;
+  return findPickup(pred, S.pickMap.values(), s, k => k.at < performance.now() && los(pred.x, pred.z, k.x, k.z, S.obsList, pred.y || 0, k.y || 0));
+}
 function nearInteract() {
-  if (S.ui) return null;
+  if (S.ui || pred.busy > 0) return null;
+  if (S.drive) return isTouch || Math.abs(carSpeed(S.drive)) < 2 ? { t: 'Sair d' + (specOf(S.drive).n.endsWith('i') || specOf(S.drive).n === 'picape' ? 'a ' : 'o ') + specOf(S.drive).n, x: pred.x, z: pred.z, y: Math.max(1.9, S.drive.h + .4) } : null;   // em movimento o aviso sai da frente (E continua valendo)
   if (S.me && S.me[25]) return null;   // caído não interage
+  if (pred.carry) { const o = pred.carry; return { t: isTouch ? 'Soltar' : 'Soltar · clique arremessa', x: o.vis ? o.vis.x : pred.x, z: o.vis ? o.vis.z : pred.z, y: (pred.y || 0) + 2 }; }
   const near = (q, r) => Math.hypot(q.x - pred.x, q.z - pred.z) < r && los(pred.x, pred.z, q.x, q.z, S.obsList, pred.y || 0, q.y || 0);   // através da parede não vale (mesma regra do servidor)
   for (const c of S.charMap.values()) if (c.id !== S.myChar && c.kind !== 1 && !c.dead && !npc(c) && (c.flags & 512) && near(c, 1.9)) return { t: 'Levantar', x: c.x, z: c.z };
   for (const c of S.charMap.values()) if (c.kind === 1 && !c.dead && (c.flags & 4) && near(c, 2)) return { t: 'Abater', x: c.x, z: c.z };
   if (S.story) { const c = [...S.charMap.values()].filter(c => npc(c) && near(c, 2.1)).sort((a, b) => Math.hypot(a.x - pred.x, a.z - pred.z) - Math.hypot(b.x - pred.x, b.z - pred.z))[0]; if (c) return { t: 'Falar com ' + npc(c).n, x: c.x, z: c.z, y: c.flags & 512 ? 1 : 2 }; }
   for (const c of S.charMap.values()) if (c.kind === 2 && !npc(c) && !c.dead && !(c.flags & 512) && near(c, 2.4)) return { t: 'Recrutar', x: c.x, z: c.z };
-  const k = findPart(pred, S.obsList); if (k) return { t: partLabel(k), x: k.x, z: k.z, y: (k.o.y0 || 0) + Math.min(1.6, k.o.h - (k.o.y0 || 0) + .3) };
-  const m = Math.hypot(lastMv.x, lastMv.z), dx = m > .1 ? lastMv.x / m : Math.sin(S.aimAng), dz = m > .1 ? lastMv.z / m : Math.cos(S.aimAng), v = findVault(pred, dx, dz, S.obsList);
+  const k = findPart(pred, S.obsList), it = S.me && nearPickup(); if (it && !partFirst(pred, k, it)) return { t: 'Pegar ' + pickName(it.kind), x: it.x, z: it.z, y: (it.y || 0) + .7 };
+  if (k) return { t: partLabel(k), x: k.x, z: k.z, y: (k.o.y0 || 0) + Math.min(1.6, k.o.h - (k.o.y0 || 0) + .3) };
+  const g = findCarry(pred, S.faceAng, S.obsList); if (g) return { t: 'Pegar', x: g.x, z: g.z, y: g.h + .4 };
+  const m = Math.hypot(lastMv.x, lastMv.z), dx = m > .1 ? lastMv.x / m : Math.sin(S.aimAng), dz = m > .1 ? lastMv.z / m : Math.cos(S.aimAng), v = findVault(pred, dx, dz, S.obsList, climbReach(pred));
   if (v) return { t: 'Escalar', x: v.x1, z: v.z1, y: v.y1 + .6, key: 'Espaço', pad: 'B', touch: 'Rolar' };
   return null;
 }

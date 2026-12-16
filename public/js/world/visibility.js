@@ -32,8 +32,8 @@ function updateVis(dt, mine) {
       const dx = c.x - px, dz = c.z - pz, d = Math.hypot(dx, dz), ux = d > .01 ? -dz / d * .32 : 0, uz = d > .01 ? dx / d * .32 : 0, cy = c.y || 0;
       // olho de quem vê a 1,65 m; do alvo basta aparecer o alto da cabeça (de pé, agachado ou caído).
       // Antes as duas pontas ficavam a 1,3 m: um carro de 1,4 m escondia quem atirava por cima dele, bem na sua frente.
-      const th = c.flags & 512 ? .5 : c.flags & 32 ? 1.15 : 1.65, L = (x, z, h) => los(px, pz, x, z, S.obsList, py, cy, EYE, h);
-      const see = c.dead || d < 2.2 || (d < 42 && (L(c.x, c.z, th) || L(c.x, c.z, th * .7) || L(c.x + ux, c.z + uz, th) || L(c.x - ux, c.z - uz, th) || (mine && !c.dead && shotClear({ x: c.x, z: c.z, y: cy, down: c.flags & 512 }, { x: px, z: pz, y: py }, S.obsList))));   // corpo não some; quem tem linha de tiro até você também é visto
+      const th = c.flags & (512 | 262144) ? .5 : c.flags & 32 ? 1.15 : 1.65, L = (x, z, h) => los(px, pz, x, z, S.obsList, py, cy, EYE, h);
+      const see = c.dead || d < 2.2 || (d < 42 && (L(c.x, c.z, th) || L(c.x, c.z, th * .7) || L(c.x + ux, c.z + uz, th) || L(c.x - ux, c.z - uz, th) || (mine && !c.dead && shotClear({ x: c.x, z: c.z, y: cy, down: c.flags & (512 | 262144) }, { x: px, z: pz, y: py, prone: mine.flags & 262144, crouch: mine.flags & 32 }, S.obsList))));   // corpo não some; quem tem linha de tiro até você também é visto
       if (see) { c.seen = true; c.hideT = .2; } else if ((c.hideT -= .08) <= 0) c.seen = false;
     }
     // passos: quem anda escondido e perto o bastante para ouvir
@@ -48,6 +48,6 @@ function updateVis(dt, mine) {
   }
 }
 // c.tucked: dentro de um ambiente fechado cujo conteúdo está escondido (roofs.js)
-function applyVis() { for (const c of S.charMap.values()) { c.tucked = c.id !== S.myChar && tucked(c.x, c.z, c.y || 0); const v = c.seen !== false && !c.tucked; c.g.visible = v; if (!v) c.blob.visible = false; } }
+function applyVis() { for (const c of S.charMap.values()) { c.tucked = c.id !== S.myChar && tucked(c.x, c.z, c.y || 0); const v = c.seen !== false && !c.tucked && !(c.flags & 16384 && !c.dead);   /* 16384: dentro do carro */ c.g.visible = v; if (!v) c.blob.visible = false; } }
 
 export { updateFeet, updateVis, applyVis };

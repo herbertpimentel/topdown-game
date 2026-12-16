@@ -1,5 +1,10 @@
 // Utilitários dos testes: cria uma partida sem rede e um jogador falso que envia entradas.
 import { Game } from '../server/Game.js';
+import { objDefaults } from '../shared/props.js';
+import { setupInteract } from '../shared/interactables.js';
+
+// prop solto, como a fase criaria
+export const buildObs0 = o => setupInteract(objDefaults(o));
 
 export function makeGame(level) {
   const io = { emit() { }, to() { return this; } };

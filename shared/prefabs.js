@@ -13,6 +13,7 @@
 // room: { x, z, w, d, h } num composto = ambiente fechado: ganha telhado, que some para quem está dentro (public/js/world/roofs.js).
 import { rng } from './math.js';
 import { objDefaults, segments } from './props.js';
+import { VEHICLES } from './vehicle.js';
 
 const P = {};
 const def = (name, cat, o) => { P[name] = { cat, ...o }; };
@@ -39,6 +40,8 @@ def('seat', 'Móveis', { t: 'seat', w: .7, d: .7, h: .9 });
 def('barrel', 'Explosivos', { t: 'barrel', w: .68, d: .68, h: 1 });
 def('pump', 'Explosivos', { t: 'pump', w: 1.1, d: .8, h: 1.5 });
 def('car', 'Veículos', { t: 'car', w: 2, d: 4, h: 1.4 });
+// o nome do prefab é o do modelo, o do interagível e o da dirigibilidade (VEHICLES, em vehicle.js)
+for (const [n, w, d, h] of [['fusca', 2, 4, 1.4], ['kombi', 1.9, 4.3, 1.95], ['picape', 2, 4.6, 1.5], ['furgao', 2.1, 5, 2.3], ['caminhao_bau', 2.4, 7, 3], ['caminhao_carroceria', 2.4, 7, 2.4]]) def(n, 'Veículos', { t: 'car', w, d, h, model: n, use: n, hp: VEHICLES[n].hp });
 def('wreck', 'Veículos', { t: 'wreck', w: 2, d: 4, h: .9, fire: 1.1 });
 def('police_car', 'Veículos', { t: 'car', w: 2, d: 4, h: 1.4, model: 'car_police', loot: { porta_malas: 'policia' } });
 def('wreck_cold', 'Veículos', { t: 'wreck', w: 2, d: 4, h: .9, use: 'wreck' });   // fria: dá para vasculhar
@@ -46,7 +49,7 @@ def('container', 'Veículos', { t: 'container', w: 6, d: 2.4, h: 2.6 });
 def('dumpster', 'Rua', { t: 'dump', w: 1.8, d: 1, h: 1.3 });
 def('burn_bin', 'Rua', { t: 'dump', w: .7, d: .7, h: .9, fire: .5, burnBin: 1 });
 def('lamp', 'Rua', { t: 'lamp', w: .3, d: .3, h: 4.2, lamp: 1 });
-def('fence', 'Rua', { t: 'fence', w: 4, d: .4, h: 2.3 });
+def('fence', 'Rua', { t: 'fence', w: 4, d: .4, h: 2.3, seg: 4 });   // tomba em painéis de 4 m
 def('pillar', 'Estrutura', { t: 'pillar', w: .7, d: .7, h: 4 });
 def('wall', 'Estrutura', { t: 'wall', w: 4, d: .3, h: 3.2, seg: 2 });              // tijolo, quebra em pedaços de 2 m
 def('wall_concrete', 'Estrutura', { t: 'cwall', w: 4, d: .3, h: 3.2, seg: 2 });   // concreto, bem mais resistente
@@ -61,7 +64,7 @@ def('cache', 'Itens', { t: 'cache', w: 1, d: .7, h: .7 });
 def('tree', 'Rua', { t: 'tree', w: .7, d: .7, h: 4.5 });
 def('roadblock', 'Rua', { t: 'roadblock', w: 2.2, d: .45, h: 1 });
 /* ---------- decoração (sem colisão): só visual ---------- */
-for (const k of ['cone', 'work_light', 'bush', 'manhole', 'paper', 'sidewalk', 'awning', 'sign', 'neon', 'planter_box', 'bench', 'hydrant', 'trash_can', 'traffic_light', 'pole', 'road_sign', 'parasol', 'road', 'pavement'])
+for (const k of ['cone', 'work_light', 'bush', 'tall_grass', 'manhole', 'paper', 'sidewalk', 'awning', 'sign', 'neon', 'planter_box', 'bench', 'hydrant', 'trash_can', 'traffic_light', 'pole', 'road_sign', 'parasol', 'road', 'pavement'])
   def(k, 'Decoração', { ent: 'deco', k });
 /* ---------- entidades ---------- */
 def('infected', 'Personagens', { ent: 'inf' });     // opções: n (quantos), r (espalhamento)

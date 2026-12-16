@@ -20,6 +20,9 @@ export class World {
     this.obs = L.obs.map(o => setupInteract({ ...o }));         // props (obstáculos), com o estado do que abre
     this.pickups = new Map(L.pickups.map(p => [p.id, { ...p }])); // Collectables no chão
     this.chars = []; this.grenades = []; this.rockets = []; this.fires = []; this.delayed = [];
+    this.cars = [];                                                // carros que alguém já dirigiu (vão em todo snapshot)
+    this.loose = new Set();                                        // props no ar (arremessados, caindo): ver CarrySystem
+    this.moved = new Set();                                        // props que mudaram de lugar ou de mãos neste tick (vão no snapshot)
     this.events = [];                                              // eventos do tick, enviados no snapshot
     this.ids = { char: 1, proj: 1, fire: 1, prop: L.nextObs, pickup: L.nextPk };
     this.t = 0; this.kills = 0; this.flankN = 0;

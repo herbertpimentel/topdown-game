@@ -2,6 +2,7 @@
 import { W, D, ZONES } from '../config.js';
 import { PI, TAU, rng } from '../math.js';
 import { objDefaults, segments } from '../props.js';
+import { PREFABS } from '../prefabs.js';
 
 export function genWorld(seed) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a), coin = () => R0() < .5;
@@ -20,7 +21,7 @@ export function genWorld(seed) {
     add(gx - 1, z, 2, .2, 2.6, 'door', { open: false, hinge: -1 }); add(gx + 1, z, 2, .2, 2.6, 'door', { open: false, hinge: 1 });
   }
   const exit = { x: Math.round(R(-10, 10)), z: -75 };
-  const keep = [{ x: 0, z: 72, r: 8 }, { x: exit.x, z: exit.z, r: 4.5 }, ...doors.map(d => ({ x: d.x, z: d.z, r: 4 }))];
+  const keep = [{ x: 0, z: 72, r: 8 }, { x: 10, z: 74.5, r: 4 }, { x: exit.x, z: exit.z, r: 4.5 }, ...doors.map(d => ({ x: d.x, z: d.z, r: 4 }))];
   const place = (zi, w, d, fn, margin = 1.6) => {
     const Z = ZONES[zi];
     for (let k = 0; k < 80; k++) {
@@ -37,6 +38,8 @@ export function genWorld(seed) {
   const barrier = (w, d) => (x, z) => add(x, z, w, d, 1, 'barrier');
   const cooler = (x, z) => add(x, z, 2.2, 1.2, 2, 'cooler');
   const car = (w, d) => (x, z) => add(x, z, w, d, 1.4, 'car');
+  // um de cada veículo da rua, para testar
+  const ride = name => { const { w, d, h, hp } = PREFABS[name], t = coin(), W = t ? d : w, D = t ? w : d; place(2, W, D, (x, z) => add(x, z, W, D, h, 'car', { model: name, use: name, hp })); };
   const container = (w, d) => (x, z) => add(x, z, w, d, 2.6, 'container');
   const barrel = (x, z) => add(x, z, .68, .68, 1, 'barrel');
   const bar = zi => { const h = coin(), w = h ? 3 : .6, d = h ? .6 : 3; place(zi, w, d, barrier(w, d)); };
@@ -65,7 +68,7 @@ export function genWorld(seed) {
   for (let i = 0; i < 6; i++) { const h = coin(), w = h ? 7 : 1, d = h ? 1 : 7; place(1, w, d, shelf(w, d), 2.2); }
   for (let i = 0; i < 2; i++) place(1, 2.2, 1.2, cooler); for (let i = 0; i < 2; i++) place(1, 2.5, 2.2, crates); barrels(1);
   for (let i = 0; i < 6; i++) place(2, .9, .9, pillar, 3);
-  for (let i = 0; i < 5; i++) { const h = coin(), w = h ? 4 : 2, d = h ? 2 : 4; place(2, w, d, car(w, d)); }
+  ['caminhao_bau', 'caminhao_carroceria', 'furgao', 'kombi', 'picape', 'fusca'].forEach(ride); for (let i = 0; i < 2; i++) { const h = coin(), w = h ? 4 : 2, d = h ? 2 : 4; place(2, w, d, car(w, d)); }
   for (let i = 0; i < 3; i++) bar(2); barrels(2);
   for (let i = 0; i < 4; i++) { const h = coin(), w = h ? 6 : 2.4, d = h ? 2.4 : 6; place(3, w, d, container(w, d), 2.2); }
   for (let i = 0; i < 3; i++) place(3, 2.5, 2.2, crates); for (let i = 0; i < 3; i++) bar(3); barrels(3);
@@ -92,6 +95,11 @@ export function genWorld(seed) {
       for (let i = 0; i < n; i++) enemies.push({ x: c.x + R(-1.1, 1.1), z: c.z + R(-1.1, 1.1), hp: 55 + zi * 15, ang: R(0, TAU) });
     }
   });
+  // perto do início: o que carregar (banco e caixote), o que empurrar (caixote grande) e o que escalar (contêiner).
+  // Fica por último para não mudar o sorteio do resto da fase
+  add(2.6, 74.6, .7, .7, .9, 'seat'); add(-3, 73, 1.3, 1.3, 1, 'crate'); add(-7.5, 74, 2.5, 2.2, 1.6, 'crate'); add(10, 74.5, 6, 2.4, 2.6, 'container');
   const rooms = [{ x: (rx0 + rx1) / 2, z: (rz0 + rz1) / 2, w: rx1 - rx0, d: rz1 - rz0, y: 0, h: 3.2, k: 'loja' }];   // a sala com porta
-  return { seed, obs, rooms, doors, exit, pickups, enemies, neutrals, carpets, nextObs: oid, nextPk: pid };
+  pk('rock', 1.5, 77); pk('rock', -1.5, 77); pk('bottle', 2.7, 77.4); pk('bottle', -2.6, 77.4); pk('can', .5, 77.6); pk('can', -.5, 77.6); pk('knife', 4.2, 77); pk('bat', 5.8, 76.6); pk('pipe', -4.2, 77);
+  const decos = [[-14, 73.5, 5, 7], [-5, 63.4, 4, 2.4]].map(([x, z, w, d]) => ({ k: 'tall_grass', x, z, y: 0, w, d, a: 0 }));   // mato alto para testar esconderijo
+  return { seed, obs, decos, rooms, doors, exit, pickups, enemies, neutrals, carpets, nextObs: oid, nextPk: pid };
 }

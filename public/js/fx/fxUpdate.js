@@ -45,14 +45,14 @@ function updateFx(dt) {
     }
   }
   if (best && bd < 30) { fl.position.set(best.x, 2, best.z); fl.intensity = 8 + Math.random() * 5; } else fl.intensity = 0;
-  for (const g of S.gMap.values()) { g.t += dt; const p = g.m.position; g.ring.position.x = p.x; g.ring.position.z = p.z; g.ring.material.opacity = (.25 + .25 * Math.sin(g.t * (12 + g.t * 14))) * (p.y < 1 ? 1 : .4); if (p.y > .3 && Math.random() < .5) SM.emit(p.x, p.y, p.z, 0, 0, 0, .5, .1, .35, C.trail0, C.trail1, .35); }
+  for (const g of S.gMap.values()) { g.t += dt; const p = g.m.position; g.ring.position.x = p.x; g.ring.position.z = p.z; g.ring.material.opacity = (.25 + .25 * Math.sin(g.t * (12 + g.t * 14))) * (p.y < 1 ? 1 : .4); if (!g.thr && p.y > .3 && Math.random() < .5) SM.emit(p.x, p.y, p.z, 0, 0, 0, .5, .1, .35, C.trail0, C.trail1, .35); }
   for (const r of S.rMap.values()) { const p = r.m.position, a = r.m.rotation.y, dx = Math.sin(a), dz = Math.cos(a); for (let k = 0; k < 2; k++) SM.emit(p.x - dx * R(.3, .9), 1.2, p.z - dz * R(.3, .9), R(-.4, .4), R(-.1, .3), R(-.4, .4), R(1.6, 2.8), .35, R(1.6, 2.6), C.trail0, C.trail1, .55, 1.5, -.15); FX.emit(p.x - dx * .35, 1.2, p.z - dz * .35, -dx * 3, 0, -dz * 3, .08, .6, .25, C.fire0, C.fire1, 1); }
   for (const p of S.pickMap.values()) {
     if (p.toss) {
       const q = p.toss, k = Math.min(1, (q.t += dt) / .5); p.ring.visible = k >= 1; p.item.rotation.z = k < 1 ? q.r * (1 - k) : 0;
-      p.g.position.set(q.x + (p.x - q.x) * k, p.y, q.z + (p.z - q.z) * k); p.item.position.y = 1.1 * (1 - k) + Math.sin(k * Math.PI) * .7; p.item.rotation.y += dt * 7; if (k >= 1) p.toss = null; continue;
+      p.g.position.set(q.x + (p.x - q.x) * k, p.y, q.z + (p.z - q.z) * k); p.item.position.y = p.lift + 1.1 * (1 - k) + Math.sin(k * Math.PI) * .7; p.item.rotation.y += dt * 7; if (k >= 1) p.toss = null; continue;
     }
-    p.t += dt; p.ring.material.opacity = .35 + .3 * Math.sin(p.t * 4); p.item.position.y = .05 + .05 * Math.sin(p.t * 3); p.item.rotation.y += dt * .8; }
+    p.t += dt; p.ring.material.opacity = .35 + .3 * Math.sin(p.t * 4); p.item.position.y = p.lift + .05 + .05 * Math.sin(p.t * 3); p.item.rotation.y += dt * .8; }
   FX.update(dt); SM.update(dt);
 }
 // prévia da granada: arco pontilhado + área da explosão no ponto de queda

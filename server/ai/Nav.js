@@ -2,6 +2,7 @@
 // de fora do mapa custando muito mais. A grade é refeita quando um prop some, aparece ou uma porta muda.
 // Quem está no alto (sacada, mezanino) não usa a grade: só anda em linha reta no mesmo piso.
 import { blocksAt, groundAt } from '../../shared/physics.js';
+import { boxDist } from '../../shared/math.js';
 import { W as GW, D as GD } from '../../shared/config.js';
 
 const CELL = .5, R = .4, PAD = 12, MAX_NODES = 9000, PER_TICK = 5;
@@ -15,7 +16,7 @@ export class Nav {
 
   sync() {
     const W = this.W; if (this.sig !== null && W.t - this.tSync < .4 && W.t >= this.tSync) return; this.tSync = W.t;
-    let s = W.obs.length; for (const o of W.obs) s = (Math.imul(s, 31) + o.id * 2 + (o.open ? 1 : 0)) | 0; if (s === this.sig) return; this.sig = s; this.build();
+    let s = W.obs.length; for (const o of W.obs) s = (Math.imul(s, 31) + o.id * 2 + (o.open ? 1 : 0) + (o.held ? 5 : 0) + (o.yaw === undefined && !o.moved ? 0 : Math.round(o.x * 2) * 7 + Math.round(o.z * 2) * 13 + Math.round((o.yaw || 0) * 5) * 17)) | 0; if (s === this.sig) return; this.sig = s; this.build();
   }
   build() {
     const B = this.W.level.bounds || { x0: -GW / 2, x1: GW / 2, z0: -GD / 2, z1: GD / 2 }; this.builds++;
@@ -27,7 +28,7 @@ export class Nav {
       if (!blocksAt(o, 0)) continue; const v = o.t === 'door' ? 2 : 1;
       const a = Math.max(0, Math.ceil((o.x - o.w / 2 - R - this.x0) / CELL - .5)), b = Math.min(nx - 1, Math.floor((o.x + o.w / 2 + R - this.x0) / CELL - .5));
       const c = Math.max(0, Math.ceil((o.z - o.d / 2 - R - this.z0) / CELL - .5)), d = Math.min(nz - 1, Math.floor((o.z + o.d / 2 + R - this.z0) / CELL - .5));
-      for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const k = i + j * nx; if (g[k] !== 1) g[k] = v; }
+      for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { if (o.yaw !== undefined && boxDist(o, this.x0 + (i + .5) * CELL, this.z0 + (j + .5) * CELL) > R) continue; const k = i + j * nx; if (g[k] !== 1) g[k] = v; }
     }
   }
   at(x, z) { const i = Math.floor((x - this.x0) / CELL), j = Math.floor((z - this.z0) / CELL); return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? 3 : this.g[i + j * this.nx]; }

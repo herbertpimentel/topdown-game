@@ -3,6 +3,7 @@
 // Convenção: origem no centro da base, frente em +z, módulos compridos em x.
 import { P, B, X, N, BOX, SPH, HSPH, CYL, CONE } from './shapes.mjs';
 import people from './people.mjs';
+import vehicles from './vehicles.mjs';
 const PI = Math.PI, A = { ...people }, r2 = v => +v.toFixed(3);
 const add = (n, size, root, json = {}) => { A[n] = { root, json: { size, ...json } }; };
 const mod = (n, L, h, d, f, json = {}) => { for (const l of [].concat(L)) add(`${n}_${l}m`, [l, h, d], f(l), { module: l, ...json }); };
@@ -140,7 +141,7 @@ function car(name, { paint = 'cor1', roof = paint, hatch = 0, extra = [], colors
   const z1 = hatch ? -hatch : -.95, sideX = .93, kids = [], low = .3, belt = .86;
   const s = [X('preto', -.86, .86, .24, .36, -1.92, 1.92), X(paint, -.98, .98, .3, .84, 1.84, 1.98), X('preto', -.5, .5, .52, .7, 1.97, 1.99), X(paint, -.98, .98, .3, hatch ? .6 : .8, -1.98, -1.86), X('metal_escuro', -1, 1, .26, .4, 1.9, 2), X('metal_escuro', -1, 1, .26, .4, -2, -1.9),
     ...[-1, 1].flatMap(q => [X(paint, q > 0 ? .86 : -1, q > 0 ? 1 : -.86, .58, belt, .76, 1.86), X(paint, q > 0 ? .86 : -1, q > 0 ? 1 : -.86, low, .62, .76, .88), X(paint, q > 0 ? .86 : -1, q > 0 ? 1 : -.86, low, .62, 1.62, 1.86), X(paint, q > 0 ? .86 : -1, q > 0 ? 1 : -.86, .58, belt, -1.88, -.9), X(paint, q > 0 ? .86 : -1, q > 0 ? 1 : -.86, low, .62, -1.88, -1.62),
-      X('farol', q * .72 - .16, q * .72 + .16, .5, .64, 1.97, 2), X('lanterna', q * .78 - .14, q * .78 + .14, .5, .64, -2, -1.97), P(BOX, roof, q * .84, 1.11, .62, .07, .56, .07, -.45), B(roof, q * .86, belt, -.1, .06, .5, .08)]),
+      P(BOX, roof, q * .84, 1.11, .62, .07, .56, .07, -.45), B(roof, q * .86, belt, -.1, .06, .5, .08)]),
     X('preto', -.86, .86, .36, .84, .7, .76), X('preto', -.86, .86, .36, .84, -.98, -.92), X('metal_escuro', -.5, .5, .36, .68, .95, 1.6), X('tinta', -.3, .3, .68, .74, 1.05, 1.5), X('couro', -.6, -.1, .36, .6, -1.7, -1.25), X('preto', .15, .6, .36, .52, -1.75, -1.3),
     ...[-.42, .42].flatMap(x => [X('estofado', x - .3, x + .3, .36, .62, -.1, .42), X('estofado', x - .3, x + .3, .62, 1.12, -.16, -.04)]), X('estofado', -.75, .75, .36, .62, -.8, -.4), X('estofado', -.75, .75, .62, 1.08, -.9, -.78),
     X(roof, -.86, .86, 1.36, 1.42, z1 + .22, .5), ...extra];
@@ -151,6 +152,7 @@ function car(name, { paint = 'cor1', roof = paint, hatch = 0, extra = [], colors
   kids.push(N('vidro_frente', [0, 0, 0], [P(BOX, 'vidro', 0, 1.11, .62, 1.6, .56, .03, -.45)]));
   if (hatch > 1.5) for (const [n, q] of [['vidro_le', 1], ['vidro_ld', -1]]) kids.push(N(n, [q * .87, 0, 0], [X('vidro', -.012, .012, .9, 1.34, z1 + .12, -1.06)]));
   for (const [lado, q] of [['e', 1], ['d', -1]]) {
+    kids.push(N(`farol_${lado}`, [q * .72, .57, 1.985], [X('farol', -.16, .16, -.07, .07, -.015, .015)]), N(`lanterna_${lado}`, [q * .78, .57, -1.985], [X('lanterna', -.14, .14, -.07, .07, -.015, .015)]));   // peças soltas: acendem e quebram
     for (const [pos, zf, L] of [['f', .74, .8], ['t', -.08, .82]]) kids.push(N(`porta_${pos}${lado}`, [q * sideX, 0, zf], [X(paint, q > 0 ? -.05 : -.07, q > 0 ? .07 : .05, low + .03, belt, -L, 0), X('metal_claro', q > 0 ? .07 : -.1, q > 0 ? .1 : -.07, .7, .74, -L + .08, -L + .26), X(roof, q > 0 ? -.09 : .04, q > 0 ? -.04 : .09, belt, 1.35, -L, -L + .05)],
       [N(`vidro_${pos}${lado}`, [0, 0, 0], [X('vidro', q * -.065 - .012, q * -.065 + .012, .88, 1.33, -L + .05, pos === 'f' ? -.2 : -.05)])]));
     for (const [pos, z] of [['f', 1.25], ['t', -1.25]]) kids.push(N(`roda_${pos}${lado}`, [q * .86, .34, z], [wheelX('borracha', 0, 0, 0, .34, .24), wheelX('metal_claro', q * .04, 0, 0, .18, .2)]));
@@ -163,6 +165,7 @@ const PAINT = ['#b8352a', '#2f6fb8', '#e6e2d8', '#3a3f47', '#3f7f54', '#8a8f96']
 car('car_sedan', { colors: PAINT }); car('car_taxi', { paint: 'amarelo', extra: [X('preto', -.28, .28, 1.42, 1.46, -.2, .04), X('farol', -.24, .24, 1.46, 1.6, -.16, 0)] });
 car('car_police', { paint: 'branco', roof: 'preto', extra: [X('preto', -.5, .5, 1.42, 1.47, -.16, .08), X('sirene_azul', -.48, -.06, 1.47, 1.58, -.12, .04), X('lanterna', .06, .48, 1.47, 1.58, -.12, .04)] });
 car('car_hatchback', { hatch: 1.45, colors: PAINT }); car('car_stationwagon', { hatch: 1.8, colors: PAINT });
+vehicles(add);
 mod('veiculos/onibus', [1, 2], 2.8, .3, l => [X('amarelo', -l / 2, l / 2, .25, 1.25, -.15, .15), X('preto', -l / 2, l / 2, 0, .25, -.11, .11), X('preto', -l / 2, l / 2, .95, 1.02, -.16, .16), X('amarelo', -l / 2, l / 2, 2.2, 2.8, -.15, .15), X('vidro', -l / 2, l / 2, 1.25, 2.2, -.03, .03), ...[-l / 2, l / 2].map((x, i) => X('amarelo', i ? x - .08 : x, i ? x : x + .08, 1.25, 2.2, -.14, .14))]);
 
 /* ================= armas: origem no punho, cano para +z ================= */
@@ -174,6 +177,10 @@ const long = (m, e, { mag = 1, scope = 0, fat = .02 } = {}) => [X(m, -.025, .025
 gun('rifle', .8, e => long('oliva', e)); gun('shotgun', .75, e => long('madeira', e, { mag: 0, fat: .026 })); gun('sniper', 1.05, e => long('oliva_escuro', e, { scope: 1, fat: .016 })); gun('ally', .75, e => long('madeira', e)); gun('enemy', .75, e => long('metal', e));
 gun('lmg', .95, e => [...long('metal', e, { mag: 0, fat: .026 }), X('oliva', -.09, .02, -.16, 0, .16, .32), ...[-1, 1].map(q => B('preto', q * .05, -.12, e * .85, .015, .16, .015, 0, 0, q * .5))]);
 gun('rpg', 1, e => [P(CYL, 'oliva', 0, .06, (e - .12) / 2, .05, e + .12, .05, PI / 2), P(CYL, 'oliva_escuro', 0, .06, e - .05, .07, .1, .07, PI / 2), X('preto', -.018, .018, -.11, .02, .06, .11), X('metal', -.015, .015, .1, .17, .2, .26)], { y: .06 });
+// armas brancas: origem na mão, ponta para +z
+add('armas/knife', [.06, .09, .4], [X('preto', -.016, .016, -.022, .022, -.1, .05), X('metal', -.03, .03, -.018, .018, .05, .065), X('metal_claro', -.006, .006, -.026, .022, .065, .25), X('metal_claro', -.005, .005, -.008, .022, .25, .3)]);
+add('armas/bat', [.1, .1, .95], [P(CYL, 'preto', 0, 0, .03, .022, .24, .022, PI / 2), P(CYL, 'madeira', 0, 0, .29, .03, .28, .03, PI / 2), P(CYL, 'madeira', 0, 0, .6, .046, .36, .046, PI / 2), P(CYL, 'preto', 0, 0, -.1, .032, .03, .032, PI / 2)]);
+add('armas/pipe', [.12, .12, .85], [P(CYL, 'metal', 0, 0, .28, .024, .76, .024, PI / 2), P(CYL, 'metal_escuro', 0, 0, .64, .042, .1, .042, PI / 2), P(CYL, 'metal_escuro', 0, 0, -.08, .032, .05, .032, PI / 2)]);
 add('armas/granada', [.16, .26, .16], [P(SPH, 'oliva_escuro', 0, .11, 0, .08, .1, .08), cyl('metal', 0, .2, 0, .03, .04), X('metal_claro', .01, .04, .12, .24, -.012, .012)]);
 add('armas/foguete', [.13, .13, .55], [P(CYL, 'oliva', 0, 0, -.04, .06, .4, .06, PI / 2), P(CONE, 'vermelho', 0, 0, .22, .065, .14, .065, PI / 2), X('metal', -.11, .11, -.008, .008, -.27, -.17), X('metal', -.008, .008, -.11, .11, -.27, -.17)], { sockets: { chama: { pos: [0, 0, -.3] } } });
 add('itens/ammo', [.45, .3, .3], [X('oliva', -.22, .22, 0, .24, -.15, .15), X('oliva_escuro', -.23, .23, .24, .3, -.155, .155), X('amarelo', -.12, .12, .08, .16, .15, .155)]);

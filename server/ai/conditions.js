@@ -12,7 +12,7 @@ const foe = m => m.enemy, human = m => m.enemy && !m.enemy.inf ? m.enemy : null,
 const mates = m => m.squad ? m.squad.members.filter(o => o !== m && o.state !== STATE.DOWN) : [];
 
 /* ---------- sinais: valem durante um pensamento, logo depois do acontecimento ---------- */
-for (const s of ['INIMIGO_NOVO', 'INIMIGO_SUMIU', 'SOM_PERCEBIDO', 'CORPO_VISTO', 'RELATO_RECEBIDO', 'FERIDO', 'ALERTADO', 'COLEGA_CAIU', 'RESERVA_LIVRE', 'RESERVA_EXPIRADA', 'ENCONTRO_ATIVADO', 'SEM_CAMINHO', 'ORDEM_NOVA']) S(s);
+for (const s of ['INIMIGO_NOVO', 'INIMIGO_SUMIU', 'SOM_PERCEBIDO', 'LUZ_PERCEBIDA', 'CORPO_VISTO', 'RELATO_RECEBIDO', 'FERIDO', 'ALERTADO', 'COLEGA_CAIU', 'RESERVA_LIVRE', 'RESERVA_EXPIRADA', 'ENCONTRO_ATIVADO', 'SEM_CAMINHO', 'ORDEM_NOVA']) S(s);
 
 /* ---------- inimigo ---------- */
 C('TEM_INIMIGO', m => !!foe(m));
@@ -38,7 +38,7 @@ C('SUPRIMIDO', m => m.npc.ai.sup > 0);
 C('VIDA_BAIXA', m => m.npc.hp < m.npc.max * .45);
 C('DERRUBADO', m => m.npc.knock > 0);
 C('NO_ALTO', m => (m.npc.y || 0) > .6);
-C('GRANADA_PERTO', m => m.W.grenades.some(g => m.npc.isHostileTo(g.src) && dist(m, g) < GR + .8));
+C('GRANADA_PERTO', m => m.W.grenades.some(g => !g.rock && m.npc.isHostileTo(g.src) && dist(m, g) < GR + .8));
 C('PODE_GRANADA', m => {
   const e = human(m); if (!e || (m.npc.y || 0) > .6 || m.now < (m.tGrenade ??= m.now + m.rand(5, 10))) return false; const d = dist(m, e); if (d < 6 || d > 13) return false;
   if (!(e.visible ? covered(e.ch) : m.now - e.t > 1.2 && m.now - e.t < 7)) return false;

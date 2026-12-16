@@ -13,5 +13,7 @@ S.myId = 0; S.myChar = 0; S.roster = []; let nameEls = new Map();
 function wAdd(m) { S.world.add(m); return m; }
 function cube(x, y, z, w, h, d, c, o, list) { const m = new THREE.Mesh(geoBox, mat(c, o)); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; wAdd(m); if (list) list.push(m); return m; }
 function flat(x, z, w, d, m, y) { const p = new THREE.Mesh(planeGeo, m); p.scale.set(w, d, 1); p.rotation.x = -PI / 2; p.position.set(x, y, z); p.receiveShadow = true; return wAdd(p); }
+// altura do piso decorativo (calçada, praça, rua) em volta de um ponto: ele não tem colisão, então o servidor não a conhece
+const floorAt = (x, z, r = 0) => { let y = 0; for (const f of S.floors || []) if (f.y > y && Math.abs(x - f.x) < f.w / 2 + r && Math.abs(z - f.z) < f.d / 2 + r) y = f.y; return y; };
 
-export { nameEls, wAdd, cube, flat };
+export { nameEls, wAdd, cube, flat, floorAt };

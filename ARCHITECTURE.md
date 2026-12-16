@@ -20,6 +20,10 @@ tests/    testes de simulação sem rede (npm test)
 | `props.js` | **tipos de prop descritos por componentes** (ver abaixo) |
 | `physics.js` | colisão, chão e escadas, linha de visão, linha de tiro e cobertura |
 | `movement.js` | movimento do jogador (inércia, corrida, rolar, escalar, deslizar), igual no servidor e no cliente |
+| `vehicle.js` | direção dos carros, igual no servidor e no cliente: dois eixos com curva de pneu, transferência de carga, freio de mão e batida com impulso. O ajuste comum fica em `DRIVE` e o de cada modelo em `VEHICLES` (massa, potência, curva, vida). `shove` calcula o arremesso de objetos soltos |
+| `stealth.js` | esconder-se e chamar atenção: claridade do lugar, mato alto, lanterna e o que dá para arremessar |
+| `melee.js` | corpo a corpo e coleta: dados dos golpes, do abate e do gesto de pegar; `findPickup` diz qual item está ao alcance, igual no servidor e no cliente |
+| `carry.js` | carregar e empurrar, igual no servidor e no cliente: peso (volume x `density`), o que dá para pegar, onde cabe, um passo de empurrão |
 | `items.js` | itens coletáveis e tabelas de saque |
 | `prefabs.js` | **prefabs**: peças reutilizáveis para montar fases (simples e compostos) |
 | `levels/` | fases: `galpao.js` (gerada pela seed) e `cidade.js` (só dados com prefabs) |
@@ -59,7 +63,7 @@ A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD)
 
 **Paredes** (`world/walls.js`): a fase usa grade de 1 m e `segments` (`shared/props.js`) corta em pedaços de 2 m e 1 m. O cliente escolhe quina, T, cruz ou ponta pelos vizinhos; quando um pedaço cai, o vizinho ganha a ponta quebrada.
 
-**Balística e altura do tiro** (`CombatSystem.cast`, `public/js/input/aim.js`): a bala tem trajetória em três dimensões, do cano até o ponto mirado. O cursor escolhe a altura: em cima de alguém, vai na parte do corpo sob o cursor; em cima de um prop, naquele ponto. `Z` (mira baixa) e `X` (mira alta) fixam pernas ou cabeça em qualquer lugar; gamepad e toque alternam com um botão. O cliente manda `h` (altura no corpo, sempre como se o alvo estivesse de pé; o servidor ajusta para agachado) e `ph`/`pd` (altura e distância de um ponto do cenário). Tiro alto demais passa por cima, tiro baixo bate no chão (`'floor'`), e um caixote baixo protege as pernas mas não o peito.
+**Balística e altura do tiro** (`CombatSystem.cast`, `public/js/input/aim.js`): a bala tem trajetória em três dimensões, do cano até o ponto mirado. O cursor escolhe a altura: em cima de alguém, vai na parte do corpo sob o cursor; em cima de um prop, naquele ponto. No gamepad e no toque, que não têm cursor, o tiro sai na altura do peito. O cliente manda `h` (altura no corpo, sempre como se o alvo estivesse de pé; o servidor ajusta para agachado) e `ph`/`pd` (altura e distância de um ponto do cenário). Tiro alto demais passa por cima, tiro baixo bate no chão (`'floor'`), e um caixote baixo protege as pernas mas não o peito.
 
 **Ferimentos** (`shared/wounds.js` + `DamageSystem`): a altura do acerto vira região (perna, barriga, peito ou cabeça), cada uma com multiplicador de dano. Policiais (`skin 0`) têm colete (`c.vest`), que segura quase todo tiro no peito até ceder: só faísca e estalo metálico. Atiradores usam capacete (`c.helmet`): o primeiro tiro na cabeça arranca o capacete (evento `hm`) e atordoa, o seguinte mata. Perna atingida faz mancar (`c.leg`: mais lento, sem correr; kit médico cura). Com a vida zerada, atiradores, aliados, civis e jogadores podem **cair feridos** (`c.down`) em vez de morrer: sangram até morrer, atiradores continuam atirando de costas no chão (agenda `LutarCaido`), civis rastejam para longe de quem atirou (`CivilianBrain.crawl`), e qualquer um do time pode levantar o ferido com E (`revive` em `InteractionSystem`). Escopeta de perto (`KNOCK`: 4 ou mais chumbos a até 3,4 m) arremessa; quem sobrevive, por causa do colete, fica caído uns 3 s e levanta (evento `up`). Empurrado contra a parede, o personagem cambaleia (`c.stag`, evento `wl`). Balas também acertam civis no caminho.
 
@@ -73,11 +77,27 @@ A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD)
 
 **Desmembramento** (`SEVER` em `shared/wounds.js`, `DamageSystem.sever`, `public/js/characters/gore.js`): cada membro acumula dano próprio; passou do limite (ou tiro de escopeta de perto, ou explosão), é arrancado. `c.gone` guarda os membros perdidos (bits na ordem de `LIMBS`) e vai no snapshot; o evento `gb` dispara o visual: a peça voa, o toco esguicha. Infectado sem perna rasteja; atirador sem braço larga a arma e foge. Jogadores, aliados e civis só perdem membros ao morrer.
 
-**Mancar** (`limpPose` em `avatar.js`): passada própria, com tempo quebrado (rápido sobre a perna ferida, demorado sobre a boa), perna dura arrastada por fora, tronco tombando para o lado ferido e a mão de apoio na coxa quando não está atirando.
+**Passada** (`footPath` e `solveLeg` em `avatar.js`): cada pé segue uma trajetória no espaço do personagem (apoio parado no chão, calcanhar subindo, balanço com o joelho dobrado, pouso) e a perna sai por IK, com quadril, joelho e tornozelo. A fase avança pela distância percorrida e o apoio anda na velocidade do corpo, então o pé não escorrega. `runK` mistura andar e correr (passo maior, menos tempo de apoio, fase de voo, calcanhar alto), `crouch` abaixa o quadril com os pés no chão e `mv` mistura com a pose parada. Deslize, pulo e escalada são poses próprias por cima. A inclinação do corpo entra por `lean`/`tilt`, dentro da pose, para não tirar os pés do chão.
+
+**Mancar** (parâmetros da perna ferida em `poseAvatar`): apoio curto na perna ferida, pé baixo e aberto para fora no balanço; a perna boa pousa logo e segura o peso por mais tempo. O tronco tomba para o lado ferido e a mão de apoio vai à coxa quando não está atirando.
+
+**Armas nas mãos** (`weaponPose.js`): `HOLD` tem, por arma, onde ela fica, onde as mãos pegam, como corre, recarrega e é sacada. `gunState` calcula os pesos (corrida, recarga, saque, coice, descanso) e `poseGun` posiciona a arma; as mãos vão até ela por IK. O coice é uma mola amortecida (`kickGun`). Os passos da recarga seguem os tempos de `reloadSfx`. Mudou `g`? Ajuste `cano` em `shared/weapons.js`; `modelos.test` confere.
+
+**No chão** (`lying.js`): `pronePose` é o rastejar de propósito (cotovelos e joelhos alternando, arma pronta), `downPose` o jogador ferido (de costas, empurrando com a perna boa) e `crawlPose` o civil ou infectado ferido. `prone` vem da entrada `pr` (junto com `c`) e vai na flag 262144; `low(c)` em `shared/wounds.js` vale para os dois tipos de corpo baixo. `me[31]` diz ao jogador quanto ele foi notado (`spotted`, em `Senses.js`).
 
 **Decalques moldados** (`public/js/fx/project.js`): sangue e furos são projetados nas malhas dentro de uma caixa e recortados por ela, então dobram nas quinas, sobem na calçada e acabam na beira da superfície. Malha com `userData.mark` (a própria marca) ou `userData.void` (janela sem vidro) não recebe mancha.
 
 **Veículos** (`public/js/world/vehicles.js`): as peças vêm separadas no modelo (`vidro_*`, `roda_*` e as partes do JSON). Vidro lateral estoura no primeiro tiro; o para-brisa trinca e cai no segundo. Pneu atingido fura e o carro arria naquele canto. Explosão e golpe também quebram. É visual e local: quem entra depois vê o carro inteiro.
+
+**Derrubados** (`public/js/world/knocked.js`): prop com `falls` em `props.js` (poste, árvore, cerca, prateleira) tomba ao ser destruído, na direção da pancada, e para no que estiver no caminho; poste caindo machuca (`DamageSystem.fall`). Enfeites da lista `KNOCK` (cone, lixeira, banco, hidrante...) são corpos rígidos só do cliente. Caixotes e tambores são props de verdade: o servidor os arremessa com `CarrySystem.fling`, e o cliente já mostra o voo até a confirmação.
+
+**Veículo novo**: modelo em `assets-src/veiculos/<nome>`, e o mesmo nome em `VEHICLES` (`vehicle.js`), no prefab e em `INTERACTABLES`. `tests/modelos.test.mjs` confere os quatro.
+
+**Gestos** (`public/js/characters/action.js`): golpes, abate, pegar do chão e mão na porta são listas de quadros-chave aplicadas por cima da pose normal. Cada quadro diz onde vão as mãos, o peito e o pé; braços e pernas saem por IK, e os pés continuam no chão. O servidor decide tudo e manda só o evento (`ml`, `tk`, `pu`, `hd`); `c.busy` prende o jogador no abate e na coleta, e o cliente prevê isso em `stepPlayer`.
+
+**Objetos soltos** (`shared/carry.js`, `CarrySystem`, `public/js/world/movables.js`): `density` em `PROPS` torna o tipo empurrável e `carry` deixa pegar com E. `prop.held` é o id de quem carrega, ou -1 no ar; nos dois casos o prop não bloqueia nada. Empurrar acontece dentro de `stepPlayer`, que muda a posição do prop: o cliente prevê, e a cada snapshot volta à posição do servidor e refaz as entradas pendentes. Só o que se mexeu vai na rede (`mv`). Peça com `sid` (roteiro) nunca sai do lugar. No cliente o prop ganha um grupo próprio (`o.rig`) na primeira vez em que se mexe.
+
+**Peso na animação** (`public/js/characters/load.js`, `poseAvatar`): o peso da física (`carryW`, `pushW`, de 0 a 1) entra na pose. Carregando: abaixa para pegar e pousar, demora mais com peso, leva o pesado baixo e inclinado para trás, com passo curto e balanço, e o objeto se atrasa no giro. Empurrando: quanto mais pesado, mais o corpo deita sobre o objeto, com os pés atrás; se ele não anda, treme de esforço. As mãos vão por IK ao lugar real do objeto. É só visual.
 
 **Oclusão** (`public/js/world/occlusion.js`): raios da câmera até seis pontos do corpo, contra a malha de cada peça (prédio, toldo, parede). A peça só fica translúcida quando tapa mesmo o jogador.
 
@@ -115,7 +135,9 @@ systems/                 regras do jogo (cada uma num lugar)
   DamageSystem.js        ferir, queimar, morrer; dano por material em props e destruição
   ExplosionSystem.js     explosões, granadas e foguetes
   FireSystem.js          fogo que fere, espalha e esquenta tambores
-  InteractionSystem.js   Interactables (tecla E): abate silencioso, recrutar, baú, porta
+  InteractionSystem.js   Interactables (tecla E): abate silencioso, recrutar, pegar item, baú, porta
+  VehicleSystem.js       carros: entrar, sair, bater, atropelar, rodar sem motorista
+  CarrySystem.js         objetos soltos: pegar, soltar, arremessar, cair, bater
   LootSystem.js          Collectables: itens no chão e o efeito de cada um
   AwarenessSystem.js     sons do mundo (tiro, passo, porta, grito), que os NPCs ouvem
 net/Protocol.js          formato compacto da rede (init e snapshots)

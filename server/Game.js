@@ -8,6 +8,7 @@
 import { rand, PI, TAU } from '../shared/math.js';
 import { GMAX, MAX_PLAYERS } from '../shared/config.js';
 import { WD, npcWeapon } from '../shared/weapons.js';
+import { ROCK, THROWS } from '../shared/stealth.js';
 import { VEST, LIMP, DOWN } from '../shared/wounds.js';
 import { stepPlayer } from '../shared/movement.js';
 import { collide, vstep, move } from '../shared/physics.js';
@@ -21,6 +22,8 @@ import { ExplosionSystem } from './systems/ExplosionSystem.js';
 import { FireSystem } from './systems/FireSystem.js';
 import { InteractionSystem } from './systems/InteractionSystem.js';
 import { LootSystem } from './systems/LootSystem.js';
+import { VehicleSystem } from './systems/VehicleSystem.js';
+import { CarrySystem } from './systems/CarrySystem.js';
 import { AwarenessSystem } from './systems/AwarenessSystem.js';
 import { DirectorSystem } from './systems/DirectorSystem.js';
 import { AiSystem, NpcBrain } from './ai/index.js';
@@ -32,7 +35,7 @@ export class Game {
   constructor(io) {
     this.io = io; this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.levelName = process.env.LEVEL || 'cidade';
     this.combat = new CombatSystem(this); this.damage = new DamageSystem(this); this.explosions = new ExplosionSystem(this);
-    this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.awareness = new AwarenessSystem(this); this.director = new DirectorSystem(this);
+    this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.vehicles = new VehicleSystem(this); this.carry = new CarrySystem(this); this.awareness = new AwarenessSystem(this); this.director = new DirectorSystem(this);
     this.brains = { gunman: new NpcBrain(this, 'militia'), infected: new NpcBrain(this, 'infected'), ally: new AllyBrain(this), civilian: new CivilianBrain(this) };
     this.modes = createModes(this); this.emptyT = 0;
     this.reset();
@@ -86,6 +89,8 @@ export class Game {
   }
   leave(p) {
     this.players.delete(p.id); this.mode.left(p);
+    if (p.char?.car) this.vehicles.release(p.char.car);
+    if (p.char?.carry) this.carry.release(p.char);
     if (p.char) { this.world.removeChar(p.char); this.world.emit('rm', p.char.id); }
     for (const c of this.world.chars) if (c.owner === p.id) c.owner = 0;
     this.io.emit('roster', roster(this.players)); this.toastAll(`${p.name} saiu`);
@@ -133,7 +138,10 @@ export class Game {
     }
     if (a.k === 'tp' && process.env.DEV && p.char) { p.char.x = +a.x; p.char.z = +a.z; p.char.y = +a.y || 0; return; }
     if (this.state !== 'play' || !p.alive) return;
-    const c = p.char; if (c.down && a.k !== 'rl' && a.k !== 'sw') return;   // caído: só atira, recarrega e troca de arma
+    const c = p.char; if (c.car) { if (a.k === 'it') this.vehicles.exit(p); return; }   // dirigindo: só desce
+    if (c.carry) { if (a.k === 'it') this.carry.put(p); else if (a.k === 'kk') this.combat.melee(p, true); return; }   // mãos ocupadas: solta ou chuta (o clique arremessa)
+    if (c.busy > 0) return;   // no meio de um abate ou pegando algo do chão
+    if (c.down && a.k !== 'rl' && a.k !== 'sw') return;   // caído: só atira, recarrega e troca de arma
     switch (a.k) {
       case 'rl': p.inventory.startReload(); break;
       case 'sw': p.inventory.select(a.i); break;
@@ -141,6 +149,11 @@ export class Game {
         if (p.gren <= 0 || p.grenCd > 0) return; p.gren--; p.grenCd = .5;
         let dx = (+a.x || 0) - c.x, dz = (+a.z || 0) - c.z; const d = Math.hypot(dx, dz) || 1, k = Math.min(GMAX, Math.max(1.5, d)) / d;
         c.ang = Math.atan2(dx, dz); this.explosions.throwGrenade(c, c.x + dx * k, c.z + dz * k); break;
+      }
+      case 'rk': {   // pedra, garrafa ou lata (t): só barulho, para atrair ou desviar a atenção
+        const T = THROWS[a.t | 0]; if (!T || p[T.bag] <= 0 || p.grenCd > 0) return; p[T.bag]--; p.grenCd = ROCK.cd;
+        const dx = (+a.x || 0) - c.x, dz = (+a.z || 0) - c.z, d = Math.hypot(dx, dz) || 1, k = Math.min(GMAX, Math.max(1.5, d)) / d;
+        c.ang = Math.atan2(dx, dz); this.explosions.throwRock(c, c.x + dx * k, c.z + dz * k, a.t | 0); break;
       }
       case 'it': this.interaction.interact(p); break;
       case 'ml': case 'kk': this.combat.melee(p, a.k === 'kk'); break;
@@ -157,6 +170,7 @@ export class Game {
     this.mode.update(dt);
     this.ai.update(dt);
     this.updateCharacters(dt);
+    this.vehicles.update(dt); this.carry.update(dt);
     this.separate();
     W.updateDelayed(dt); this.fire.update(dt); this.explosions.update(dt);
     sendSnapshots(this);
@@ -167,16 +181,20 @@ export class Game {
     for (const inp of p.inputs) {
       p.seq = inp.s; p.firing = inp.f; p.aim = inp.a; c.aimH = inp.h; c.aimP = inp.ph !== undefined && inp.pd !== undefined ? { h: inp.ph, d: inp.pd } : null;
       if (c.dead || this.state !== 'play') continue;
-      const d = Math.min(inp.dt, p.bank); p.bank -= d; if (d <= 0) continue;
-      c.slow = inv.def.slow || 1; stepPlayer(c, inp, d, W.obs); c.ang = inp.a;   // caído e mancando: stepPlayer lê c.down e c.leg
+      c.lamp = !!inp.l && !c.car; const d = Math.min(inp.dt, p.bank); p.bank -= d; if (d <= 0) continue;
+      if (c.car) { p.firing = false; this.vehicles.drive(c, inp, d); continue; }
+      c.slow = inv.def.slow || 1; stepPlayer(c, inp, d, W.obs, W.chars); if (!(c.lift > 0 || c.busy > 0)) c.ang = inp.a; if (c.pushed) this.carry.pushed(c, c.pushed);   // caído e mancando: stepPlayer lê c.down e c.leg
     }
     p.inputs.length = 0;
     if (c.dead) { p.respawn -= dt; if (p.respawn <= 0 && this.state === 'play') this.respawn(p); return; }
     if (this.state !== 'play') return;
     c.cd -= dt; p.grenCd -= dt; p.melCd -= dt;
     if (this.wounds(c, dt)) return;
+    // carregando: o clique arremessa, e a arma só volta a atirar depois de soltar o botão
+    if (c.carry) { if (!p.firing) p.throwReady = true; else if (p.throwReady && !c.down && !(c.lift > 0)) { p.throwReady = false; this.carry.throw(p); } p.fireLock = p.firing; c.cd = Math.max(c.cd, 0); return this.recover(p, dt); }
+    p.throwReady = false; if (!p.firing) p.fireLock = false; else if (p.fireLock) p.firing = false;
     if (inv.reloadT > 0) inv.update(dt);
-    else if (p.firing && !(c.roll > 0) && !c.vault && !(inv.def.semi && p.semiLock)) {
+    else if (p.firing && !(c.roll > 0) && !c.vault && !(c.busy > 0) && !(inv.def.semi && p.semiLock)) {
       // automática: atira enquanto segura; semiautomática (pistola, escopeta, precisão): um tiro por clique
       const w = inv.current, wd = inv.def;
       while (c.cd <= 0) { if (w.mag > 0) { this.combat.fire(c, wd, w.id); w.mag--; c.cd += wd.rate; if (wd.semi) { p.semiLock = true; break; } } else { inv.startReload(); break; } }
@@ -184,8 +202,12 @@ export class Game {
     if (!p.firing) p.semiLock = false;
     if (c.bloom) c.bloom = Math.max(0, c.bloom - dt * (p.firing ? .05 : .4));   // a dispersão volta ao soltar o gatilho
     if (!p.firing || inv.reloadT > 0) c.cd = Math.max(c.cd, 0);
+    this.recover(p, dt);
+  }
+  // o que acontece com ou sem arma na mão: vida que volta, itens do chão e a saída
+  recover(p, dt) {
+    const c = p.char, W = this.world;
     p.regenT -= dt; if (p.regenT <= 0 && c.hp < 100 && !c.down) c.hp = Math.min(100, c.hp + 3 * dt);   // vida volta devagar fora de combate
-    this.loot.update(p);
     if (Math.hypot(c.x - W.exit.x, c.z - W.exit.z) < 2) this.mode.atExit(p);
   }
   updateCharacters(dt) {
@@ -224,9 +246,9 @@ export class Game {
   separate() {
     const C = this.world.chars;
     for (let i = 0; i < C.length; i++) {
-      const a = C[i]; if (a.dead) continue;
+      const a = C[i]; if (a.dead || a.car) continue;
       for (let j = i + 1; j < C.length; j++) {
-        const b = C[j]; if (b.dead) continue;
+        const b = C[j]; if (b.dead || b.car || a.grabbed === b || b.grabbed === a) continue;
         const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = a.r + b.r;
         if (d > 0 && d < m) { const k = (m - d) / d / 2; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; }
       }

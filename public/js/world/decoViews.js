@@ -6,6 +6,7 @@ import { R } from '../core/util.js';
 import { planeGeo, GRAD } from '../render/materials.js';
 import { wAdd } from './worldState.js';
 import { put, row, grid, any } from './place.js';
+import { buildGrass } from './grass.js';
 import { attachSockets } from './sockets.js';
 import { has, nodeOf, sizeOf } from '../assets/library.js';
 
@@ -26,7 +27,8 @@ const FLOOR = { sidewalk: ['rua/calcada', .16], pavement: ['rua/piso', .03], roa
 function buildDeco(D) {
   const { k, x, z, y = 0, a = 0 } = D, w = D.w || 1, d = D.d || 1;
   if (ONE[k]) { const g = put(any(ONE[k], Math.random()), x, y, z, k === 'bush' ? R(0, TAU) : a); if (g && D.s) g.scale.setScalar(D.s); attachSockets(g); }
-  else if (FLOOR[k]) grid(FLOOR[k][0], x, y, z, w, FLOOR[k][1], d, null);
+  else if (FLOOR[k]) { (S.floors ||= []).push({ x, z, w, d, y: y + FLOOR[k][1] }); grid(FLOOR[k][0], x, y, z, w, FLOOR[k][1], d, null); }   // S.floors: altura do chão para os rastros de pneu
+  else if (k === 'tall_grass') buildGrass(D);
   else if (k === 'paper') for (let i = 0; i < (D.s || 3); i++) put('rua/papel', x + R(-1.5, 1.5), y + .01, z + R(-1.5, 1.5), R(0, TAU));
   else if (k === 'awning') { const hz = Math.abs(Math.cos(a)) > .5; row('rua/toldo', x, (y || 2.7) - .8, z, hz ? w : d, 1, hz ? d : w, null, { yaw: a, tint: D.c ? { cor1: D.c } : null }); }
   else if (k === 'sign') {

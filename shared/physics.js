@@ -1,14 +1,17 @@
 // Física do mundo: colisão com props, chão (escadas, mezaninos, caixotes), linha de visão e linha de tiro.
 // Props têm base (y0) e topo (h). Personagens têm altura (y): o que está abaixo do degrau não bloqueia e topos viram chão.
+import { low } from './wounds.js';
 import { G } from './config.js';
-import { rayBox, raySpan, boxDist } from './math.js';
+import { raySpan, boxDist, inBox, toLocal, toWorld } from './math.js';
 import { PROPS, propType } from './props.js';
 
 export const STEP = .45, BODY = 1.55;   // altura do degrau e do corpo
-export const passable = o => o.open || o.dead || !!PROPS[o.t]?.walkable;
+// held: nas mãos de alguém ou no ar (carry.js)
+export const passable = o => o.open || o.dead || !!o.held || !!PROPS[o.t]?.walkable;
 export const seeThrough = o => !!PROPS[o.t]?.seeThrough;
 export const canVault = o => !propType(o).noVault;
-export const blocksAt = (o, y) => !passable(o) && (o.y0 || 0) < y + BODY && o.h > y + STEP;
+// noStep: topo fino (muro, cerca); de um caixote não se passa andando por cima, mesmo a menos de um degrau
+export const blocksAt = (o, y) => !passable(o) && (o.y0 || 0) < y + BODY && o.h > y + (PROPS[o.t]?.noStep ? .05 : STEP);
 
 // topo da superfície do prop em (x, z); escadas sobem ao longo do eixo
 export function topAt(o, x, z) {
@@ -19,8 +22,8 @@ export function topAt(o, x, z) {
 export function groundAt(x, z, y, obs, m = .12) {
   let g = 0;
   for (const o of obs) {
-    if (o.open || o.dead || o.t === 'door') continue;
-    if (Math.abs(x - o.x) > o.w / 2 + m || Math.abs(z - o.z) > o.d / 2 + m) continue;
+    if (o.open || o.dead || o.held || o.t === 'door') continue;
+    if (!inBox(o, x, z, m)) continue;
     const t = topAt(o, x, z); if (t <= y + STEP && t > g) g = t;
   }
   return g;
@@ -30,6 +33,9 @@ export function collide(p, r, obs) {
   const y = p.y || 0;
   for (const o of obs) {
     if (!blocksAt(o, y)) continue;
+    if (o.yaw !== undefined) {   // caixa girada: resolve no eixo dela e volta para o mundo
+      if (!inBox(o, p.x, p.z, r)) continue; const [x, z] = toLocal(o, p.x, p.z), q = { x, z, y }; collide(q, r, [{ ...o, x: 0, z: 0, w: o.hw * 2, d: o.hd * 2, yaw: undefined }]); [p.x, p.z] = toWorld(o, q.x, q.z); continue;
+    }
     const hx = o.w / 2, hz = o.d / 2;
     const cx = Math.max(o.x - hx, Math.min(p.x, o.x + hx)), cz = Math.max(o.z - hz, Math.min(p.z, o.z + hz));
     const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) continue;
@@ -56,7 +62,7 @@ export function los(ax, az, bx, bz, obs, ay = 0, by = ay, eye = 1.3, eyeB = eye)
   const d = Math.hypot(bx - ax, bz - az); if (d < .01) return true;
   const dx = (bx - ax) / d, dz = (bz - az) / d, h0 = ay + eye, h1 = by + eyeB, m = (h1 - h0) / d;
   for (const o of obs) {
-    if (passable(o) || seeThrough(o)) continue;
+    if (passable(o) || seeThrough(o) || o.drv) continue;   // carro com motorista: dá para ver quem está dentro, e ele vê para fora
     const [t, t1] = raySpan(ax, az, dx, dz, o); if (t >= d) continue;
     const bh = h0 + m * t; if (bh >= (o.y0 || 0) && bh <= o.h) return false;
     if (slabCross(o, t, Math.min(t1, d), h0, m) < d) return false;   // de cima para baixo (ou de baixo para cima) atravessando o piso
@@ -86,16 +92,17 @@ export function shotBlock(o, t, ax, az, ay, bh, target, fromLow = false, atLow =
   if (bh < (o.y0 || 0) || bh > o.h) return false;
   if (isLow(o, ay)) {
     if (!fromLow && t < 1.1 && boxDist(o, ax, az) < 1.1) return false;
-    if (target && !atLow && !((covered(target) || target.down) && boxDist(o, target.x, target.z) < 1.4)) return false;
+    if (target && !atLow && !((covered(target) || low(target)) && boxDist(o, target.x, target.z) < 1.4)) return false;
   }
   return true;
 }
 export function shotClear(a, b, obs) {
   const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1e-3) return true;
-  const ux = dx / d, uz = dz / d, h0 = (a.y || 0) + (a.down ? .45 : 1.2), h1 = (b.y || 0) + (b.down ? .3 : 1.1);
+  const ux = dx / d, uz = dz / d, h0 = (a.y || 0) + (low(a) ? .45 : 1.2), h1 = (b.y || 0) + (low(b) ? .3 : 1.1);
   for (const o of obs) {
+    if (o.drv && o.drv === b.id) continue;   // o carro do próprio alvo não protege de ser mirado
     const [t, t1] = raySpan(a.x, a.z, ux, uz, o); if (t >= d) continue;
-    if (shotBlock(o, t, a.x, a.z, a.y || 0, h0 + (h1 - h0) * t / d, b, !!a.down)) return false;
+    if (shotBlock(o, t, a.x, a.z, a.y || 0, h0 + (h1 - h0) * t / d, b, low(a))) return false;
     if (!passable(o) && !propType(o).shootThrough && slabCross(o, t, Math.min(t1, d), h0, (h1 - h0) / d) < d) return false;   // o piso do alto entre os dois
   }
   return true;

@@ -1,0 +1,36 @@
+{
+  "size": [2, 1.5, 4.6],
+  "parts": {
+    "porta_fe": {
+      "move": "rotate",
+      "axis": "y",
+      "value": -62
+    },
+    "porta_fd": {
+      "move": "rotate",
+      "axis": "y",
+      "value": 62
+    },
+    "capo": {
+      "move": "rotate",
+      "axis": "x",
+      "value": -52
+    },
+    "tampa": {
+      "move": "rotate",
+      "axis": "x",
+      "value": -92
+    }
+  },
+  "colors": {
+    "cor1": ["#b8352a", "#e6e2d8", "#3a3f47", "#2f6fb8", "#8a8f96", "#c8772a"]
+  },
+  "sockets": {
+    "motor": {
+      "pos": [0, 1, 1.5]
+    },
+    "escapamento": {
+      "pos": [0.5, 0.3, -2.3]
+    }
+  }
+}

@@ -12,6 +12,13 @@ export class Character {
     this.hp = hp; this.max = hp; this.dead = false;
     // ferimentos (shared/wounds.js): caído, sangrando, mancando, colete, cambaleando
     this.down = false; this.bleed = 0; this.leg = 0; this.legSide = 1; this.vest = 0; this.stag = 0;
+    this.prone = false;   // rastejando de propósito (jogador): ver shared/movement.js
+    this.seenK = 0; this.seenT = -9;   // o quanto algum inimigo já percebeu (0..1) e quando: indicador de furtividade
+    this.busy = 0;        // tempo que falta de um gesto que prende no lugar (abate, pegar do chão)
+    this.mel = 'fist';    // arma branca na mão (shared/melee.js)
+    this.grabbed = null;  // sendo abatido por este personagem
+    this.lamp = false;    // lanterna acesa (jogador)
+    this.hid = null;      // luz, mato e quanto isso esconde: { k, light, grass }, ver shared/stealth.js
     this.helmet = null;   // null = não usa; 1 = na cabeça; 0 = um tiro arrancou
     this.gone = 0; this.lim = [0, 0, 0, 0, 0];   // membros arrancados (bits, ver LIMBS) e dano acumulado em cada um
     this.crawl = false; this.disarmed = false;   // infectado sem perna rasteja; soldado sem braço perde a arma
@@ -19,6 +26,9 @@ export class Character {
     // Arma (NPCs: pente e recarga; jogadores usam o inventário da sessão)
     this.cd = 0; this.mag = 24; this.rl = 0; this.weapon = null;   // weapon: arma do inimigo (ver npcWeapon em shared/weapons.js); cai no chão quando ele morre
     // estado de ação e fala
+    this.car = null;      // prop que está dirigindo (ver VehicleSystem)
+    this.lift = 0;        // tempo que falta para tirar do chão algo pesado
+    this.carry = null;    // prop nas mãos (ver CarrySystem)
     this.bark = 0; this.roll = 0; this.rollCd = 0; this.act = 0; this.actT = 0;
     // memória da IA (cada brain guarda o que precisa aqui)
     this.ai = { lx: x, lz: z };

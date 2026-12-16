@@ -13,13 +13,14 @@
 //   again     usar não abre nada: só dispara o que a história ligou ao objeto, quantas vezes quiser (bilhete, teclado)
 //   shut      o que aparece quando está trancado (sem isso, "<nome> (trancado)")
 //   pass      aberta, deixa passar (porta de verdade)
+//   seat      lugar do motorista: em vez de abrir, entra e dirige (server/systems/VehicleSystem.js)
 //   snd       som de abrir (ver SND em public/js/world/openables.js)
 //   does      o que acontece ao abrir: { efeito: parâmetro }, com os efeitos de EFFECTS (server/systems/InteractionSystem.js)
 //             loot: tabela de CONTAINERS (items.js), só na primeira vez; noise: raio do barulho; event: gatilho de encontro
 //   panels    peças que se mexem (só para quem tem look): { box: [x0, x1, y0, y1] na face da frente, t: 'leaf' | 'glass' | 'drawer' | 'lid', side }
 //
 // Para criar um objeto novo: uma entrada aqui e uma linha em prefabs.js (t: 'furniture', use: 'nome').
-import { boxDist } from './math.js';
+import { boxDist, toLocal, toWorld } from './math.js';
 import { propType } from './props.js';
 import { los } from './physics.js';
 
@@ -28,6 +29,11 @@ const ALL = [-1, 1, -1, 1], FRONT = [-.95, .95, .8, 1], F = [0, 1];
 const drawer = (id, y0, y1, loot = 'gaveta', x0 = -1, x1 = 1) => ({ id, n: 'gaveta', at: [x0, x1, .8, 1], face: F, does: { loot }, snd: 'gaveta', panels: [{ t: 'drawer', box: [x0, x1, y0, y1] }] });
 const leaf = (id, x0, x1, side, o = {}) => ({ id, n: 'porta', at: [x0, x1, .8, 1], face: F, snd: 'madeira', ...o, panels: [{ t: o.glass ? 'glass' : 'leaf', box: [x0, x1, 0, 1], side }] });
 const carDoor = (id, s, z0, z1) => ({ id, n: 'porta', at: s > 0 ? [.9, 1, z0, z1] : [-1, -.9, z0, z1], face: [s, 0], reach: 1.1, toggle: true, snd: 'carro', does: { loot: 'cabine' } });
+const seatDoor = (...a) => ({ ...carDoor(...a), n: 'carro', verb: 'Dirigir', seat: true, does: null });
+// veículos: porta do motorista e a do outro lado (n: nome do veículo), porta de correr e portas de trás
+const cab = (n, z0, z1) => [{ ...seatDoor('porta_fe', 1, z0, z1), n }, { ...seatDoor('porta_fd', -1, z0, z1), n }];
+const slide = (z0, z1) => ({ ...carDoor('porta_lateral', -1, z0, z1), n: 'porta lateral', does: { loot: 'porta_malas' } });
+const back = (id, n, x0, x1, loot) => ({ id, n, at: [x0, x1, -1, -.9], face: [0, -1], reach: 1.4, toggle: true, snd: 'carro', does: { loot } });
 const CAR_ENDS = loot => [
   { id: 'porta_malas', n: 'porta-malas', at: [-.8, .8, -1, -.85], face: [0, -1], reach: 1.3, toggle: true, snd: 'carro', does: { loot: loot || 'porta_malas' } },
   { id: 'capo', n: 'capô', at: [-.8, .8, .85, 1], face: [0, 1], reach: 1.3, toggle: true, snd: 'carro', does: { loot: 'capo' } }];
@@ -36,7 +42,13 @@ export const INTERACTABLES = {
   door: { n: 'porta', parts: [{ id: 'folha', n: 'porta', at: [-1, 1, -1, 1], reach: 1.6, toggle: true, pass: true, shut: 'Porta trancada' }] },
   cache: { n: 'baú', parts: [{ id: 'tampa', n: 'baú', at: [-1, 1, -1, 1], reach: 1.5, snd: 'madeira', does: { loot: 'bau' } }] },
   // a malha dos carros é recortada nas peças pelo id (CUTS em public/js/world/vehicles.js)
-  car: { n: 'carro', long: 'z', flip: true, parts: [...CAR_ENDS(), carDoor('porta_fe', 1, -.08, .3), carDoor('porta_fd', -1, -.08, .3), carDoor('porta_te', 1, -.5, -.12), carDoor('porta_td', -1, -.5, -.12)] },
+  car: { n: 'carro', long: 'z', flip: true, parts: [...CAR_ENDS(), seatDoor('porta_fe', 1, -.08, .3), seatDoor('porta_fd', -1, -.08, .3), carDoor('porta_te', 1, -.5, -.12), carDoor('porta_td', -1, -.5, -.12)] },
+  fusca: { n: 'fusca', long: 'z', flip: true, parts: [{ ...CAR_ENDS()[0], at: [-.6, .6, .85, 1], face: [0, 1] }, { ...CAR_ENDS()[1], n: 'motor', at: [-.6, .6, -1, -.85], face: [0, -1] }, ...cab('fusca', -.13, .34)] },
+  kombi: { n: 'kombi', long: 'z', flip: true, parts: [back('porta_malas', 'porta-malas', -.8, .8, 'porta_malas'), slide(-.22, .32), ...cab('kombi', .4, .84)] },
+  picape: { n: 'picape', long: 'z', flip: true, parts: [back('tampa', 'caçamba', -.8, .8, 'carga'), CAR_ENDS()[1], ...cab('picape', -.14, .36)] },
+  furgao: { n: 'furgão', long: 'z', flip: true, parts: [back('porta_traseira_e', 'porta traseira', 0, .9, 'carga'), back('porta_traseira_d', 'porta traseira', -.9, 0, 'cabine'), slide(-.2, .24), CAR_ENDS()[1], ...cab('furgão', .28, .64)] },
+  caminhao_bau: { n: 'caminhão', long: 'z', flip: true, parts: [back('porta_traseira_e', 'baú', 0, .9, 'carga'), back('porta_traseira_d', 'baú', -.9, 0, 'carga'), ...cab('caminhão', .53, .89)] },
+  caminhao_carroceria: { n: 'caminhão', long: 'z', flip: true, parts: [back('tampa', 'carroceria', -.9, .9, 'carga'), CAR_ENDS()[1], ...cab('caminhão', .42, .68)] },
   wreck: { n: 'carcaça', long: 'z', flip: true, parts: CAR_ENDS('carcaca') },
   dump: { n: 'caçamba', parts: [{ id: 'tampa', n: 'caçamba', at: [-1, 1, -1, 1], reach: 1.2, toggle: true, snd: 'lata', does: { loot: 'lixo' } }] },
 
@@ -84,11 +96,13 @@ export function setupInteract(o) {
 export const quarter = (x, z, r) => r === 1 ? [-z, x] : r === 2 ? [-x, -z] : r === 3 ? [z, -x] : [x, z];
 // caixa da parte no mundo { x, z, w, d }
 export function partBox(o, p) {
+  if (o.yaw !== undefined) { const [x0, x1, z0, z1] = p.at, [x, z] = toWorld(o, (x0 + x1) / 2 * o.hw, (z0 + z1) / 2 * o.hd); return { x, z, yaw: o.yaw, hw: (x1 - x0) / 2 * o.hw, hd: (z1 - z0) / 2 * o.hd }; }
   const r = o.rot || 0, odd = r & 1, hw = (odd ? o.d : o.w) / 2, hd = (odd ? o.w : o.d) / 2, [x0, x1, z0, z1] = p.at;
   const [x, z] = quarter((x0 + x1) / 2 * hw, (z0 + z1) / 2 * hd, r), w = (x1 - x0) * hw, d = (z1 - z0) * hd;
   return { x: o.x + x, z: o.z + z, w: odd ? d : w, d: odd ? w : d };
 }
-const nearest = (q, c) => [Math.max(q.x - q.w / 2, Math.min(c.x, q.x + q.w / 2)), Math.max(q.z - q.d / 2, Math.min(c.z, q.z + q.d / 2))];
+const clampTo = (v, m) => Math.max(-m, Math.min(m, v));
+const nearest = (q, c) => q.yaw !== undefined ? (([x, z]) => toWorld(q, clampTo(x, q.hw), clampTo(z, q.hd)))(toLocal(q, c.x, c.z)) : [Math.max(q.x - q.w / 2, Math.min(c.x, q.x + q.w / 2)), Math.max(q.z - q.d / 2, Math.min(c.z, q.z + q.d / 2))];
 
 // parte ao alcance de c: { o, i, p (definição), x, z (ponto mais perto) } ou null. A fechada mais próxima ganha; a aberta só
 // entra quando dá para fechar, e depois das fechadas (assim E vai abrindo uma a uma). Parede no meio bloqueia.
@@ -96,12 +110,13 @@ const REACH = 1.3;
 export function findPart(c, obs) {
   const y = c.y || 0, cand = [];
   for (const o of obs) {
-    if (o.dead || Math.abs(c.x - o.x) > o.w / 2 + 2 || Math.abs(c.z - o.z) > o.d / 2 + 2) continue;
+    if (o.dead || o.drv || o.held || Math.abs(c.x - o.x) > o.w / 2 + 2 || Math.abs(c.z - o.z) > o.d / 2 + 2) continue;
     const D = defOf(o); if (!D || y - (o.y0 || 0) > 1.1 || (o.y0 || 0) - y > 1.4) continue;   // mesmo andar (ou preso na parede, na altura da mão)
     D.parts.forEach((p, i) => {
       const open = isOpen(o, i); if (open && !p.toggle && !p.again) return;
       const q = partBox(o, p), d = boxDist(q, c.x, c.z); if (d > (p.reach || REACH)) return;
-      if (p.face) { const [fx, fz] = quarter(...p.face, o.rot || 0), half = fx ? o.w / 2 : o.d / 2; if ((c.x - o.x) * fx + (c.z - o.z) * fz < half - .45) return; }
+      if (p.face && o.yaw !== undefined) { const [lx, lz] = toLocal(o, c.x, c.z), [fx, fz] = p.face; if (lx * fx + lz * fz < (fx ? o.hw : o.hd) - .45) return; }
+      else if (p.face) { const [fx, fz] = quarter(...p.face, o.rot || 0), half = fx ? o.w / 2 : o.d / 2; if ((c.x - o.x) * fx + (c.z - o.z) * fz < half - .45) return; }
       const [x, z] = nearest(q, c); cand.push({ o, i, p, x, z, s: d + (open && !p.pass ? 2 : 0) + i * .001 });
     });
   }
@@ -110,4 +125,4 @@ export function findPart(c, obs) {
 }
 // texto da ação na tela
 export const partName = k => k.o.label || k.p.n;
-export const partLabel = k => k.o.lock && !isOpen(k.o, k.i) ? k.p.shut || `${partName(k)} (trancado)` : `${isOpen(k.o, k.i) && !k.p.again ? 'Fechar' : k.p.verb || 'Abrir'} ${partName(k)}`;
+export const partLabel = k => k.o.lock && !isOpen(k.o, k.i) ? k.p.shut || `${partName(k)} (trancado)` : `${isOpen(k.o, k.i) && !k.p.again && !k.p.seat ? 'Fechar' : k.p.verb || 'Abrir'} ${partName(k)}`;

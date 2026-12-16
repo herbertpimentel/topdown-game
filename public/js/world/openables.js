@@ -22,8 +22,8 @@ function settle(v) { if (v.prep) { v.prep(); v.prep = null; } v.pose(v.a); }
 export const hinge = (g, axis, ang) => a => { g.rotation[axis] = ang * a; };
 export const slide = (g, dist) => { const z = g.position.z; return a => { g.position.z = z + dist * a; }; };
 
-export function openPart(id, i, open, kicked) {
-  const o = S.obsMap.get(id); if (!o) return; const p = defOf(o).parts[i], q = partBox(o, p), d = dv(q.x, q.z), y = o.y0 || 0;
+export function openPart(id, i, open, kicked, dir = 0) {   // dir: para que lado a porta gira (longe de quem empurrou)
+  const o = S.obsMap.get(id); if (!o) return; if (dir) o.dir = dir; const p = defOf(o).parts[i], q = partBox(o, p), d = dv(q.x, q.z), y = o.y0 || 0;
   o.on = open ? o.on | 1 << i : o.on & ~(1 << i); if (p.pass) o.open = open;
   const v = o.moves && o.moves[i]; if (v) { v.kick = kicked; if (v.prep) settle(v); moving.add(v); }
   if (kicked) { puff(q.x, y + 1.2, q.z, 8, C.dust0, C.dust1, .4, 1.6, .9, .5, 2); sound(KICK, d); if (d < 8) S.shake = Math.min(1, S.shake + .25); return; }

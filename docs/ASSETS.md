@@ -30,6 +30,7 @@ Medidas em metros, +y para cima, frente para +z, origem no centro da base. Unida
 | Nome do objeto no FBX | Uso |
 | --- | --- |
 | `vidro_*` | vidro de carro: trinca e estoura |
+| `farol_*`, `lanterna_*` | farol e lanterna traseira de carro: acendem à noite e quebram (`_e` e `_d`: um de cada lado) |
 | `roda_*` | roda: murcha quando leva tiro |
 | `texto` | área da placa onde o jogo escreve |
 | qualquer nome citado em `parts` | peça que abre (porta, gaveta, capô, tampa). A origem do objeto é a dobradiça |

@@ -41,12 +41,14 @@ export const CITY = {
   place: [
     /* ======== setor 1: posto e loja de conveniência (z 214..160) ======== */
     // borda do lado da câmera: alambrado, árvores e carros (prédio aqui taparia a visão)
-    fence(-30, 30, 206.8, 207.2), ['tree', -26, 209], ['tree', -12, 209.5], ['tree', 9, 209], ['tree', 24, 209.5], ['car', -19, 210, H], ['car', 16, 210.5, H], deco('bush', 1, 208.5), deco('bush', -5, 209),
+    fence(-30, 30, 206.8, 207.2), ['tree', -26, 209], ['tree', -12, 209.5], ['tree', 9, 209], ['tree', 24, 209.5], ['caminhao_carroceria', -19, 210, H], ['car', 16, 210.5, H], deco('bush', 1, 208.5), deco('bush', -5, 209),
     B(-30, -22, 165, 207), B(20, 30, 170, 207),
     pave(-3, 20, 180, 203), deco('parasol', 15.5, 182.5), deco('parasol', 18, 186), deco('road_sign', 19, 179.5),
     ['pump', 2, 189], ['pump', 6, 189], ['pump', 10, 189], ['pump', 14, 189], ['pillar', -.5, 189], ['pillar', 16.5, 189],
-    ['car', 15, 198], ['car', -12, 197, H], ['wreck_cold', -8, 186, H], ['car', 3, 182, H],
+    ['fusca', 15, 198], ['car', -12, 197, H], ['wreck_cold', -8, 186, H], ['kombi', 3, 182, H],
     ['lamp', -20.5, 190], ['lamp', 18.5, 175], ['lamp', -1, 200],
+    deco('tall_grass', -17.5, 202, { w: 7, d: 4 }), deco('tall_grass', 17, 202.8, { w: 5, d: 2.4 }), item('rock', 5, 201.5), item('rock', 7.5, 201.2), item('bottle', 6.2, 200.6), item('can', 4.2, 202.2), item('knife', 3.4, 200.4), item('bat', 8.6, 200), item('pipe', 1.6, 199.6),
+    ['seat', 4, 196], ['crate_small', 2, 195.8], ['barrel', .2, 195.4], ['crate', 10.5, 198.4], ['container', 9.5, 193.1],   // para carregar, empurrar e escalar
     ['store', -11, 172],
     walk(-19, -3, 179, 181.4), awning(-11, 179.15, '+z', 15.4, '#c8352a'),
     sign('MERCADINHO 24H', -11, 179.3, '+z'), neon('ABERTO', -6.2, 179.25, '+z', '#ff4a8a', 2.4, 1.7), neon('GELO', -15.6, 179.25, '+z', '#4ac8ff', 2.2, 1.7),
@@ -73,7 +75,7 @@ export const CITY = {
     ['store', 17, 123, { rot: 1 }], sign('FARMÁCIA', 9.8, 123, '-x', '#1c6a3a'), awning(9.9, 123, '-x', 15.4, '#2fa04a'), neon('24H', 9.85, 127.8, '-x', '#4aff8a', 2, 1.7),
     item('med', 17, 126), item('med', 13, 119), ['cache', 21.5, 130], inf(16, 121, 2, 1),
     // carros na rua, destroços e pessoal
-    ['car', -6, 150], ['car', 6, 140, { rot: 2 }], ['wreck_cold', -1, 131, H], ['car', -6, 122], ['car', 6, 117, { rot: 2 }],
+    ['car', -6, 150], ['furgao', 6, 140, { rot: 2 }], ['wreck_cold', -1, 131, H], ['picape', -6, 122], ['car', 6, 117, { rot: 2 }],
     deco('manhole', 1, 146), deco('paper', -2, 136, { s: 5 }), deco('cone', 2, 126), deco('cone', 3, 125.2),
     inf(0, 146, 3, 2.5), inf(-3, 133, 2, 2), inf(3, 120, 3, 2), inf(-26.5, 140, 1, .5), inf(24.5, 145, 1, .5),
     // becos dos fundos: oeste (x -28..-25) e leste (x 20..26 / 24..26 ao lado da farmácia)
@@ -111,7 +113,7 @@ export const CITY = {
     deco('manhole', -5, 52), deco('manhole', 6, 25), deco('paper', 2, 42, { s: 5 }), deco('paper', -8, 28),
     deco('cone', -1, 46.5), deco('cone', -5.2, 43.4), deco('cone', 1.2, 43.8), deco('work_light', -9, 40.6), deco('work_light', 4, 40.6),
     ['roadblock', -10.6, 41], ['roadblock', 5.2, 40.8], deco('traffic_light', -23, 59, { ang: PI }), deco('traffic_light', 22.5, 12), deco('road_sign', -23.5, 55.5), deco('pole', -26, 36, { ang: PI / 2 }),
-    ['car', -8, 54, H], ['car', 4, 49], ['car', -11, 46, H], ['car', 12, 52, H], ['car', -19, 50], ['car', 18, 56, { rot: 2 }],
+    ['fusca', -8, 54, H], ['car', 4, 49], ['car', -11, 46, H], ['kombi', 12, 52, H], ['caminhao_bau', -19, 50], ['car', 18, 56, { rot: 2 }],
     ['wreck', -3, 45, { rot: 1, d: 4, w: 2.2 }], ['barrel', 1, 55], ['barrel', 1.7, 54.6],
     inf(-6, 50, 3, 2.5), inf(8, 44, 2, 2), inf(-14, 54, 2, 1), inf(13, 46, 2, 1.5), inf(-20, 42, 2, 1.5),
     item('grenade', 10, 56), item('ammo', -2, 49), item('lmg', -22, 44),
@@ -146,7 +148,7 @@ export const CITY = {
     ['tree', -11, -52], ['tree', 11, -52], ['tree', -11, -84], ['tree', 11, -84], ['tree', -16.5, -70], ['tree', 16.5, -70],
     deco('bench', -11.8, -62, { ang: PI / 2 }), deco('bench', 11.8, -74, { ang: -PI / 2 }), deco('bench', -4, -88.6), deco('bench', 4, -48.4, { ang: PI }),
     deco('trash_can', 10, -64), deco('trash_can', -10, -76), deco('manhole', 3, -50), deco('paper', -3, -72), deco('paper', 6, -86),
-    ['car', -6, -48, H], ['car', 12, -90, H], ['wreck', 5, -62, H], ['car', -12, -88],
+    ['furgao', -6, -48, H], ['car', 12, -90, H], ['wreck', 5, -62, H], ['picape', -12, -88],
     ['lamp', -14, -50], ['lamp', 14, -50], ['lamp', -14, -86], ['lamp', 14, -86],
     inf(-5, -52, 3, 2), inf(6, -55, 3, 2), inf(-9, -68, 3, 2), inf(10, -70, 3, 2), inf(0, -80, 4, 3), inf(-6, -90, 2, 2), inf(7, -91, 2, 2),
     item('ammo', -16, -54), item('med', 16, -66), item('shotgun', -4, -84), ['cache', 15.6, -92],

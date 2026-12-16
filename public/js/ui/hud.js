@@ -1,7 +1,7 @@
 // HUD: vida, munição, ECG/BPM, avisos e marcadores.
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { WD, ORDER, PI } from '/shared/core.js';
+import { WD, MELEE, MIDS, THROWS, ORDER, PI, carSpeed, specOf } from '/shared/core.js';
 import { $ } from '../core/util.js';
 import { camera } from '../render/renderer.js';
 import { nameEls } from '../world/worldState.js';
@@ -15,17 +15,18 @@ let toastT = 0; function toast(t) { $('toast').textContent = t; $('toast').style
 const hudC = {}; const set = (id, v) => { if (hudC[id] !== v) { hudC[id] = v; $(id).textContent = v; } };
 const v3 = new THREE.Vector3();
 function toScreen(x, y, z) { v3.set(x, y, z).project(camera); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; }
-S.stress = 0; S.bpm = 72; S.hurtV = 0; S.shake = 0; S.hitstop = 0; S.flashV = 0; S.recoil = 0; S.hitmark = 0; S.killmark = 0; S.sector = 0; S.maxSector = 0; S.localCd = 0; S.wasFiring = false; S.lastShot = -1e9;
+S.stress = 0; S.bpm = 72; S.hurtV = 0; S.shake = 0; S.hitstop = 0; S.flashV = 0; S.hitmark = 0; S.killmark = 0; S.sector = 0; S.maxSector = 0; S.localCd = 0; S.wasFiring = false; S.lastShot = -1e9;
 function hud(dt) {
   const prev = ecgPh; ecgPh = (ecgPh + S.bpm / 60 * dt) % 1; if (ecgPh < prev) $('heart').style.transform = 'scale(1.25)'; else if (ecgPh > .12) $('heart').style.transform = '';
   ecgAcc += dt * 70; while (ecgAcc >= 1) { ecgAcc--; ecgBuf.shift(); ecgBuf.push(wave(ecgPh)); }
   ex.clearRect(0, 0, 192, 52); ex.strokeStyle = 'rgba(255,240,235,.9)'; ex.lineWidth = 2.4; ex.beginPath(); ecgBuf.forEach((v, i) => { const x = i * 2, y = 32 - v * 24; i ? ex.lineTo(x, y) : ex.moveTo(x, y); }); ex.stroke();
   set('bpm', String(Math.round(S.bpm))); set('rnd', String(S.sector + 1)); set('kil', String(teamKills));
   if (S.me) {
-    const inv = S.me[9], w = inv[S.me[8]] || inv[0], wid = ORDER[w[0]];
-    set('hpv', String(S.me[7])); set('wn', WD[wid].n); set('am', S.me[10] >= 0 ? '…' : String(w[1])); set('res', '/ ' + (w[2] < 0 ? '∞' : w[2])); set('gn', 'Granadas ' + S.me[11]);
+    const me0 = S.charMap.get(S.myChar), inv = S.me[9], w = inv[S.me[8]] || inv[0], wid = ORDER[w[0]];
+    set('hpv', String(S.me[7])); set('wn', WD[wid].n); set('am', S.me[10] >= 0 ? '…' : String(w[1])); set('res', '/ ' + (w[2] < 0 ? '∞' : w[2])); set('gn', (me0 && me0.mel > 0 ? MELEE[MIDS[me0.mel]].n + ' · ' : '') + 'Granadas ' + S.me[11] + THROWS.map(t => S.me[t.me] ? ` · ${t.ns} ${S.me[t.me]}` : '').join(''));
+    if (S.drive && S.me[27]) { { const n = specOf(S.drive).n; set('wn', n[0].toUpperCase() + n.slice(1) + ' ' + S.me[27][6] + '%'); }; set('am', String(Math.round(Math.abs(carSpeed(S.drive)) * 3.6))); set('res', 'km/h'); set('gn', 'E sai'); }
     const chip = $('chip');
-    if (!S.me[13] && (S.me[10] >= 0 || w[1] === 0)) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] + 28}px,${p[1] + 6}px)`; chip.innerHTML = S.me[10] >= 0 ? 'Recarregando<i style="width:' + Math.round(S.me[10] * 100) + '%"></i>' : '<b>0</b>Recarregar'; }
+    if (!S.me[13] && !S.drive && !S.me[28] && (S.me[10] >= 0 || w[1] === 0)) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] + 28}px,${p[1] + 6}px)`; chip.innerHTML = S.me[10] >= 0 ? 'Recarregando<i style="width:' + Math.round(S.me[10] * 100) + '%"></i>' : '<b>0</b>Recarregar'; }
     else if (S.me[13]) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] - 50}px,${p[1] + 20}px)`; chip.textContent = 'Voltando em ' + Math.ceil(S.me[14]) + 's'; }
     else chip.style.display = 'none';
     $('hurt').style.opacity = Math.min(1, S.hurtV + (1 - S.me[7] / 100) * .45);

@@ -26,13 +26,15 @@ function lamps(x, z0, z1, step, trees = true) {
   }
   return out;
 }
+const STREET = ['fusca', 'fusca', 'kombi', 'picape', 'picape', 'furgao'];   // o que aparece na rua além dos carros comuns
 // utilidades de sorteio para variar o conteúdo
 const tools = R => ({
   ch: p => R() < p,                                            // chance
   pk: a => a[R() * a.length | 0],                              // um elemento
   j: (v, k) => v + (R() - .5) * 2 * k,                         // tremida
   loot: () => { const r = R(); return r < .38 ? 'ammo' : r < .64 ? 'med' : r < .8 ? 'grenade' : ['smg', 'rifle', 'shotgun', 'lmg', 'sniper'][R() * 5 | 0]; },
-  car: (x, z, o = {}) => R() < .2 ? ['wreck_cold', x, z, o] : R() < .1 ? ['wreck', x, z, o] : ['car', x, z, o]
+  car: (x, z, o = {}) => R() < .2 ? ['wreck_cold', x, z, o] : R() < .1 ? ['wreck', x, z, o] : [R() < .55 ? STREET[R() * STREET.length | 0] : 'car', x, z, o],
+  truck: (x, z, o = {}) => [R() < .5 ? 'caminhao_bau' : 'caminhao_carroceria', x, z, o]   // 7 m: só onde há espaço
 });
 const NEONS = [['HOTEL', '#ffd04a'], ['BAR', '#ff5ab0'], ['LANCHES', '#ffb04a'], ['PENHORES', '#7cff8a'], ['BILHAR', '#7c8aff'], ['CAFÉ', '#ff9a4a'], ['KARAOKÊ', '#ff4af0'], ['PASTEL', '#ffe04a'], ['SALÃO', '#4ac8ff'], ['LAN HOUSE', '#4aff8a']];
 
@@ -47,8 +49,12 @@ export const SECTORS = {
         B(-26, -22, -9, -49), B(20, 26, -7, -44),
         pave(-3, 20, -11, -34), deco('parasol', 15.5, -31.5), deco('parasol', 18, -28), deco('road_sign', 19, -34.5),
         ['pump', 2, -25], ['pump', 6, -25], ['pump', 10, -25], ['pump', 14, -25], ['pillar', -.5, -25], ['pillar', 16.5, -25],
-        T.car(15, -16), T.car(-12, -17, H), ['wreck_cold', -8, -28, H], T.car(3, -32, H),
+        T.car(15, -16), T.car(-12, -17, H), ['wreck_cold', -8, -28, H], T.car(3, -32, H), T.truck(10, -39.5, H),
         ['lamp', -20.5, -24], ['lamp', 18.5, -39], ['lamp', -1, -14],
+        // mato alto dos dois lados e pedras, para testar a furtividade
+        deco('tall_grass', -18, -11.5, { w: 7, d: 4.5 }), deco('tall_grass', 17, -10.2, { w: 5, d: 2.4 }), item('rock', 5, -11.5), item('rock', 7.5, -11.8), item('bottle', 6.2, -12.4), item('can', 4.2, -10.8), item('knife', 3.4, -12.6), item('bat', 8.6, -13), item('pipe', 1.6, -13.4),
+        // logo na saída: o que carregar (banco, caixote, tambor), o que empurrar (caixote grande) e o que escalar (contêiner)
+        ['seat', 4, -17], ['crate_small', 2, -17.2], ['barrel', .2, -17.6], ['crate', 10.5, -14.6], ['container', 9.5, -19.9],
         ['store', -11, -42],
         walk(-19, -3, -32.6, -35), awning(-11, -34.85, '+z', 15.4, '#c8352a'),
         sign('MERCADINHO 24H', -11, -34.7, '+z'), neon('ABERTO', -6.2, -34.75, '+z', '#ff4a8a', 2.4, 1.7), neon('GELO', -15.6, -34.75, '+z', '#4ac8ff', 2.2, 1.7),
@@ -80,7 +86,7 @@ export const SECTORS = {
         ['store', 16, -35, { rot: 1 }], sign('FARMÁCIA', 8.8, -35, '-x', '#1c6a3a'), awning(8.9, -35, '-x', 15.4, '#2fa04a'), neon('24H', 8.85, -30.2, '-x', '#4aff8a', 2, 1.7),
         B(9, 23, -43, -47.8),
         item('med', 16, -32), item(T.loot(), 12, -39), ['cache', 21.5, -28.5], inf(15, -37, 2, 1),
-        T.car(-6, T.j(-10, 2)), T.car(6, T.j(-20, 3), { rot: 2 }), ['wreck_cold', T.j(-1, 2), -29, H], T.car(-6, T.j(-36, 2)), T.car(6, -41, { rot: 2 }),
+        T.car(-6, T.j(-10, 2)), T.car(6, T.j(-20, 3), { rot: 2 }), T.truck(-6, -23), ['wreck_cold', T.j(-1, 2), -29, H], T.car(-6, T.j(-36, 2)), T.car(6, -41, { rot: 2 }),
         deco('manhole', 1, -14), deco('paper', -2, -24, { s: 5 }), deco('cone', 2, -34), deco('cone', 3, -34.8),
         inf(0, -14, 3, 2.5), inf(-3, -27, 2, 2), inf(3, -40, 3, 2), inf(-24.5, -20, 1, .5), inf(24.5, -15, 1, .5),
         // becos dos fundos (x -26..-23 e 23..26) e travessas (z -21..-27)
@@ -142,7 +148,7 @@ export const SECTORS = {
         ['store', 18, -22], sign('FERRAGENS', 18, -14.7, '+z', '#6a4a1a'), awning(18, -14.85, '+z', 15.4, '#e0a020'), neon('ABERTO', 22.8, -14.75, '+z', '#ff4a8a', 2.2, 1.7),
         item(T.loot(), 21, -24), inf(16, -22, 2, 1.5),
         inf(-3, -22, 1, .3), inf(-5, -29, 3, 2), inf(6, -32, 2, 2), inf(-15, -36, 3, 1.5), inf(14, -40, 2, 2),
-        item('med', 0, -27), T.ch(.4) ? item('sniper', -22, -38) : item(T.loot(), -22, -38), T.car(-12, -42, H), T.car(9, -45)
+        item('med', 0, -27), T.ch(.4) ? item('sniper', -22, -38) : item(T.loot(), -22, -38), T.car(-12, -42, H), T.car(9, -45), T.truck(10, -34, H)
       ];
     }
   },
@@ -161,7 +167,7 @@ export const SECTORS = {
         if (T.ch(.15)) { out.push(['crate', x, z], ['crate_small', x + 1.8, z + .4]); continue; }
         out.push(['container', T.j(x, 1), T.j(z, 1), T.ch(.4) ? H : {}]);
       }
-      for (let i = 0; i < 6; i++) out.push([T.pk(['crate', 'crate_small', 'barrel', 'crate_tall']), T.j(0, 20), T.j(-25, 17)]);
+      for (let i = 0; i < 6; i++) out.push([T.pk(['crate', 'crate_small', 'barrel', 'crate_tall']), T.j(0, 20), T.j(-24.5, 16.5)]);
       // um esquadrão faz a ronda entre os contêineres; quem chega ao meio do pátio dispara a emboscada: eles se escondem
       // nos pontos, esperam o contato e atacam com um flanqueando. Sem contato, voltam à ronda
       const sq = { sq: 'patio' };
@@ -172,7 +178,7 @@ export const SECTORS = {
           { name: 'esperar', roles: [{ n: 'resto', point: 'emboscada' }], until: ['contato'], maxT: 25 },
           { name: 'atacar', say: 'atacar', roles: [{ n: 1, agendas: { Flanquear: 40 } }, { n: 1, agendas: { Suprimir: 30, Engajar: 20 } }, { n: 'resto', agendas: { TomarCobertura: 15 } }], maxT: 10 }] }]);
       out.push(gun(-11, -24, 0, sq), gun(10, -20, 0, sq), gun(-2, -34, 0, sq), gun(16, -44, 0, sq), T.ch(.5) ? gun(-20, -44, 0, sq) : inf(-20, -44, 2, 1),
-        inf(0, -7, 2, 2), inf(-22, -18, 2, 1.5), inf(21, -16, 2, 1.5), inf(4, -30, 2, 2),
+        T.truck(10, -44, H), inf(0, -7, 2, 2), inf(-22, -18, 2, 1.5), inf(21, -16, 2, 1.5), inf(4, -30, 2, 2),
         item('ammo', -22, -6), item(T.loot(), 8, -32), item('med', -24, -30), item(T.loot(), 24, -26), ['cache', 17.5, -33], ['cache', -12, -44.2]);
       return out;
     }

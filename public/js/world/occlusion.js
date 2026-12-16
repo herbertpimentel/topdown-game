@@ -44,8 +44,9 @@ let wait = 0;
 export function updateOcclusion(dt, x, y, z) {
   t = { x, y, z }; wait -= dt; const check = wait <= 0; if (check) wait = .06;
   for (let i = S.fadeList.length - 1; i >= 0; i--) {
-    const k = S.fadeList[i]; if (k.o && S.obsMap.get(k.o.id) !== k.o) { S.fadeList.splice(i, 1); continue; }   // prop destruído
-    if (check && !k.low) {
+    const k = S.fadeList[i]; if (k.gone || (k.o && S.obsMap.get(k.o.id) !== k.o)) { if (k.op < 1) { k.op = 1; setOpacity(k); } S.fadeList.splice(i, 1); continue; }   // destruído ou derrubado: o que tomba volta a ser sólido
+    if (check && k.o && k.o.yaw !== undefined) { k.box.makeEmpty(); for (const m of k.meshes) k.box.expandByObject(m); if (k.o === S.drive) k.hide = false; }   // carro anda; o que você dirige não some
+    if (check && !k.low && !(k.o && k.o === S.drive)) {
       // só interessa o que está entre o personagem e a câmera (ela fica ao sul e acima)
       const b = k.box, near = b.max.z > z - .4 && b.min.z < camera.position.z + .5 && b.min.x < Math.max(x, camera.position.x) + 1 && b.max.x > Math.min(x, camera.position.x) - 1;
       const n = near ? hides(k) : 0; k.hide = n >= (k.hide ? 1 : 2);   // entra com dois pontos tapados, sai quando nenhum está: não pisca na quina

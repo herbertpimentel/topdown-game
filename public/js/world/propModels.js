@@ -41,9 +41,10 @@ const BUILD = {
   porch: (o, L) => grid('estrutura/degrau', o.x, o.y0, o.z, o.w, o.h - o.y0, o.d, L),
   stairs: (o, L) => one('estrutura/escada', o, L, { yaw: o.ax === 'z' ? (o.dir > 0 ? 0 : PI) : o.dir * H }),   // o modelo sobe para +z
   pillar: (o, L) => one('estrutura/pilar', o, L),
-  door(o, L) {   // dobradiça no -x do modelo: gira o modelo para ela cair no lado certo, e abre sempre para o mesmo lado
+  door(o, L) {   // dobradiça no -x do modelo: gira o modelo para ela cair no lado certo, e abre para longe de quem empurra (o.dir: 1 ou -1 no eixo da espessura)
     const hz = o.w > o.d, left = o.hinge < 0, len = hz ? o.w : o.d, yaw = hz ? (left ? 0 : PI) : left ? -H : H, g = one(len > 1.5 ? 'estrutura/porta_2m' : 'estrutura/porta_1m', o, L, { yaw });
-    open(o, g, hz === left ? 1 : -1); const f = g && nodeOf(g, 'folha'); if (!f) return;
+    const f = g && nodeOf(g, 'folha'), P = g && [1, -1].map(s => partPose(g, defOf(o).parts[0].id, s)), base = hz === left ? 0 : 1; if (!f) return;
+    movePart(o, 0, a => P[o.dir < 0 ? 1 - base : base](a));
     o.piv = new THREE.Group(); o.piv.rotation.y = -yaw; o.piv.position.y = -f.position.y; f.add(o.piv);   // dobradiça alinhada ao mundo: o que se prende nela (cadeado) gira com a folha
   },
   crate: (o, L) => one(closest('objetos/caixote', o), o, L),

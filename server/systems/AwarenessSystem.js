@@ -3,8 +3,10 @@
 // Categorias: tiro, explosao, impacto, porta, golpe, passo, voz. Quem ouve, e o que faz com isso, é a IA (server/ai/Senses.js).
 import { pain } from '../ai/Senses.js';
 import { PASSIVE } from '../ai/core/registry.js';
+import { lightAt, isGrass, inGrass, exposure } from '../../shared/stealth.js';
+import { boxDist } from '../../shared/math.js';
 
-const LIFE = 1.2, STEP = { sprint: 8, walk: 2.2 };
+const LIFE = 1.2, SHADE = .15, STEP = { sprint: 8, walk: 2.2 };
 
 export class AwarenessSystem {
   constructor(game) { this.game = game; this.reset(); }
@@ -18,11 +20,22 @@ export class AwarenessSystem {
     const m = this.game.ai?.mindOf(e); if (m) { pain(m, src); if (PASSIVE.has(m.state)) m.signal('ALERTADO'); }
     if (e.ai.idle) { e.ai.idle = false; if (!m) this.W.emit('a', e.id); }   // já não dá para abater em silêncio
   }
+  // quanto a luz e o mato escondem cada jogador (algumas vezes por segundo)
+  shade() {
+    const W = this.W; if (W.t < (this.shadeT || 0) && W.t > (this.shadeT || 0) - 1) return; this.shadeT = W.t + SHADE;
+    const D = W.level.decos || []; if (this.decoN !== D.length || this.decoOf !== D) { this.decoN = D.length; this.decoOf = D; this.grass = D.filter(isGrass); }
+    for (const c of W.chars) {
+      if (!c.pid || c.dead) continue; const y = c.y || 0, low = !!(c.crouch || c.down), light = lightAt(W, c.x, y, c.z, this.game.env), grass = !c.car && inGrass(this.grass, c.x, y, c.z);
+      const nook = low && light < .6 && W.obs.some(o => (o.y0 || 0) < y + .5 && o.h > y + .7 && Math.abs(o.x - c.x) < o.w / 2 + 1 && Math.abs(o.z - c.z) < o.d / 2 + 1 && boxDist(o, c.x, c.z) < .9);
+      c.hid = { k: c.car ? 1 : exposure({ light, grass, low, nook, moving: Math.hypot(c.vx || 0, c.vz || 0) > .6, lamp: c.lamp }), light, grass };
+    }
+  }
   update() {
+    this.shade();
     const W = this.W; while (this.sounds.length && W.t - this.sounds[0].t > LIFE) this.sounds.shift();
     // passos de quem anda de pé
     for (const c of W.chars) {
-      if (c.team !== 'p' || c.dead || c.down) continue; const p = c.stepAt || (c.stepAt = { x: c.x, z: c.z });
+      if (c.team !== 'p' || c.dead || c.down || c.car) continue; const p = c.stepAt || (c.stepAt = { x: c.x, z: c.z });
       if (Math.hypot(c.x - p.x, c.z - p.z) < 1.7) continue; p.x = c.x; p.z = c.z; if (!c.crouch) this.noise(c.x, c.z, c.sprint ? STEP.sprint : STEP.walk, c, 'passo');
     }
   }

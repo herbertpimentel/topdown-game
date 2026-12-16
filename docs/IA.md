@@ -189,6 +189,7 @@ Todos ficam no arquétipo. Os valores abaixo são os do `soldier`.
 | Campo | Valor | O que faz |
 | --- | --- | --- |
 | `senses.range`, `sprint`, `crouch` | 14, 17, 7 m | distância em que percebe, calmo, alguém andando, correndo ou agachado |
+| `senses.prone`, `backProne` | 4, 0,6 m | o mesmo para alguém deitado, dentro e fora do campo de visão. Parado, agachado ou deitado aparece ainda menos (`STILL`), e em combate é mais difícil de reencontrar (`REFIND`, em `Senses.js`) |
 | `senses.back*` | 1 a 7 m | o mesmo, fora do campo de visão |
 | `senses.combat` | 22 m | alcance depois de alertado (a mira de uma sniper aumenta) |
 | `senses.fov`, `fovAlert` | 1,05 e 2 rad | meio ângulo do campo de visão, calmo e alertado |

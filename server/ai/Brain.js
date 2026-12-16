@@ -13,7 +13,7 @@ export class Brain {
   goTo(c, x, z, sp, dt, { openDoors = true, face = true } = {}) {
     const ai = c.ai; let mx = x - c.x, mz = z - c.z; const d = Math.hypot(mx, mz) || 1; mx /= d; mz /= d;
     [mx, mz] = this.unstick(c, mx, mz, dt, .3, [.5, 1.1]);
-    if (openDoors) for (const o of this.W.obs) if (o.t === 'door' && !o.open && boxDist(o, c.x + mx * .6, c.z + mz * .6) < .5) { this.game.interaction.setDoor(o, true); break; }
+    if (openDoors) for (const o of this.W.obs) if (o.t === 'door' && !o.open && boxDist(o, c.x + mx * .6, c.z + mz * .6) < .5) { this.game.interaction.setDoor(o, true, false, c); break; }
     if (face) c.ang = turn(c.ang, Math.atan2(mx, mz), dt * 6);
     return [mx, mz, sp];
   }

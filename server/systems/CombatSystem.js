@@ -1,9 +1,11 @@
 // Combate: disparo (balas com perfuração e supressão), raycast contra personagens e props, golpe e chute.
 import { raySpan, rayCircle, angDiff, rand, clamp, round2 as r2 } from '../../shared/math.js';
-import { hitZone, bodyTop, muzzleY, lyingParts, closeBlast, CROUCH_K, KNOCK, AIM_DEFAULT } from '../../shared/wounds.js';
+import { hitZone, low, bodyTop, muzzleY, lyingParts, closeBlast, CROUCH_K, KNOCK, AIM_DEFAULT } from '../../shared/wounds.js';
 import { FRIENDLY_FIRE } from '../../shared/config.js';
-import { WIDS, falloff } from '../../shared/weapons.js';
-import { shotBlock, passable, slabCross } from '../../shared/physics.js';
+import { WIDS, falloff, muzzleAt } from '../../shared/weapons.js';
+import { shotBlock, passable, slabCross, los, collide } from '../../shared/physics.js';
+import { MELEE, KICK, MIDS, COMBO, GRAB } from '../../shared/melee.js';
+import { DRIVE } from '../../shared/vehicle.js';
 import { propType } from '../../shared/props.js';
 import { boxDist } from '../../shared/math.js';
 
@@ -26,7 +28,7 @@ export class CombatSystem {
     hits.sort((a, b) => a.t - b.t);
     let hc = null, hh = 0;
     for (const b of hits) {
-      const drift = clamp(aim.nv * b.t, -.5, .5), h = (b.c.down ? .25 : aim.h * (b.c.crouch ? CROUCH_K : 1)) + drift;
+      const drift = clamp(aim.nv * b.t, -.5, .5), h = (low(b.c) ? .25 : aim.h * (b.c.crouch ? CROUCH_K : 1)) + drift;
       if (h > bodyTop(b.c)) continue;   // passou por cima
       hc = b; hh = Math.max(.06, h); break;
     }
@@ -34,8 +36,9 @@ export class CombatSystem {
     const m = hc ? ((hc.c.y || 0) + hh - h0) / Math.max(hc.t, 1e-3) : (free ? (oy + free.h - h0) / free.d : 0) + aim.nv, at = t => h0 + m * t;
     let to = T, ho = null, floor = false;
     for (const o of this.W.obs) {
+      if (hc && hc.c.car === o) continue;   // o próprio carro do alvo: quem decide se a lataria segura é fire (DRIVE.cover)
       const [t0, t1] = raySpan(ox, oz, dx, dz, o); if (t0 >= to) continue;
-      if (shotBlock(o, t0, ox, oz, oy, at(t0), hc && hc.c, sh.down || !!free, !!hc && !hc.c.down && hh < .95 * (hc.c.crouch ? CROUCH_K : 1))) { to = t0; ho = o; continue; }
+      if (shotBlock(o, t0, ox, oz, oy, at(t0), hc && hc.c, low(sh) || !!free, !!hc && !low(hc.c) && hh < .95 * (hc.c.crouch ? CROUCH_K : 1))) { to = t0; ho = o; continue; }
       // entrou na projeção do prop por cima (ou por baixo): bate no tampo (ou no piso) em vez de atravessar.
       // Vale com ou sem alvo: quem está num telhado não acerta, através do telhado, quem está embaixo.
       if (passable(o) || propType(o).shootThrough) continue;
@@ -47,29 +50,36 @@ export class CombatSystem {
   }
   // raio x corpo: de pé é um círculo; caído são três partes ao longo do chão (vale a mirada, se a bala passa nela)
   bodyHit(c, ox, oz, dx, dz, want) {
-    if (!c.down) { const t = rayCircle(ox, oz, dx, dz, c.x, c.z, c.r); return t < Infinity ? { t, c } : null; }
+    if (!low(c)) { const t = rayCircle(ox, oz, dx, dz, c.x, c.z, c.r); return t < Infinity ? { t, c } : null; }
     let best = null;
-    for (const [x, z, r, zone] of lyingParts(c.x, c.z, c.ang, c.kind === 'civ' || c.crawl)) {
+    for (const [x, z, r, zone] of lyingParts(c.x, c.z, c.ang, c.kind === 'civ' || c.crawl || c.prone)) {
       const t = rayCircle(ox, oz, dx, dz, x, z, r); if (t === Infinity) continue;
       if (zone === want) return { t, c, zone }; if (!best || t < best.t) best = { t, c, zone };
     }
     return best;
   }
-  // altura da mira: o jogador escolhe (cursor no corpo ou mira alta/baixa); NPCs miram no tronco, às vezes na perna ou na cabeça
+  // altura da mira: o jogador escolhe com o cursor no corpo (sem cursor, peito); NPCs miram no tronco, às vezes na perna ou na cabeça
   aimHeight(c) { return c.pid ? (c.aimH ?? AIM_DEFAULT) : AIM_DEFAULT + rand(-.42, .34); }
   fire(c, wd, wid, extra = 0) {
     const W = this.W, G = this.game, oy = c.y || 0; c.peek = .5;
-    const a = c.ang, s = Math.sin(a), co = Math.cos(a), gl = wd.len || .75, mx = c.x + .1 * co + (.2 + gl) * s, mz = c.z - .1 * s + (.2 + gl) * co;
-    if (c.down) extra += .1;   // atirando deitado: menos preciso
+    const a = c.ang, s = Math.sin(a), co = Math.cos(a), [mx, mz] = muzzleAt(c.x, c.z, a, wd);
+    if (c.down) extra += .1;   // ferido no chão: menos preciso
+    const firm = c.prone ? .55 : 1;   // deitado de propósito, com os cotovelos apoiados: mais firme
     W.emit('f', c.id, WIDS.indexOf(wid), r2(mx), r2(mz), r2(a), r2(oy));
     const blast = new Map();   // quantos chumbos cada um levou de perto
-    if (wd.rocket) G.explosions.fireRocket(c, mx, mz, s, co);
+    if (wd.rocket) {   // cano encostado na parede: o foguete sai antes dela, não do outro lado
+      const L = Math.hypot(mx - c.x, mz - c.z), y = oy + 1.2, t = Math.min(L, ...W.obs.filter(o => !passable(o) && y >= (o.y0 || 0) && y <= o.h).map(o => raySpan(c.x, c.z, s, co, o)[0] - .05)), k = Math.max(0, t) / L;
+      G.explosions.fireRocket(c, c.x + (mx - c.x) * k, c.z + (mz - c.z) * k, s, co);
+    }
     else for (let i = 0; i < wd.pel; i++) {
-      const spr = wd.sp + extra + (c.bloom || 0), aa = a + (Math.random() - .5) * 2 * spr, dx = Math.sin(aa), dz = Math.cos(aa);
+      const spr = (wd.sp + extra + (c.bloom || 0)) * (wd.pel > 1 ? 1 : firm), aa = a + (Math.random() - .5) * 2 * spr, dx = Math.sin(aa), dz = Math.cos(aa);
       const aim = { h: this.lastAimH = this.aimHeight(c), nv: (Math.random() - .5) * 2 * (.004 + spr * .6), free: c.pid ? c.aimP : null }, y0 = oy + muzzleY(c);
       let ox = c.x, oz = c.z, oh = y0, left = wd.pierce || 1, trav = 0, ex = ox, ez = oz, hit = 0, ey = y0; const skip = new Set();
       for (; ;) {
         const h = this.cast(ox, oz, dx, dz, (wd.range || 42) - trav, c, skip, oy, oh, aim); ex = ox + dx * h.t; ez = oz + dz * h.t; ey = h.y;
+        if (h.c && h.c.car && Math.random() < DRIVE.cover) {   // a lataria segurou: a bala para onde entrou no carro (porta, vidro, farol)
+          const t0 = Math.min(h.t, raySpan(ox, oz, dx, dz, h.c.car)[0]); ex = ox + dx * t0; ez = oz + dz * t0; ey = Math.min(oh + (h.y - oh) * t0 / Math.max(h.t, 1e-3), h.c.car.h - .05); hit = 'metal'; G.damage.damageProp(h.c.car, wd.dmg, dx, dz, 'bullet'); break;
+        }
         if (h.c) {
           hit = 1; const dist = trav + h.t, dmg = wd.dmg * falloff(wd, dist) * (h.c.faction === c.faction ? FRIENDLY_FIRE[c.team] : h.c.inf && c.team === 'e' ? 1.7 : 1);   // a pontaria fraca dos NPCs é para poupar o jogador, não o infectado
           if (wd.pel > 1 && dist < KNOCK.dist) { const b = blast.get(h.c) || { n: 0, dist }; b.n++; blast.set(h.c, b); }
@@ -109,27 +119,37 @@ export class CombatSystem {
       if (Math.abs((e.x - mx) * dz - (e.z - mz) * dx) < 1.6) { if (e.ai.idle) this.game.awareness.alert(e, false, c); e.ai.sup = 1.4; }
     }
   }
-  // soco (ou chute): acerta quem está à frente; inimigo desprevenido cai com um golpe; chute arromba porta
+  // golpe com o que está na mão (punhos, faca, taco, cano) ou chute. Três golpes emendam numa sequência, e o último é o forte;
+  // inimigo desprevenido é agarrado (abate); chute arromba porta
   melee(p, kick) {
-    const W = this.W, G = this.game, c = p.char; if (p.melCd > 0 || c.roll > 0 || c.vault || c.down) return;
-    p.melCd = kick ? .8 : .55; c.act = kick ? 2 : 1; c.actT = .45;
-    const s = Math.sin(c.ang), co = Math.cos(c.ang); let hit = 0;
-    for (const e of W.chars) {
-      if (e.dead || !c.isHostileTo(e)) continue;
-      const dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz); if (d > 1.9 || Math.abs((e.y || 0) - c.y) > 1) continue;
-      if (Math.abs(angDiff(Math.atan2(dx, dz), c.ang)) > 1.1) continue;
-      const ux = dx / (d || 1), uz = dz / (d || 1); hit = 1;
-      if (!kick && e.team === 'e' && e.ai.idle) { W.emit('tk', c.id, e.id); G.damage.kill(e, ux, uz, c, 1.2); continue; }
-      G.damage.hurt(e, kick ? 20 : 45, ux, uz, c, e.x, e.z, kick ? 1.4 : .35, kick ? 7 : 4); if (e.team === 'e') { G.awareness.alert(e, false, c); e.ai.stun = kick ? 1.3 : .6; }
+    const W = this.W, G = this.game, c = p.char; if (p.melCd > 0 || c.busy > 0 || c.roll > 0 || c.vault || low(c)) return;
+    const s = Math.sin(c.ang), co = Math.cos(c.ang), M = MELEE[c.mel], K = kick ? KICK : M, front = e => { const dx = e.x - c.x, dz = e.z - c.z; return Math.hypot(dx, dz) <= K.reach && Math.abs((e.y || 0) - c.y) <= 1 && Math.abs(angDiff(Math.atan2(dx, dz), c.ang)) <= K.arc; };
+    if (!kick) { const e = W.chars.find(e => e.team === 'e' && !e.dead && e.ai.idle && !e.grabbed && c.isHostileTo(e) && front(e) && los(c.x, c.z, e.x, e.z, W.obs, c.y, e.y || 0)); if (e) return this.takedown(p, e); }
+    const n = kick ? 0 : p.comboN = W.t - (p.comboT ?? -9) < COMBO ? ((p.comboN || 0) + 1) % 3 : 0, heavy = n === 2; p.melCd = kick ? K.cd : M.cd[n]; p.comboT = W.t + p.melCd; c.cd = Math.max(c.cd, p.melCd * .8); c.act = kick ? 2 : 1; c.actT = .45; let hit = 0;
+    for (const e of [...W.chars]) {
+      if (e.dead || !c.isHostileTo(e) || !front(e) || !los(c.x, c.z, e.x, e.z, W.obs, c.y, e.y || 0)) continue;
+      const dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; hit = 1;
+      G.damage.hurt(e, kick ? K.dmg : M.dmg[n], ux, uz, c, e.x, e.z, kick ? K.push : M.push * (heavy ? 1.8 : 1), kick ? 7 : heavy ? 6 : 4);
+      if (e.team === 'e' && !e.dead) { G.awareness.alert(e, false, c); e.ai.stun = Math.max(e.ai.stun || 0, kick ? K.stun : M.stun[n]); if (heavy && M.down && !e.down) G.damage.knockdown(e, ux, uz, c, M.down); }
+      if (c.mel === 'fist' && !kick) break;   // o punho acerta um de cada vez
     }
     for (const o of [...W.obs]) {
       if (boxDist(o, c.x + s * .8, c.z + co * .8) > .6 || (o.y0 || 0) > c.y + 1 || o.h < c.y + .3) continue;
       if (o.t === 'door' && !o.open) {
-        if (kick || o.hp < 60) { G.interaction.setDoor(o, true, true); hit = 2; for (const e of W.chars) if (!e.dead && e !== c && boxDist(o, e.x, e.z) < 1.6 && e.team !== c.team) { G.damage.hurt(e, 15, s, co, c, e.x, e.z, 1, 6); if (e.team === 'e') e.ai.stun = 1.5; } }
-        else { G.damage.damageProp(o, 25, s, co, 'melee'); hit = 2; }
-      } else if (o.hp !== Infinity && !o.open) { G.damage.damageProp(o, kick ? 30 : 20, s, co, 'melee'); hit = 2; }
+        if (kick || o.hp < 60) { G.interaction.setDoor(o, true, true, c); hit = 2; for (const e of W.chars) if (!e.dead && e !== c && boxDist(o, e.x, e.z) < 1.6 && e.team !== c.team) { G.damage.hurt(e, 15, s, co, c, e.x, e.z, 1, 6); if (e.team === 'e') e.ai.stun = 1.5; } }
+        else { G.damage.damageProp(o, K.prop + 5, s, co, 'melee'); hit = 2; }
+      } else if (o.hp !== Infinity && !o.open && !hit) { G.damage.damageProp(o, K.prop, s, co, 'melee'); hit = 2; }
       break;
     }
-    W.emit('ml', c.id, kick ? 1 : 0, hit); G.awareness.noise(c.x, c.z, hit ? 6 : 3, c, 'golpe');
+    W.emit('ml', c.id, kick ? 1 : 0, hit, n, MIDS.indexOf(c.mel)); G.awareness.noise(c.x, c.z, hit ? kick ? 6 : M.noise : 3, c, 'golpe');
+  }
+  // abate: agarra por trás (quem está de frente é virado), os dois ficam presos no gesto e só no fim ele morre. Não faz barulho.
+  // Se o atacante cair no meio, a vítima se solta
+  takedown(p, e) {
+    const W = this.W, G = this.game, c = p.char, M = MELEE[c.mel], dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz) || 1, ux = d > .05 ? dx / d : Math.sin(c.ang), uz = d > .05 ? dz / d : Math.cos(c.ang), T = M.take;
+    const q = { x: e.x - ux * GRAB.gap, z: e.z - uz * GRAB.gap, y: c.y }; collide(q, c.r, W.obs.filter(o => !o.open)); c.x = q.x; c.z = q.z; c.vx = c.vz = 0; c.crouch = c.prone = false;
+    c.ang = e.ang = Math.atan2(ux, uz); c.busy = T + .15; e.grabbed = c; e.ai.stun = T + .5; e.crouch = false; p.melCd = T + .2; c.cd = Math.max(c.cd, T + .2); p.comboT = -9;
+    W.emit('tk', c.id, e.id, MIDS.indexOf(c.mel), T);
+    W.later(T, () => { e.grabbed = null; if (e.dead) return; if (c.dead || c.down) { G.awareness.alert(e, false, c); return; } G.damage.kill(e, ux, uz, c, c.mel === 'fist' ? .6 : 1.4); });
   }
 }

@@ -26,20 +26,22 @@ import './fx/fxUpdate.js';
 import './input/grenadeArc.js';
 import './ui/aiDebug.js';
 import { gunSfx, dryFire } from './audio/sfx.js';
-import { WD, ORDER, ZONES, stepPlayer, angDiff, muzzleY, isLow, boxDist, groundAt } from '/shared/core.js';
+import { WD, ORDER, ZONES, stepPlayer, angDiff, isPushing, VAULT_T, muzzleY, muzzleAt, skyLight, isLow, boxDist, groundAt, DRIVE } from '/shared/core.js';
 import { $, R, isTouch } from './core/util.js';
 import { renderer, scene, camera } from './render/renderer.js';
-import { sun, SUN_DIR, spot, mates, aura, pf, ef, xf } from './render/lights.js';
-import { updateEnv } from './render/environment.js';
+import { sun, SUN_DIR, spot, head2, lamp, mates, aura, pf, ef, xf } from './render/lights.js';
+import { LIT, updateTorches } from './world/torches.js';
+import { updateGrass } from './world/grass.js';
+import { envState, updateEnv, isDark } from './render/environment.js';
 import { exitMat } from './render/materials.js';
 import { nameEls } from './world/worldState.js';
 import { loadAssets } from './assets/assets.js';
-import { animChar } from './characters/characterView.js';
+import { animChar, fireChar, gunPoint } from './characters/characterView.js';
 import { muzzleFx, ringFx, casingFx } from './fx/effects.js';
 import { SM, C } from './render/particles.js';
 import { initAudio } from './audio/audio.js';
 import { sock, joined, timeOff, pred, vOff, view } from './net/net.js';
-import { keys, mouse, mode, aimPt, moveRel, gAim, gTarget, lastMv, joy, touchFire, padSprint, readPad } from './input/input.js';
+import { keys, mouse, mode, aimPt, gAim, gTarget, lastMv, joy, touchFire, padSprint, readPad, stance } from './input/input.js';
 import { toast, v3, toScreen, hud } from './ui/hud.js';
 import { ray, aimPlane, floorPlane, hit3, ndc, camLook, camKick, worldAnim } from './world/worldAnim.js';
 import { updateFeet, updateVis, applyVis } from './world/visibility.js';
@@ -48,6 +50,9 @@ import { updateFx } from './fx/fxUpdate.js';
 import { drawArc, nearInteract } from './input/grenadeArc.js';
 import { loadStoryModels } from './story/models.js';
 import { updateStory } from './story/story.js';
+import { driveInput, predictCar, updateCars, beams } from './world/driving.js';
+import { bodies, pushedLocal, updateMovables } from './world/movables.js';
+import { updateKnocked } from './world/knocked.js';
 import { aimTrace, aimInput, aimLabel } from './input/aim.js';
 
 function frame(now) {
@@ -57,13 +62,9 @@ function frame(now) {
   if (joined && timeOff !== null) {
     const mv = { x: 0, z: 0 }; let firing = false;
     {
-      // teclado: W anda para onde o personagem mira, S recua, A/D andam de lado em volta da mira (como em shooters 2.5D de mira livre).
-      // M troca para o modo "tela" (W sempre para cima). Controle e toque continuam pela tela, como em twin-stick.
+      // teclado: W sempre anda para cima na tela, como o controle e o toque (twin-stick); o mouse só mira
       let f = 0, r = 0; if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1; if (keys.KeyD || keys.ArrowRight) r += 1; if (keys.KeyA || keys.ArrowLeft) r -= 1;
-      if (moveRel === 'aim' && mode === 'mouse') {
-        if (S.aimDist > 1.1 || S.moveBasis === null) S.moveBasis = S.aimAng;
-        const fx = Math.sin(S.moveBasis), fz = Math.cos(S.moveBasis); mv.x += fx * f - fz * r; mv.z += fz * f + fx * r;
-      } else { mv.z -= f; mv.x += r; }
+      mv.z -= f; mv.x += r;
     }
     if (readPad(mv)) firing = true;
     if (joy.L) { mv.x += joy.L.dx; mv.z += joy.L.dy; }
@@ -81,15 +82,19 @@ function frame(now) {
     }
     if (S.ui) { mv.x = mv.z = 0; firing = false; S.aimAng = S.uiAng ?? S.aimAng; S.rollReq = S.slideReq = false; for (const k in keys) keys[k] = false; mouse.down = false; } else S.uiAng = null;   // painel aberto: parado, de frente para quem fala
     const m = Math.hypot(mv.x, mv.z); if (m > 1) { mv.x /= m; mv.z /= m; } lastMv.x = mv.x; lastMv.z = mv.z;
-    const alive = S.me && !S.me[13];
-    if (gAim) firing = false;
-    if (sprint && S.crouch && Math.hypot(mv.x, mv.z) > .3) { S.crouch = false; $('bCr').classList.remove('on'); }
+    const alive = S.me && !S.me[13], car = alive ? S.drive : null;
+    if (car) { S.aimAng = car.yaw; S.aimC = S.aimZone = null; firing = false; }   // dirigindo: olha para a frente do carro e não atira
+    if (gAim || pred.busy > 0) firing = false;   // abatendo ou pegando do chão: preso no gesto
+    const trigger = firing; if (pred.carry) S.fireLock = true; else if (!firing) S.fireLock = false; if (S.fireLock) firing = false;   // mãos ocupadas: o clique arremessa (no servidor), e a arma espera soltar o botão
+    if (sprint && S.crouch && Math.hypot(mv.x, mv.z) > .3) stance(false);
+    if (S.prone && (!S.crouch || car || pred.carry || pred.down)) stance(S.crouch && !car);
     // padrão de twin-stick: o corpo olha para a mira; correndo (sem atirar), vira para onde está indo
-    const runFace = sprint && Math.hypot(mv.x, mv.z) > .3 && !firing && !gAim && pred.sta > 0 && !pred.ex;
-    S.faceAng = runFace ? S.faceAng + Math.max(-rdt * 14, Math.min(rdt * 14, angDiff(Math.atan2(mv.x, mv.z), S.faceAng))) : S.aimAng;
-    const inp = { s: ++S.seq, dt: rdt, ...aimInput(aimAt, S.aimDist), mx: mv.x, mz: mv.z, a: S.faceAng, f: firing && alive, r: S.rollReq && alive, c: S.crouch && alive, sp: !!sprint && alive, sl: S.slideReq && alive };
+    const runFace = sprint && Math.hypot(mv.x, mv.z) > .3 && !firing && !gAim && pred.sta > 0 && !pred.ex && !pred.carry || isPushing(pred) && !firing;   // empurrando, encara o objeto
+    if (pred.busy > 0) S.faceAng = S.charMap.get(S.myChar)?.ang ?? S.faceAng; else if (!(pred.lift > 0)) S.faceAng = runFace ? S.faceAng + Math.max(-rdt * 14, Math.min(rdt * 14, angDiff(Math.atan2(mv.x, mv.z), S.faceAng))) : S.aimAng;
+    const inp = { s: ++S.seq, dt: rdt, ...aimInput(aimAt, S.aimDist), mx: mv.x, mz: mv.z, a: S.faceAng, f: trigger && alive, r: S.rollReq && alive, c: S.crouch && alive, pr: S.prone && alive, sp: !!sprint && alive, sl: S.slideReq && alive, l: S.lamp && alive };
+    if (car) Object.assign(inp, driveInput(mv), { mx: 0, mz: 0, r: false, sl: false, c: false, pr: false, sp: false });
     S.rollReq = false; S.fireTap = false; S.slideReq = false;
-    if (alive) { stepPlayer(pred, inp, rdt, S.obsList); if (pred.sprint) S.stress += rdt * 5; S.pending.push(inp); if (S.pending.length > 120) S.pending.shift(); }
+    if (alive) { if (car) { predictCar(car, inp, rdt); pred.x = car.x; pred.z = car.z; pred.sprint = false; } else { stepPlayer(pred, inp, rdt, S.obsList, bodies()); pushedLocal(pred.pushed); } if (pred.sprint) S.stress += rdt * 5; S.pending.push(inp); if (S.pending.length > 120) S.pending.shift(); }
     sock.emit('in', inp);
     // tiro previsto localmente: efeito imediato, dano decidido pelo servidor
     S.localCd -= rdt;
@@ -97,47 +102,54 @@ function frame(now) {
       const w = S.me[9][S.me[8]] || S.me[9][0], wd = WD[ORDER[w[0]]];
       if (firing && !S.wasFiring && w[1] === 0 && S.me[10] < 0) dryFire();
       if (!firing) S.semiLock = false;
-      if (firing && w[1] > 0 && S.me[10] < 0 && !(pred.roll > 0) && !(wd.semi && S.semiLock)) {
+      if (firing && w[1] > 0 && S.me[10] < 0 && !(pred.roll > 0) && !pred.vault && !(wd.semi && S.semiLock)) {
         if (!S.wasFiring) S.localCd = Math.min(S.localCd, 0);
         while (S.localCd <= 0) {
           if (wd.semi) S.semiLock = true;
-          S.localCd += wd.rate; S.lastShot = now; const s = Math.sin(S.aimAng), co = Math.cos(S.aimAng), mx2 = pred.x + .1 * co + (.2 + wd.len) * s, mz2 = pred.z - .1 * s + (.2 + wd.len) * co;
-          S.FY = (pred.y || 0) + (pred.down ? muzzleY(pred) - 1.2 : 0); muzzleFx(mx2, mz2, S.aimAng, wd.fx || 1); if (!wd.rocket) casingFx(pred.x, pred.z, S.aimAng, wd.shell); pf.position.set(mx2, S.FY + 1.3, mz2); S.FY = 0; pf.intensity = 30 * (wd.fx || 1);
-          gunSfx(ORDER[w[0]], 0, 0); S.shake = Math.min(1, S.shake + wd.shake); camKick.x -= s * wd.kick * 3; camKick.z -= co * wd.kick * 3; S.stress += 2; S.recoil = Math.min(.25, S.recoil + .06 + wd.kick * .3);
+          S.localCd += wd.rate; S.lastShot = now; const s = Math.sin(S.aimAng), co = Math.cos(S.aimAng), [mx2, mz2] = muzzleAt(pred.x, pred.z, S.aimAng, wd), me = S.charMap.get(S.myChar);
+          S.FY = (pred.y || 0) + (muzzleY(pred) - 1.2); const tip = fireChar(me, wd.kick), fx = tip ? tip.x : mx2, fz = tip ? tip.z : mz2; muzzleFx(fx, fz, S.aimAng, wd.fx || 1, tip && tip.y); if (!wd.rocket) casingFx(pred.x, pred.z, S.aimAng, wd.shell, tip && gunPoint(me, 'ejecao')); pf.position.set(fx, (tip ? tip.y : S.FY + 1.2) + .1, fz); S.FY = 0; pf.intensity = 30 * (wd.fx || 1);
+          gunSfx(ORDER[w[0]], 0, 0); S.shake = Math.min(1, S.shake + wd.shake); camKick.x -= s * wd.kick * 3; camKick.z -= co * wd.kick * 3; S.stress += 2;
           if (noiseT <= 0) { noiseT = .45; ringFx(pred.x, pred.z, wd.noise || 16, .12, 0xffffff, .6); }
           if (wd.semi) break;
         }
       } else S.localCd = Math.max(S.localCd, 0);
       // cano fumegando depois de uma rajada
-      const since = now - S.lastShot; if (since > 120 && since < 1600 && Math.random() < rdt * 14) { const s = Math.sin(S.aimAng), co = Math.cos(S.aimAng), L = .2 + wd.len; SM.emit(pred.x + .1 * co + L * s, (pred.y || 0) + 1.3, pred.z - .1 * s + L * co, R(-.1, .1), R(.4, .9), R(-.1, .1), R(.9, 1.5), .06, R(.35, .6), C.gun0, C.gun1, .22 * (1 - since / 1600), 1.5, -.3); }
+      const since = now - S.lastShot; if (since > 120 && since < 1600 && Math.random() < rdt * 14) { const p = gunPoint(S.charMap.get(S.myChar), 'cano'); if (p) SM.emit(p.x, p.y + .05, p.z, R(-.1, .1), R(.4, .9), R(-.1, .1), R(.9, 1.5), .06, R(.35, .6), C.gun0, C.gun1, .22 * (1 - since / 1600), 1.5, -.3); }
     }
     S.wasFiring = firing; noiseT -= rdt;
     vOff.x *= Math.exp(-rdt * 10); vOff.z *= Math.exp(-rdt * 10);
     interpChars(now / 1000 + timeOff - .1);
+    updateCars(rdt, vOff, view);
     const mine = S.charMap.get(S.myChar);
     if (mine && alive) {
       mine.x = pred.x + vOff.x; mine.z = pred.z + vOff.z; mine.ang = S.faceAng; const peek = now - S.lastShot < 500, cov = S.crouch && !peek && S.obsList.some(o => isLow(o, pred.y || 0) && boxDist(o, pred.x, pred.z) < .9);
-      mine.flags = (mine.srvFlags & (512 | 1024 | 2048 | 4096)) | (pred.roll > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.roll > 0) ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0);
-      mine.y = pred.y || 0; mine.floorY = groundAt(mine.x, mine.z, mine.y, S.obsList); if (firing && !gAim && S.me && S.me[10] < 0) mine.shotT = .15;
+      mine.flags = (mine.srvFlags & (8 | 512 | 1024 | 2048 | 4096)) | (car ? 16384 : 0) | (pred.roll > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.roll > 0) ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0) | (isPushing(pred) ? 32768 : 0) | (pred.vault && pred.vault.T > VAULT_T ? 65536 : 0) | (pred.carry ? 131072 : 0) | (pred.prone ? 262144 : 0);
+      mine.y = pred.y || 0; mine.floorY = groundAt(mine.x, mine.z, mine.y, S.obsList); if (firing && !gAim && S.me && S.me[10] < 0) mine.shotT = .35;
       if (pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
     }
     if (mine) { view.x = mine.x; view.z = mine.z; }
-    updateVis(rdt, mine);
+    if (mine) mine.flags = mine.flags & ~LIT | (S.lamp && alive && !car ? LIT : 0); updateTorches(1 - skyLight(envState.hour, envState.weather)); updateGrass(rdt, view);
+    updateVis(rdt, mine); updateMovables(rdt); updateKnocked(rdt);
     for (const c of S.charMap.values()) animChar(c, dt);
     applyVis(); updateFeet(rdt);
     if (mine && alive && pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
-    if (mine) { S.recoil = Math.max(0, S.recoil - dt * 1.6); mine.recoil = S.recoil; }
     updateFx(dt);
     const ZZ = S.ZONEZ || ZONES, zi = ZZ.findIndex(Z => view.z <= Z.z0 && view.z > Z.z1); if (zi >= 0 && zi !== S.sector) { S.sector = zi; if (zi > S.maxSector) { S.maxSector = zi; toast(`Setor ${zi + 1} · ${S.ZN[zi] || ZZ[zi].n}`); } }
     // luzes e câmera
     const s = Math.sin(S.aimAng), co = Math.cos(S.aimAng);
-    const vy = mine ? mine.y || 0 : 0; spot.position.set(view.x + s * .6, vy + 2.3, view.z + co * .6); spot.target.position.set(view.x + s * 12, 0, view.z + co * 12); aura.position.set(view.x, vy + 2.2, view.z);
+    const vy = mine ? mine.y || 0 : 0; if (car) {   // no carro a lanterna apaga; à noite ela e o head2 viram os dois faróis (o que quebrou não acende)
+      const B = isDark() ? beams(car) : []; lamp.own = lamp.head2 = 0; spot.distance = 34; spot.angle = .42;
+      for (const b of B) { const L = b.left ? spot : head2; lamp[b.left ? 'own' : 'head2'] = B.length > 1 ? .75 : 1; L.position.set(b.x, .8, b.z); L.target.position.set(b.x + s * 14, 0, b.z + co * 14); }
+    } else { lamp.own = S.lamp ? 1 : 0; lamp.head2 = 0; spot.distance = 22; spot.angle = .6; spot.position.set(view.x + s * .6, vy + 2.3, view.z + co * .6); spot.target.position.set(view.x + s * 12, 0, view.z + co * 12); }
+    aura.position.set(view.x, vy + 2.2, view.z);
     sun.position.set(view.x + SUN_DIR.x * 40, SUN_DIR.y * 40, view.z + SUN_DIR.z * 40); sun.target.position.set(view.x, 0, view.z);
-    let mi = 0; for (const el of nameEls.values()) { const c = S.charMap.get(el.cid); if (!c || c.dead || mi >= 3) continue; const L = mates[mi++], a = c.ang; L.intensity = 1.6; L.position.set(c.x + Math.sin(a) * .6, 2.3, c.z + Math.cos(a) * .6); L.target.position.set(c.x + Math.sin(a) * 10, 0, c.z + Math.cos(a) * 10); }
+    let mi = 0; for (const el of nameEls.values()) { const c = S.charMap.get(el.cid); if (!c || c.dead || mi >= 3) continue; const ride = c.flags & 16384 ? S.obsList.find(o => o.drv === c.id) : null, B = ride && isDark() ? beams(ride) : []; if (ride ? !B.length : !(c.flags & LIT)) continue; const L = mates[mi++], a = ride ? ride.yaw : c.ang; if (ride) { L.intensity = 1.6; const n = B.length, x = B.reduce((t, b) => t + b.x, 0) / n, z = B.reduce((t, b) => t + b.z, 0) / n; L.position.set(x, .8, z); L.target.position.set(x + Math.sin(a) * 14, 0, z + Math.cos(a) * 14); continue; } L.intensity = 1.6; L.position.set(c.x + Math.sin(a) * .6, 2.3, c.z + Math.cos(a) * .6); L.target.position.set(c.x + Math.sin(a) * 10, 0, c.z + Math.cos(a) * 10); }
     for (; mi < 3; mi++) mates[mi].intensity = 0;
-    const port = camera.aspect < 1, H = (port ? 21 : 15) * (window.__dbgZoom || 1), look = window.__dbgZoom ? 0 : port ? 2 : 3;
+    const sp = car ? Math.hypot(car.vx, car.vz) : 0; camUp += (sp / DRIVE.max - camUp) * Math.min(1, rdt * 1.5);   // correndo, a câmera sobe e mostra mais à frente
+    const port = camera.aspect < 1, H = (port ? 21 : 15) * (1 + camUp * .4) * (window.__dbgZoom || 1), look = window.__dbgZoom ? 0 : port ? 2 : 3;
     // câmera adianta na direção do cursor (quanto mais longe o cursor, mais ela mostra à frente), como nos shooters de mira livre
     let lx = s * look, lz = co * look; if (mode === 'mouse' && aimPt.ok && !window.__dbgZoom) { lx = Math.max(-5, Math.min(5, (aimPt.x - view.x) * .28)); lz = Math.max(-4, Math.min(4.5, (aimPt.z - view.z) * .28)); }
+    if (car) { lx = car.vx * .5; lz = car.vz * .4; }
     if (S.ui) { lx = 0; lz = 2.6; }   // conversando: sobe a cena para o painel não tapar quem fala
     camLook.lerp(v3.set(view.x + lx, vy * .6, view.z + lz), Math.min(1, rdt * 4)); camKick.multiplyScalar(Math.exp(-rdt * 12));
     S.shake = Math.max(0, S.shake - rdt * 2.2); const sh = S.shake * S.shake * .9;
@@ -147,8 +159,8 @@ function frame(now) {
     S.hurtV = Math.max(0, S.hurtV - rdt * 1.5); S.flashV = Math.max(0, S.flashV - rdt * 2.5); S.hitmark -= rdt; S.killmark -= rdt; S.stress = Math.max(0, S.stress - rdt * 4);
     const alerted = S.snaps.length && [...S.snaps[S.snaps.length - 1].cm.values()].some(a => a[6] === 1 && !(a[5] & 5));
     const target = 72 + Math.min(70, S.stress) + (100 - (S.me ? S.me[7] : 100)) * .4 + (alerted ? 12 : 0); S.bpm += (target - S.bpm) * Math.min(1, rdt * .8); S.bpm = Math.max(55, Math.min(190, S.bpm));
-    const xh = $('xh'); xh.style.display = 'block'; const p = mode === 'mouse' ? [mouse.x, mouse.y] : toScreen(view.x + s * 6, 1.2, view.z + co * 6); xh.style.left = p[0] + 'px'; xh.style.top = p[1] + 'px';
-    const xz = $('xz'), zt = aimLabel(); xz.style.display = zt ? 'block' : 'none'; if (zt) { xz.textContent = zt[0]; xz.className = zt[1]; xz.style.left = p[0] + 'px'; xz.style.top = p[1] + 'px'; }
+    const xh = $('xh'); xh.style.display = car ? 'none' : 'block'; const p = mode === 'mouse' ? [mouse.x, mouse.y] : toScreen(view.x + s * 6, 1.2, view.z + co * 6); xh.style.left = p[0] + 'px'; xh.style.top = p[1] + 'px';
+    const xz = $('xz'), zt = car ? null : aimLabel(); xz.style.display = zt ? 'block' : 'none'; if (zt) { xz.textContent = zt[0]; xz.className = zt[1]; xz.style.left = p[0] + 'px'; xz.style.top = p[1] + 'px'; }
     const n = alive ? nearInteract() : null, tip = $('tip');
     if (n) { const q = toScreen(n.x, (n.y ?? 2), n.z); tip.style.display = 'block'; tip.style.left = q[0] + 'px'; tip.style.top = q[1] + 'px'; tip.textContent = isTouch ? (n.touch ? n.touch + ' · ' : '') + n.t : (mode === 'pad' ? (n.pad || 'A') + ' · ' : (n.key || 'E') + ' · ') + n.t; } else tip.style.display = 'none';
     $('bRec').style.display = n && !n.key ? 'block' : 'none'; if (n) $('bRec').textContent = n.t;
@@ -156,15 +168,15 @@ function frame(now) {
     drawArc(gTarget());
     const stn = $('stn');
     if (mine && alive) {
-      const sta = pred.sta ?? 1, stxt = mine.flags & 16 ? 'Coberto' : S.crouch ? 'Agachado' : '';
-      if (sta < .99 || stxt) { const q = toScreen(mine.x, 0, mine.z); stn.style.display = 'block'; stn.style.transform = `translate(${q[0] - 35}px,${q[1] + 14}px)`; stn.firstChild.textContent = stxt; stn.lastChild.style.visibility = sta < .99 ? 'visible' : 'hidden'; stn.lastChild.firstChild.style.width = Math.round(sta * 100) + '%'; stn.className = pred.ex ? 'ex' : ''; stn.style.color = mine.flags & 16 ? '#7fd4ff' : '#e8e2d8'; }
+      const sta = pred.sta ?? 1, spot = S.me[31] || 0, low = S.crouch || S.prone, hid = S.me[32] || [1, 1, 0], where = S.lamp && hid[1] < .6 ? 'Lanterna acesa' : hid[2] ? 'No mato' : hid[1] < .35 ? 'No escuro' : '', stxt = !low && !where ? '' : (where || (S.prone ? 'Deitado' : mine.flags & 16 ? 'Coberto' : 'Agachado')) + (spot >= .99 ? ' · visto' : spot > .05 ? ' · notado ' + Math.round(spot * 100) + '%' : low && !S.lamp ? ' · oculto' : '');
+      if (sta < .99 || stxt) { const q = toScreen(mine.x, 0, mine.z); stn.style.display = 'block'; stn.style.transform = `translate(${q[0] - 35}px,${q[1] + 14}px)`; stn.firstChild.textContent = stxt; stn.lastChild.style.visibility = sta < .99 ? 'visible' : 'hidden'; stn.lastChild.firstChild.style.width = Math.round(sta * 100) + '%'; stn.className = pred.ex ? 'ex' : ''; stn.style.color = spot >= .99 ? '#ff6a4a' : spot > .05 ? '#ffd36b' : mine.flags & 16 ? '#7fd4ff' : '#e8e2d8'; }
       else stn.style.display = 'none';
     } else stn.style.display = 'none';
     hud(rdt); updateStory();
   }
   renderer.render(scene, camera);
 }
-let noiseT = 0;
+let noiseT = 0, camUp = 0;
 requestAnimationFrame(frame);
 
 /* ---------- entrar ---------- */

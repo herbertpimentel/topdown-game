@@ -1,6 +1,8 @@
-// Collectable: itens no chão. Encostou, pegou; cada tipo tem o seu efeito em COLLECT.
+// Collectable: itens no chão. E pega, com o gesto de abaixar; cada tipo tem o seu efeito em COLLECT.
 import { rand, round2 as r2 } from '../../shared/math.js';
+import { MELEE, PICK, findPickup, canTake } from '../../shared/melee.js';
 import { WD } from '../../shared/weapons.js';
+import { THROWS } from '../../shared/stealth.js';
 import { groundAt, collide, los } from '../../shared/physics.js';
 
 // efeito de cada item; devolve false quando não dá para pegar agora (ex.: vida cheia)
@@ -8,6 +10,8 @@ const COLLECT = {
   med(p, _, g) { if (p.char.hp >= 100 && !(p.char.leg > 0)) return false; if (p.char.down) g.damage.revive(p.char, p.char.hp); p.char.leg = 0; p.char.hp = Math.min(100, p.char.hp + 40); p.toast('+40 de vida'); },
   ammo(p) { p.inventory.addAmmoAll(); p.toast('Munição'); },
   grenade(p) { p.gren += 2; p.toast('+2 granadas'); },
+  ...Object.fromEntries(THROWS.map(t => [t.id, p => { if (p[t.bag] >= t.max) return false; const n = ++p[t.bag]; p.toast(`${n} ${(n === 1 ? t.n : t.ns).toLowerCase()}`); }])),
+  melee(p, kind, g, k) { const c = p.char, old = c.mel; c.mel = kind; p.toast('Pegou: ' + MELEE[kind].n); if (old !== 'fist') g.loot.spawn(old, k.x, k.z, k.y); },   // a que estava na mão fica no lugar
   weapon(p, kind, g, k) { p.inventory.addWeapon(kind, k.ammo); p.toast('Pegou: ' + WD[kind].n); }
 };
 
@@ -35,12 +39,20 @@ export class LootSystem {
     W.pickups.set(k.id, k); W.emit('p+', k.id, id, r2(k.x), r2(k.z), r2(y), r2(c.x), r2(c.z));
   }
   collect(p, k) {
-    const fx = WD[k.kind] ? COLLECT.weapon : COLLECT[k.kind]; if (fx ? fx(p, k.kind, this.game, k) === false : !this.game.mode.collect(p, k)) return false;
+    const fx = WD[k.kind] ? COLLECT.weapon : MELEE[k.kind] ? COLLECT.melee : COLLECT[k.kind]; if (fx ? fx(p, k.kind, this.game, k) === false : !this.game.mode.collect(p, k)) return false;
     this.W.pickups.delete(k.id); this.W.emit('p-', k.id); return true;
   }
-  // pega o que estiver encostando no jogador
-  update(p) {
-    const c = p.char;
-    for (const k of [...this.W.pickups.values()]) if (!(k.at > this.W.t) && Math.hypot(k.x - c.x, k.z - c.z) < 1.1 && Math.abs((k.y || 0) - c.y) < 1.2) this.collect(p, k);
+  // o que interessa saber do jogador para oferecer um item
+  state(p) { const c = p.char; return { hp: c.hp, leg: c.leg, rocks: p.rocks, bottles: p.bottles, cans: p.cans, mel: c.mel }; }
+  // item ao alcance da mão (o mais perto que serve), sem parede no meio
+  reachable(p) { const c = p.char, W = this.W; return findPickup(c, [...W.pickups.values()], this.state(p), k => !(k.at > W.t) && los(c.x, c.z, k.x, k.z, W.obs, c.y || 0, k.y || 0)); }
+  // abaixa e pega: a mão chega ao chão um pouco depois, e leva também o que estiver junto
+  grab(p, k) {
+    const c = p.char, W = this.W, dx = k.x - c.x, dz = k.z - c.z; if (Math.hypot(dx, dz) > .15) c.ang = Math.atan2(dx, dz);
+    c.busy = PICK.T; W.emit('pu', c.id, r2((k.y || 0) - (c.y || 0)), r2(Math.min(.75, Math.hypot(dx, dz))));
+    W.later(PICK.at, () => {
+      if (c.dead || c.down) return; const near = [...W.pickups.values()].filter(q => q !== k && !(q.at > W.t) && !MELEE[q.kind] && Math.hypot(q.x - k.x, q.z - k.z) < PICK.near && Math.abs((q.y || 0) - (k.y || 0)) < .3);
+      for (const q of [k, ...near]) if (W.pickups.has(q.id) && canTake(q.kind, this.state(p))) this.collect(p, q);
+    });
   }
 }

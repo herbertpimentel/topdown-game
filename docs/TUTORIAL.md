@@ -955,6 +955,8 @@ fase += (velocidade * dt / tamanhoDoPasso) * Math.PI;
 
 Uma passada (meia volta do seno) acontece a cada `tamanhoDoPasso` metros. Andando devagar, o passo é lento; correndo, é rápido. O pé para de escorregar. O corpo também sobe e desce um pouco com `|cos(fase)|`, que tem dois picos por volta, um por passo.
 
+Só com o seno na coxa, a corrida ainda fica dura: o joelho quase não dobra. No jogo, a conta é feita ao contrário. Dizemos **onde o pé está** em cada momento da passada (parado no chão enquanto o corpo passa por cima, depois subindo atrás e vindo para a frente) e a perna é calculada a partir disso, com a técnica da próxima seção. O joelho dobra sozinho porque o pé chega perto do quadril. Veja `footPath` e `solveLeg` em `avatar.js`.
+
 ## 7.3 As mãos na arma: cinemática inversa
 
 Até agora dissemos quanto cada junta gira e vimos onde a mão foi parar. Isso se chama **cinemática direta**. Para segurar a arma, queremos o contrário: sabemos **onde a mão deve estar** e precisamos descobrir quanto girar o ombro e o cotovelo. Isso é **cinemática inversa** (IK, de *inverse kinematics*).

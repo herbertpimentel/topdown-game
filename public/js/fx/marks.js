@@ -4,7 +4,7 @@
 // acaba onde a superfície acaba. Some junto se o prop for destruído.
 import * as THREE from 'three';
 import { S } from '../core/state.js';
-import { passable, rayBox, PI, TAU } from '/shared/core.js';
+import { passable, rayBox, boxDist, PI, TAU } from '/shared/core.js';
 import { R, pick, isTouch } from '../core/util.js';
 import { planeGeo } from '../render/materials.js';
 import { bloodMats, ichorMats } from '../render/textures.js';
@@ -66,7 +66,7 @@ function stick(o, mat, pt, n, sx, sy, life, up = null, obj = null) {
   if (!g) return null;
   const m = new THREE.Mesh(g, mat); m.position.copy(pt); m.renderOrder = 2; m.receiveShadow = true; m.userData.mark = 1; wAdd(m);
   let part = obj; while (part && !part.userData.part) part = part.parent;
-  if (part) part.attach(m); else if (o && o.car) o.car.root.attach(m);   // porta ou peça que abre: a marca gira com ela; carro: desce junto quando o pneu murcha
+  if (part) part.attach(m); else if (o && o.car) o.car.root.attach(m); else if (o && o.rig) o.rig.attach(m);   // porta ou peça que abre: a marca gira com ela; carro: desce junto quando o pneu murcha
   const k = { m, prop: o ? o.id : 0, o, obj, t: R(life[0], life[1]) }; all.push(k); if (all.length > MAX) drop(all.shift());
   if (o && o.occ && o.occ.length) k.occ = o.occ.find(q => q.box.containsPoint(pt)) || o.occ[0];
   return k;
@@ -91,7 +91,7 @@ function propAt(x, z, y) {
   let best = null, bd = .25;
   for (const o of S.obsList) {
     if (passable(o) || y < (o.y0 || 0) - .05 || y > o.h + .05) continue;
-    const dx = Math.max(Math.abs(x - o.x) - o.w / 2, 0), dz = Math.max(Math.abs(z - o.z) - o.d / 2, 0), d = Math.hypot(dx, dz); if (d < bd) { bd = d; best = o; }
+    const d = boxDist(o, x, z); if (d < bd) { bd = d; best = o; }
   }
   return best;
 }

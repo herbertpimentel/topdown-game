@@ -49,6 +49,6 @@ for (const id of new Set(Object.values(ARMORY).flat().map(a => a[1]))) {
   const k = [...w.pickups.values()].find(q => q.kind === id);
   check(`${id}: atira com ela, caído continua com ela, morto a larga`, ok && keeps && k && k.ammo.mag === left, `dano em 5 s=${hurt | 0}`);
   if (id === 'shotgun') { for (const q of w.pickups.values()) if (q !== k) w.pickups.delete(q.id);   // só a arma, sem o item sorteado
-    me.x = k.x; me.z = k.z; G.step({}, 2); const s = G.p.inventory.slots.find(q => q.id === id); check('jogador pega a arma largada com a munição dela', s && s.mag === left && s.res === WD[id].mag, s && `${s.mag}/${s.res}`); }
+    me.x = k.x; me.z = k.z; G.g.interaction.interact(G.p); G.step({}, 20); const s = G.p.inventory.slots.find(q => q.id === id); check('jogador pega a arma largada com a munição dela', s && s.mag === left && s.res === WD[id].mag, s && `${s.mag}/${s.res}`); }
 }
 done();
