@@ -163,7 +163,7 @@ export class Game {
   /* ---------- tick ---------- */
   tick(dt) {
     const W = this.world; W.t += dt;
-    if (this.state !== 'play') { this.endT -= dt; if (this.endT <= 0) { this.reset(); return; } }
+    if (this.state !== 'play') { this.endT -= dt; if (this.endT <= 0) { if (this.state === 'win') this.levelName = this.mode.nextChapter?.() || this.levelName; this.reset(); return; } }
     const live = [...this.players.values()]; if (!live.length && this.emptyT > 0 && (this.emptyT -= dt) <= 0) { this.reset(); return; }
     for (const p of live) this.updatePlayer(p, dt);
     if (this.state === 'play' && live.length && live.every(p => p.char.dead)) this.mode.wiped();

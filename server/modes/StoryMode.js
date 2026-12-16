@@ -5,7 +5,7 @@ import { TEAM } from '../entities/Character.js';
 import { los } from '../../shared/physics.js';
 import { partIndex } from '../../shared/interactables.js';
 import { round2 as r2 } from '../../shared/math.js';
-import { CHAPTERS } from '../story/chapters/index.js';
+import { CHAPTERS, NEXT_CHAPTER } from '../story/chapters/index.js';
 import { StoryState } from '../story/State.js';
 import { Quests } from '../story/Quests.js';
 import { Dialogue } from '../story/Dialogue.js';
@@ -56,6 +56,7 @@ export class StoryMode extends Mode {
   }
   left(p) { this.dialogue.open.delete(p.id); this.puzzles.close(p); }
   respawnPoint() { const k = this.state.checkpoint; return k ? this.spot(k) : this.W.start; }
+  nextChapter() { return NEXT_CHAPTER[this.chapter.id]; }
   recruitable(c) { return c.team === TEAM.NEUTRAL && !c.npc; }
   finish() { for (const p of this.game.players.values()) { this.dialogue.close(p); this.puzzles.close(p); } this.sync(); this.game.end(true, this.chapter.ending, 'Fim do capítulo'); }
 
