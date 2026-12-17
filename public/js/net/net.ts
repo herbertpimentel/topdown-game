@@ -26,7 +26,7 @@ import { addOccluder } from '../world/occlusion.js';
 import { camKick } from '../world/worldAnim.js';
 import { boltFx } from '../fx/gunFx.js';
 import { bandaged } from '../characters/handheld.js';
-import { strike, takedown, pickUp, useHand, strikeTime } from '../characters/action.js';
+import { strike, takedown, pickUp, dropItem, useHand, strikeTime } from '../characters/action.js';
 import { sparks, bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup, rockFx, splashFx, plopFx, landFx } from '../fx/effects.js';
 import { dv, pv } from '../audio/audio.js';
 import { toast } from '../ui/hud.js';
@@ -161,6 +161,7 @@ function handleEvent(e) {
     if (e[3] === 2) { smashNear(c.x + Math.sin(c.ang), c.z + Math.cos(c.ang), Math.sin(c.ang), Math.cos(c.ang)); S.FY = c.y || 0; puff(c.x + Math.sin(c.ang) * .9, S.FY + 1, c.z + Math.cos(c.ang) * .9, 4, C.dust0, C.dust1, .3, 1, .6, .45, 1); }
   }
   else if (k === 'pu') { const c = S.charMap.get(e[1]); if (c) pickUp(c, e[2], e[3]); }
+  else if (k === 'drop') { const c = S.charMap.get(e[1]); if (c) dropItem(c); }
   else if (k === 'hl') { const c = S.charMap.get(e[1]); if (c) { bandaged(c); c.pop = .06; label(e[2] > 0 ? '+' + e[2] : 'Curado', c, 0, 0, 1.2, 'heal'); } }   // curativo terminado
   else if (k === 'hd') { const c = S.charMap.get(e[1]); if (c) useHand(c, e[2], e[3], e[4]); }   // mão na porta, gaveta ou tampa
   else if (k === 'dr') openPart(e[1], e[2], !!e[3], !!e[4], e[5]);   // porta, gaveta, tampa: prop, parte, aberta, arrombada

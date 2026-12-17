@@ -1,7 +1,7 @@
 // Efeitos visuais: traçantes, partículas, decalques, impacto por material, explosão e destruição.
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { impactSfx, crumbleSfx, splashSfx, plopSfx, blastSplashSfx, landSfx } from '../audio/sfx.js';
+import { impactSfx, rockMetalSfx, crumbleSfx, splashSfx, plopSfx, blastSplashSfx, landSfx } from '../audio/sfx.js';
 import { WD, MELEE, PI, TAU, groundAt, THROWS, throwable, WATER, wetAt } from '/shared/core.js';
 import { R, pick, SKULL } from '../core/util.js';
 import { bloodMats, ichorMats, scorchMats, rubbleMats, glassChip } from '../render/textures.js';
@@ -196,7 +196,8 @@ function throwMesh(i) {
 function rockFx(x, z, y, m, kind = 0, loud = 1) {
   S.FY = Math.max(0, y - .13); ringFx(x, z, .5 + .5 * loud, .22 * loud, 0xfff0b0, .3); S.FY = 0; const d = dv(x, z) * .6;
   if (kind === 1) { for (let k = 0; k < 14; k++) particle('chunk', x, y, z, R(-2.4, 2.4), R(.8, 3), R(-2.4, 2.4), k % 2 ? botMat : glassChip, R(.03, .08)); return crumbleSfx('glass', d, pv(x)); }
-  if (!kind) puff(x, y, z, 3, C.dust0, C.dust1, .08, .3, .35, .3, .6); impactSfx(m, d + (1 - loud) * 8, pv(x));
+  if (!kind) puff(x, y, z, 3, C.dust0, C.dust1, .08, .3, .35, .3, .6);
+  if (!kind && ['metal', 'sheet', 'chain'].includes(m)) rockMetalSfx(d + (1 - loud) * 8, pv(x)); else impactSfx(m, d + (1 - loud) * 8, pv(x));
 }
 const RING_Y = .045;   // folga do anel sobre o chão: passa da terra do mato e das manchas
 // from: arma largada por quem morreu; voa da mão dele até o chão

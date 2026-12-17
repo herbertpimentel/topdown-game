@@ -43,12 +43,13 @@ function draw() {
     const c = el('div.sec', {}, s.id && el('img', { src: gearIcon(s.id), alt: '' }), el('span', {}, amount(s)), el('kbd', {}, KEYS[i])); c.style.left = 200 + Math.sin(a) * 137 + 'px'; c.style.top = 200 - Math.cos(a) * 137 + 'px'; root.append(c);
     if (!s.id) { p.classList.add('off'); c.classList.add('off'); } if (s.id === on) p.classList.add('on'); secs.push({ p, s });
   });
-  mid = el('div.mid'); root.append(mid); mark(-1);
+  mid = el('div.mid'); root.append(mid, el('div.drop-hint')); mark(-1);
 }
 function mark(i) {
   if (S.wheel) { if (S.wheel.sel === i && mid.firstChild) return; if (i >= 0 && S.wheel.sel !== i) uiSfx('move'); S.wheel.sel = i; }
   secs.forEach((q, k) => q.p.classList.toggle('sel', k === i)); const s = secs[i]?.s, id = s ? s.id : handId();
-  mid.replaceChildren(el('b', {}, s && !s.id ? NONE[s.kind] : gearName(id)), el('small', {}, s ? s.id === handId() ? 'Na mão' : s.id ? s.id === 'fist' ? 'Solte para guardar' : 'Solte para equipar' : '' : 'Na mão'));
+  mid.replaceChildren(el('b', {}, s && !s.id ? NONE[s.kind] : gearName(id)), el('small', {}, s ? s.id === handId() ? 'Na m?o' : s.id ? s.id === 'fist' ? 'Solte para guardar' : 'Solte para equipar' : '' : 'Na m?o'));
+  const hint = root.querySelector('.drop-hint'); if (hint) { hint.textContent = id && id !== 'fist' && id !== 'pistol' ? 'F9 Largar Item' : ''; }
 }
 export function openWheel(x = innerWidth / 2, y = innerHeight / 2) {
   if (S.wheel || S.ui || !S.me || S.me[13] || S.drive || !able(pred, 'inventario')) return false; const k = Math.min(1, (Math.min(innerWidth, innerHeight) - 16) / 400), m = 200 * k + 8;
@@ -62,6 +63,10 @@ export function wheelMove(x, y) { const w = S.wheel; if (!w) return; if (!w.arme
 export function wheelStick(x, y) { if (S.wheel && Math.hypot(x, y) > .5) aimAt(x, y); }
 // toque: distância do arrasto
 export function wheelDrag(dx, dy) { if (S.wheel) Math.hypot(dx, dy) < 22 ? mark(-1) : aimAt(dx, dy); }
+export function dropEquipped() {
+  if (!S.me || S.me[13]) return; const id = S.wheel && S.wheel.sel >= 0 ? secs[S.wheel.sel]?.s.id : handId();
+  if (!id || id === 'fist' || id === 'pistol') return; send({ k: 'dp', id }); uiSfx('move'); if (S.wheel) closeWheel(false);
+}
 // fecha; pick: equipa o que estava marcado. Devolve true se havia algo marcado
 export function closeWheel(pick = true) { const w = S.wheel; if (!w) return false; S.wheel = null; root.className = ''; if (!pick || w.sel < 0) return false; equipSlot(w.sel); return true; }
 
@@ -69,10 +74,9 @@ export function closeWheel(pick = true) { const w = S.wheel; if (!w) return fals
 let bagT = 0, at = 0;
 export function backpack() {
   if (!S.me || S.me[13] || S.ui || S.drive) return; uiSfx('paper'); at = Math.max(0, slots().findIndex(s => s.id === handId())); const box = el('section.bag'); let sig = '', L = [];
-  const close = () => { clearInterval(bagT); hide(); }, can = s => s.id && s.id !== 'fist' && s.id !== 'pistol', use = i => { const s = L[i]; if (!s.id) return; equip(s.id); uiSfx('ok'); }, drop = i => { const s = L[i]; if (!can(s)) return; send({ k: 'dp', id: s.id }); uiSfx('move'); };
+  const close = () => { clearInterval(bagT); hide(); }, use = i => { const s = L[i]; if (!s.id) return; equip(s.id); uiSfx('ok'); };
   const card = (s, i) => el('div' + (s.id === handId() ? '.item.on' : s.id ? '.item' : '.item.off') + (i === at ? '.sel' : ''), { onpointerenter: () => { if (at !== i) { at = i; paint(true); } } },
-    el('button.pick', { onclick: () => use(i), disabled: !s.id }, s.id ? el('img', { src: gearIcon(s.id), alt: '' }) : el('i'), el('b', {}, s.id ? gearName(s.id) : NONE[s.kind]), el('span', {}, amount(s) || (s.kind === 'gun' || s.kind === 'melee' && !s.id ? 'Lugar vazio' : ' ')), el('kbd', {}, KEYS[i])),
-    can(s) && el('button.drop', { onclick: () => drop(i) }, 'Largar'));
+    el('button.pick', { onclick: () => use(i), disabled: !s.id }, s.id ? el('img', { src: gearIcon(s.id), alt: '' }) : el('i'), el('b', {}, s.id ? gearName(s.id) : NONE[s.kind]), el('span', {}, amount(s) || (s.kind === 'gun' || s.kind === 'melee' && !s.id ? 'Lugar vazio' : ' ')), el('kbd', {}, KEYS[i])));
   function paint(force = false) {
     if (!S.me || S.me[13]) return close(); L = slots(); const now = JSON.stringify([L, S.me[9], handId()]); if (!force && now === sig) return; sig = now;
     const part = (t, a, b) => el('div', {}, el('h3', {}, t), el('div.grid', {}, ...L.slice(a, b).map((s, i) => card(s, a + i)))), story = S.story?.items || [];
@@ -81,8 +85,8 @@ export function backpack() {
       el('p.hint', {}, 'Clique equipa. X larga o que está marcado. O jogo não para enquanto a mochila está aberta.'), el('button.x', { onclick: close }, 'Fechar'));
   }
   const go = d => { at = (at + d + N) % N; uiSfx('move'); paint(true); };
-  show(box, { close, ok: () => use(at), move: go, alt: () => drop(at), key(e) {
-    if (['Escape', 'KeyI'].includes(e.code)) close(); else if (['KeyE', 'Enter'].includes(e.code)) use(at); else if (e.code === 'KeyX' || e.code === 'Delete') drop(at);
+  show(box, { close, ok: () => use(at), move: go, key(e) {
+    if (['Escape', 'KeyI'].includes(e.code)) close(); else if (['KeyE', 'Enter'].includes(e.code)) use(at);
     else if (['ArrowRight', 'KeyD', 'ArrowDown', 'KeyS'].includes(e.code)) go(1); else if (['ArrowLeft', 'KeyA', 'ArrowUp', 'KeyW'].includes(e.code)) go(-1); else if (e.code === 'KeyZ') { at = N - 1; use(at); } else if (/^\d$/.test(e.key)) { at = (+e.key + 9) % 10; use(at); }
   } });
   paint(); clearInterval(bagT); bagT = setInterval(() => { if (!box.isConnected) return clearInterval(bagT); paint(); }, 150);

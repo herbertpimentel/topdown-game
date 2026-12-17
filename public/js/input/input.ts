@@ -5,7 +5,7 @@ import { $, isTouch } from '../core/util.js';
 import { cv } from '../render/renderer.js';
 import { WEATHER, envState } from '../render/environment.js';
 import { sock, joined, pred } from '../net/net.js';
-import { handId, countOf, equipSlot, swapBack, toggleItem, emptyHands, nextToss, cycle, openWheel, closeWheel, wheelMove, wheelStick, wheelDrag, backpack } from '../ui/gear.js';
+import { handId, countOf, equipSlot, swapBack, toggleItem, emptyHands, nextToss, cycle, openWheel, closeWheel, dropEquipped, wheelMove, wheelStick, wheelDrag, backpack } from '../ui/gear.js';
 import { lampSfx } from '../audio/sfx.js';
 import { journal } from '../story/panels.js';
 
@@ -58,9 +58,10 @@ addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (S.ui) { if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); if (!e.repeat) S.ui.key(e); return; }
   keys[e.code] = true; if (e.repeat) return;
+  if (e.code === 'F9') { e.preventDefault(); dropEquipped(); return; }
   if (e.code === 'KeyJ' || e.code === 'Tab' && S.story) { e.preventDefault(); journal(); return; }
   if (e.code === 'KeyI') { wheelCancel(); grenadeCancel(); backpack(); return; }
-  if (e.code === 'KeyR') reload(); if (e.code === 'KeyQ') wheelDown('q'); if (e.code === 'KeyE') interact(); if (e.code === 'KeyG') toggleItem('grenade'); if (e.code === 'KeyH') nextToss(); if (e.code === 'KeyX') toggleItem('med'); if (e.code === 'KeyZ') emptyHands(); if (e.code === 'KeyT') lampDown();
+  if (e.code === 'KeyR') reload(); if (e.code === 'KeyQ') wheelDown('q'); if (e.code === 'KeyE') interact(); if (e.code === 'KeyG') toggleItem('grenade'); if (e.code === 'KeyH') nextToss(); if (e.code === 'KeyX') swapBack(); if (e.code === 'KeyZ') emptyHands(); if (e.code === 'KeyT') lampDown();
   if (e.code === 'KeyC' || e.code === 'ControlLeft') { e.preventDefault(); crouchDown(); } if (e.code === 'KeyB') goProne();
   if (e.code === 'KeyF') melee(); if (e.code === 'KeyV') kick();
   if (pred.kit) for (const id in pred.kit) if (ABILITIES[id]?.key === e.code) { const p = mode === 'mouse' && aimPt.ok ? aimPt : gTarget(); act({ k: 'ab', id, x: p.x, z: p.z }); }   // habilidade plugada

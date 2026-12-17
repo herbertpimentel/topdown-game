@@ -4,25 +4,29 @@ import * as THREE from 'three';
 import { makeStage } from '../editor/stage.js';
 import { loadAssets } from '../assets/library.js';
 import { buildAvatar, normSpec, poseAvatar, OPTIONS } from '../characters/avatar.js';
+import { strike, applyAction } from '../characters/action.js';
 
 export const MODES = { idle: 'Parado', walk: 'Andando', run: 'Correndo', crouch: 'Agachado', punch: 'Soco', kick: 'Chute' };
 export { OPTIONS, normSpec };
 const loading = loadAssets(null, n => n.startsWith('personagem/'));
-let stage = null, host = null, avatar = null, mode = 'idle', t = 0;
+let stage = null, host = null, avatar = null, actor = null, mode = 'idle', delay = 0, combo = 0;
 
 function build() {
   host = document.createElement('div'); host.className = 'avatar-host'; document.body.append(host); stage = makeStage(host); stage.man.visible = stage.guide.visible = false;
   stage.hooks.push(dt => {
-    if (!avatar) return; t = (t + dt * 1.2) % 1; const act = mode === 'punch' || mode === 'kick' ? mode : null;
-    poseAvatar(avatar, { vx: 0, vz: { walk: 3, run: 6.8 }[mode] || 0, aim: 0, gun: 0, rl: -1, eq: 1, crouch: mode === 'crouch' ? 1 : 0, sprint: mode === 'run', act, actT: t }, dt);
+    if (!avatar) return;
+    const attack = mode === 'punch' || mode === 'kick';
+    poseAvatar(avatar, { vx: 0, vz: { walk: 3, run: 6.8 }[mode] || 0, aim: 0, gun: 0, rl: -1, eq: 1, crouch: mode === 'crouch' ? 1 : 0, sprint: mode === 'run', act: null, actT: 1 }, dt);
+    if (attack && !actor.mo && (delay -= dt) <= 0) { strike(actor, mode === 'kick', mode === 'punch' ? combo++ % 3 : 0, 0, null); delay = .2; }
+    applyAction(actor, dt, false);
   });
 }
 // põe o palco dentro de el. Devolve { show(aparência), mode(nome), close() }
 export async function openStage(el) {
   await loading; if (!stage) build(); el.append(host); let framed = false;
   return {
-    show(look) { stage.root.clear(); avatar = buildAvatar(look); stage.root.add(avatar.root); if (!framed) { framed = true; stage.frame(stage.root, 1.25); stage.man.visible = false; } },
-    mode(m) { mode = m; }, close() { avatar = null; mode = 'idle'; stage.root.clear(); host.remove(); }
+    show(look) { stage.root.clear(); avatar = buildAvatar(look); actor = { A: avatar, mel: 0, flags: 0 }; delay = 0; combo = 0; stage.root.add(avatar.root); if (!framed) { framed = true; stage.frame(stage.root, 1.25); stage.man.visible = false; } },
+    mode(m) { mode = m; delay = 0; combo = 0; if (actor) actor.mo = null; }, close() { avatar = null; actor = null; mode = 'idle'; stage.root.clear(); host.remove(); }
   };
 }
 

@@ -154,3 +154,11 @@ Baixados direto do Freesound (prévia em alta qualidade), licença conferida na 
 | [Hard metal impact](https://freesound.org/people/ronnyver/sounds/488589/) | ronnyver | CC0 1.0 | world/thud_metal_1 |
 | [Hit on metal.wav](https://freesound.org/people/yummy9987/sounds/494928/) | yummy9987 | CC0 1.0 | world/hit_metal |
 | [Metal Plate Hit 6](https://freesound.org/people/loganzsound/sounds/784157/) | loganzsound | CC0 1.0 | world/hit_metal_1 |
+
+- `world/ladder_contact.mp3`: [ladderclimb3.wav](https://freesound.org/people/deleted_user_10023915/sounds/478053/), deleted_user_10023915, CC0 1.0 (pr?via HQ).
+
+- `world/rock_metal.mp3`: [Stone_Drop_Metal_Can_PERC01](https://freesound.org/people/SignatureSoundsOrg/sounds/868788/), SignatureSoundsOrg, CC0 1.0 (pr?via HQ).
+
+- `world/rock_pipe_*.ogg`: [Metal Hits.mp3](https://freesound.org/people/Bricklover/sounds/532885/), Bricklover, CC0 1.0 (trechos da pr?via HQ).
+
+- `world/rock_clang.mp3`: [Metal Clang](https://freesound.org/people/jashstudios/sounds/184343/), jashstudios, CC0 1.0 (pr?via HQ).

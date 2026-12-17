@@ -23,7 +23,7 @@ const FILES = {
   rl_smg: [...Z('reload_smg_out', 1), ...Z('reload_smg_in', 1), ...Z('reload_smg_bolt', 1)],
   rl_ak: [...Z('reload_ak_out', 1), ...Z('reload_ak_in', 1), ...Z('reload_ak_bolt', 1)],
   casing: Z('casing', 4), shell: Z('hull', 2),
-  wood: Z('impact_wood', 4), stone: Z('impact_dirt', 3), metal: V('world/hit_metal', 4), sheet: V('world/hit_sheet', 4), chain: V('world/hit_chain', 3), metalThud: V('world/thud_metal', 3), ricochet: Z('impact_metal', 4).slice(2), glass: Z('impact_glass', 3), flesh: Z('impact_flesh', 6), helmet: Z('helmet', 2),
+  rockMetal: ['world/rock_clang.mp3'], wood: Z('impact_wood', 4), stone: Z('impact_dirt', 3), metal: V('world/hit_metal', 4), sheet: V('world/hit_sheet', 4), chain: V('world/hit_chain', 3), metalThud: V('world/thud_metal', 3), ricochet: Z('impact_metal', 4).slice(2), glass: Z('impact_glass', 3), flesh: Z('impact_flesh', 6), helmet: Z('helmet', 2),
   punch: Z('land', 2), whoosh: Z('whoosh', 2), hurt: Z('hurt', 3),
   boom: Z('boom', 1), boomFar: Z('boom_far', 1), boomBig: Z('boom_big', 1), boomBigFar: Z('boom_big_far', 1),
   breakGlass: ['world/glass_break.ogg'], breakStone: ['world/concrete_break.ogg'], breakWood: ['world/wood_break.ogg'],
@@ -32,7 +32,7 @@ const FILES = {
   carOpen: V('car/door_open', 2), carClose: V('car/door_close', 2),
   doorOpen: V('doors/door_open', 2), doorClose: V('doors/door_close', 2), kick: V('doors/kick', 2), drawer: V('doors/drawer', 3), cabinet: V('doors/cabinet', 2), metalDoor: V('doors/metal', 2),
   glassOpen: ['doors/glass_open.ogg'], glassClose: ['doors/glass_close.ogg'], register: ['doors/register.ogg'],
-  thunder: V('world/thunder', 3), splash: V('world/splash', 2), stroke: V('world/stroke', 4), land: V('world/land', 2), drag: ['world/drag.ogg'], rung: V('world/rung', 4), bandage: ['world/bandage.ogg'], gear: V('world/gear', 2), drop: ['world/drop.ogg'], key: ['world/unlock_key.ogg'], padlock: ['world/unlock.ogg'], breaker: ['world/breaker.ogg'], zap: ['world/zap.ogg'], whiz: ['world/whiz.ogg'],
+  thunder: V('world/thunder', 3), splash: V('world/splash', 2), stroke: V('world/stroke', 4), land: V('world/land', 2), drag: ['world/drag.ogg'], rung: ['world/ladder_contact.mp3'], bandage: ['world/bandage.ogg'], gear: V('world/gear', 2), drop: ['world/drop.ogg'], key: ['world/unlock_key.ogg'], padlock: ['world/unlock.ogg'], breaker: ['world/breaker.ogg'], zap: ['world/zap.ogg'], whiz: ['world/whiz.ogg'],
   lampOn: ['ui/lamp_on.ogg'], lampOff: ['ui/lamp_off.ogg'],
   ui_ok: ['ui/ok.ogg'], ui_move: ['ui/move.ogg'], ui_key: ['ui/key.ogg'], ui_good: ['ui/good.ogg'], ui_bad: ['ui/bad.ogg'], ui_paper: ['ui/paper.ogg'], ui_note: ['ui/note.ogg'], radioEnd: ['ui/radio_end.ogg'],
   voiceLow: V('voice/low', 8), voiceMid: V('voice/mid', 6), voiceFem: V('voice/fem', 8)
@@ -84,6 +84,7 @@ const IMP = { wood: 'wood', brick: 'stone', concrete: 'stone', solid: 'stone', m
 export function impactSfx(m, dist, pan) { if (!A) return; const k = IMP[m] || 'stone', met = IVOL[k]; play(k, (met || .5) * R(.85, 1), dist, pan, { rate: met ? R(.9, 1.1) : R(.95, 1.05), fall: 35 });
   if ((k === 'metal' || k === 'sheet') && Math.random() < .15) play('ricochet', .16, dist, pan, { rate: R(.9, 1.15), at: .02, fall: 35 }); }   // de vez em quando a bala espirra
 // coisa caindo ou batendo (não bala): metal dá um baque cheio, o resto soa como o material
+export function rockMetalSfx(dist, pan) { if (!A) return; play('rockMetal', .42, dist, pan, { rate: R(.94, 1.06), fall: 35 }); }
 export function thudSfx(m, dist, pan) { if (!A) return; if (IVOL[IMP[m]]) play('metalThud', .5, dist, pan, { rate: R(.92, 1.08), fall: 40 }); else impactSfx(m, dist, pan); }
 export function fleshSfx(dist, pan) { if (!A) return; play('flesh', .6, dist, pan, { fall: 35 }); }
 // gemido de quem cai ferido; bala no colete (estalo metálico seco)

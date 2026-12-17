@@ -205,10 +205,9 @@ async function loadLevels() {
   let saved; try { saved = localStorage.getItem(LAST); } catch (e) { }
   select.value = [new URLSearchParams(location.search).get('level'), saved, data.project.start].find(id => data.play.some(l => l.id === id)) || data.play[0].id;
 }
-const noteTxt = isTouch ? 'Dica: no celular, segure o celular deitado ou em pé, os dois funcionam.' : 'Abra o mesmo link em outra aba ou aparelho para jogar junto.';
-$('go').disabled = true; document.querySelector('.note').textContent = 'Carregando modelos…';
-if (editorPreview) { $('start').style.display = 'none'; $('net').textContent = 'Carregando mapa...'; $('net').style.display = 'block'; }
-Promise.all([loadAssets(), loadStoryModels(), loadLevels()]).then(() => { $('go').disabled = false; document.querySelector('.note').textContent = noteTxt; if (editorPreview) $('go').click(); }).catch(e => { console.error(e); const message = 'Falha ao carregar: ' + e.message; document.querySelector('.note').textContent = message; if (editorPreview) $('net').textContent = message; });
+$('go').disabled = true;
+$('net').textContent = 'Carregando mapa e modelos?'; $('net').style.display = 'block';
+Promise.all([loadAssets(), loadStoryModels(), loadLevels()]).then(() => { $('go').disabled = false; $('go').click(); }).catch(e => { console.error(e); $('net').textContent = 'Falha ao carregar: ' + e.message; });
 $('go').onclick = () => {
   S.myName = ($('name').value || '').trim() || 'Jogador ' + (Math.random() * 90 + 10 | 0);
   try { localStorage.setItem('gtd-name', S.myName); } catch (e) { }

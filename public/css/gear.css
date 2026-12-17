@@ -43,3 +43,8 @@ body.touch .bag kbd{display:none}
 .bag li span{display:block;font:13px/1.4 system-ui,sans-serif;color:var(--dim)}
 #story-ui .bag .hint{text-align:left;margin:14px 0}
 @media(prefers-reduced-motion:reduce){#wheel.on{animation:none}}
+
+
+
+#wheel .drop-hint{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;padding:6px 10px;border-radius:6px;background:rgba(16,12,12,.9);color:#fff;font:14px sans-serif}
+#wheel .drop-hint:empty{display:none}

@@ -26,12 +26,12 @@ export class ItemSystem {
   // larga no chão, à frente, para outra pessoa pegar. A pistola não sai
   drop(p, id) {
     const g = this.game, c = p.char, inv = p.inventory, B = BAG[id]; if (id === 'pistol' || id === 'fist' || !this.holds(p, id)) return;
-    if (this.single(p)) { this.release(p); p.toast('Largou: ' + gearName(id)); return; }
+    if (this.single(p) && !B) { this.release(p); g.world.emit('drop', c.id); p.toast('Largou: ' + gearName(id)); return; }
     let more = {};
     if (WD[id]) { if (inv.hand === id) { if (inv.prev === id || !WD[inv.prev] || !this.equip(p, inv.prev)) this.equip(p, 'pistol'); } const w = inv.remove(id); more = { ammo: { mag: w.mag, res: w.res } }; }
     else if (MELEE[id]) c.mel = 'fist';
-    else { const n = Math.min(B.pack, p[B.bag]); p[B.bag] -= n; more = { n }; }
-    this.check(p); g.loot.toss(id, c, Math.sin(c.ang) * .9 + rand(-.15, .15), Math.cos(c.ang) * .9 + rand(-.15, .15), more); p.toast('Largou: ' + gearName(id));
+    else { p[B.bag]--; more = { n: 1 }; }
+    this.check(p); g.loot.toss(id, c, Math.sin(c.ang) * .9 + rand(-.15, .15), Math.cos(c.ang) * .9 + rand(-.15, .15), more); g.world.emit('drop', c.id); p.toast('Largou: ' + gearName(id));
   }
   // sem inventário: larga no chão o único objeto e fica de mãos vazias
   release(p, dx = Math.sin(p.char.ang) * .9, dz = Math.cos(p.char.ang) * .9) {
