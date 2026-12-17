@@ -114,6 +114,7 @@ function pose(o) {
 const LEAN = new THREE.Quaternion(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
 export function poseCar(o, x, z, yaw, a = null) {
   const c = o.car; if (!c) return; c.base.p.x = x; c.base.p.z = z; c.base.q.setFromAxisAngle(UP, yaw);
+  if (c.lean) { const v = new THREE.Vector3(0, c.lean.from, 0).applyQuaternion(c.lean.q).applyQuaternion(c.base.q); c.base.p.set(x + v.x, c.lean.y + v.y, z + v.z); c.base.q.multiply(c.lean.q); }   // tombado pelo editor de fases (tilt.js)
   if (a) { c.base.q.multiply(LEAN.setFromEuler(E.set(a.pitch, 0, a.roll))); for (const w of c.wheels) w.m.rotation.set(w.flat ? 0 : a.spin / w.r % (Math.PI * 2), w.m.position.z > 0 ? a.steer : 0, 0, 'YXZ'); }
   pose(o);
 }

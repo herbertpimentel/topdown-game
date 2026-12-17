@@ -5,7 +5,7 @@ export default {
   ending: "Bia aceita voltar à clínica com a amostra e reencontrar Tião.",
   npcs: {
     guia: { n: "Rui", voice: 'soldado', look: { skin: 3, hair: 'buzz', top: 'tee', pants: 'jeans' } },
-    contato: { n: "Bia", voice: 'policia', look: { skin: 2, hair: 'bun', top: 'tee', pants: 'jeans' } }
+    contato: { n: "Bia", voice: 'mulher', look: { skin: 2, hair: 'bun', top: 'tee', pants: 'jeans' } }
   },
   items: { amostra: { n: "Amostra de água", d: "Um frasco lacrado com água da praça. Bia precisa levá-lo à clínica para que Lúcia possa examiná-lo.", m: 'remedio' } },
   docs: {}, props: { armario_amostra: { portas: { do: [['give', 'amostra']] } } }, puzzles: {},

@@ -12,7 +12,7 @@ const foe = m => m.enemy, human = m => m.enemy && !m.enemy.inf ? m.enemy : null,
 const mates = m => m.squad ? m.squad.members.filter(o => o !== m && o.state !== STATE.DOWN) : [];
 
 /* ---------- sinais: valem durante um pensamento, logo depois do acontecimento ---------- */
-for (const s of ['INIMIGO_NOVO', 'INIMIGO_SUMIU', 'SOM_PERCEBIDO', 'LUZ_PERCEBIDA', 'CORPO_VISTO', 'RELATO_RECEBIDO', 'FERIDO', 'ALERTADO', 'COLEGA_CAIU', 'RESERVA_LIVRE', 'RESERVA_EXPIRADA', 'ENCONTRO_ATIVADO', 'SEM_CAMINHO', 'ORDEM_NOVA']) S(s);
+for (const s of ['INIMIGO_NOVO', 'INIMIGO_SUMIU', 'SOM_PERCEBIDO', 'LUZ_PERCEBIDA', 'CORPO_VISTO', 'RELATO_RECEBIDO', 'FERIDO', 'TIRO_PERTO', 'ALERTADO', 'COLEGA_CAIU', 'RESERVA_LIVRE', 'RESERVA_EXPIRADA', 'ENCONTRO_ATIVADO', 'SEM_CAMINHO', 'ORDEM_NOVA']) S(s);
 
 /* ---------- inimigo ---------- */
 C('TEM_INIMIGO', m => !!foe(m));

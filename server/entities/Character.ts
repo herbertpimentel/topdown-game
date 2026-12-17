@@ -15,7 +15,7 @@ export class Character {
     this.prone = false;   // rastejando de propósito (jogador): ver shared/movement.js
     this.seenK = 0; this.seenT = -9;   // o quanto algum inimigo já percebeu (0..1) e quando: indicador de furtividade
     this.busy = 0;        // tempo que falta de um gesto que prende no lugar (abate, pegar do chão)
-    this.mel = 'fist';    // arma branca na mão (shared/melee.js)
+    this.mel = 'fist';    // arma branca que carrega (shared/melee.js); só bate com ela quem a equipa
     this.grabbed = null;  // sendo abatido por este personagem
     this.lamp = false;    // lanterna acesa (jogador)
     this.hid = null;      // luz, mato e quanto isso esconde: { k, light, grass }, ver shared/stealth.js
@@ -27,9 +27,11 @@ export class Character {
     this.cd = 0; this.mag = 24; this.rl = 0; this.weapon = null;   // weapon: arma do inimigo (ver npcWeapon em shared/weapons.js); cai no chão quando ele morre
     // estado de ação e fala
     this.car = null;      // prop que está dirigindo (ver VehicleSystem)
+    this.vault = null;    // subindo em algo, no cabo, na escada vertical, nadando, na viga (shared/traverse.js e movement.js)
+    this.zip = this.lad = null; this.swim = this.wade = this.bal = false; this.gy = undefined; this.fell = 0; this.splash = 0;
     this.lift = 0;        // tempo que falta para tirar do chão algo pesado
     this.carry = null;    // prop nas mãos (ver CarrySystem)
-    this.bark = 0; this.roll = 0; this.rollCd = 0; this.act = 0; this.actT = 0;
+    this.bark = 0; this.jump = 0; this.jumpCd = 0; this.act = 0; this.actT = 0;
     // memória da IA (cada brain guarda o que precisa aqui)
     this.ai = { lx: x, lz: z };
     this.brain = null;   // ver server/ai

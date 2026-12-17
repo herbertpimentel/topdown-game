@@ -36,6 +36,21 @@ until(() => m.mem.size, 20); let r = m.mem.get(c.id); check('ouve sem ver: posi�
 check('vai investigar', until(() => m.state === STATE.INVESTIGATE && m.exec.id === 'InvestigarLugar', 60) >= 0, m.state);
 clear(); c.x = 15; e = npc(0, 0); m = A.mindOf(e); step({}, 2); g.awareness.noise(15, 0, 6, c, 'passo'); step({}, 15); check('som fraco e longe não é ouvido', !m.place);
 
+/* ---------- bala batendo perto ---------- */
+// jogador longe o bastante para o disparo não chegar (alcance do fuzil 48 m, barulho menor); de costas, sem linha de visão com ele
+{
+  const fire = (ang) => { c.ang = ang; g.combat.fire(c, { dmg: 20, sp: 0, range: 60, pel: 1, noise: 1 }, 'rifle'); };
+  const scene = (o = {}) => { clear(); const q = npc(o.x ?? 0, o.z ?? 0, { ang: o.ang ?? 0, arch: o.arch }), mm = A.mindOf(q); mm.R = () => .5; wall(3, 1, .4, 4, { m: 'metal' }); Object.assign(c, { x: -2 + 5 - 25, z: o.cz ?? 2.4 }); step({ c: true }, 3); return [q, mm]; };
+  let [q, mm] = scene(); check('antes do tiro, calmo', mm.state === STATE.IDLE && q.ai.idle); fire(Math.PI / 2); const b = g.awareness.sounds.find(s => s.cat === 'bala');
+  check('o impacto faz som próprio, no lugar da batida', b && Math.abs(b.x - 2.65) < .3 && b.r === 13 && !b.by, b && `x=${b.x.toFixed(2)} r=${b.r}`);
+  until(() => mm.state !== STATE.IDLE, 30, { c: true }); r = mm.mem.get(c.id); check('bala batendo do lado é perigo: acorda, acuado, com ideia do lado', !q.ai.idle && q.ai.sup > 0 && r && !r.visible && Math.hypot(r.x - c.x, r.z - c.z) < 9 && mm.state === STATE.COMBAT, mm.state);
+  [q, mm] = scene({ z: -8 }); fire(Math.PI / 2); until(() => mm.place, 30, { c: true }); check('mais longe, é só um barulho a investigar', mm.place?.cat === 'bala' && !mm.mem.get(c.id) && !(q.ai.sup > 0) && until(() => mm.state === STATE.INVESTIGATE, 30, { c: true }) >= 0, mm.state);
+  [q, mm] = scene({ z: -30 }); fire(Math.PI / 2); step({ c: true }, 20); check('fora do alcance, nem ouve', !mm.place && mm.state === STATE.IDLE);
+  [q, mm] = scene({ x: 5.5, z: 1.5 }); fire(Math.PI / 2); step({ c: true }, 20); check('do outro lado da parede ouve, mas não é perigo', !(q.ai.sup > 0) && !!mm.place);
+  [q, mm] = scene(); const ally = npc(-20, 3); ally.ang = Math.PI / 2; step({ c: true }, 2); g.awareness.sounds.length = 0; g.awareness.impact(ally, 2.6, 2.4, 1.2, 'metal', 1, 0); step({ c: true }, 15); check('bala dos nossos não assusta', !(q.ai.sup > 0) && !mm.place);
+  [q, mm] = scene(); for (let i = 0; i < 9; i++) g.awareness.impact(c, 2.6, 2.4 + i * .1, 1.2, 'metal', 1, 0); check('chumbo no mesmo lugar é uma batida só', g.awareness.sounds.filter(s => s.cat === 'bala').length === 1);
+}
+
 /* ---------- memória ---------- */
 const M = new Memory(8); M.put({ id: 1, x: 0, z: 0, t: 0, src: 'visao', conf: 1, visible: true }, 0); M.lose(1, 1);
 check('a confiança cai com o tempo', M.conf(M.get(1), 1) > M.conf(M.get(1), 5) && M.stale(M.get(1), 12)); M.expire(40); check('informação velha é descartada', !M.size);

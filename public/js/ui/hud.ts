@@ -1,12 +1,13 @@
 // HUD: vida, munição, ECG/BPM, avisos e marcadores.
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { WD, MELEE, MIDS, THROWS, ORDER, PI, carSpeed, specOf } from '/shared/core.js';
+import { WD, ORDER, BAG, gearName, PI, carSpeed, specOf } from '/shared/core.js';
 import { $ } from '../core/util.js';
 import { camera } from '../render/renderer.js';
 import { nameEls } from '../world/worldState.js';
 import { view, teamKills } from '../net/net.js';
 import { roofed } from '../world/roofs.js';
+import { handId, countOf, summary } from './gear.js';
 
 /* ---------- hud ---------- */
 const ecg = $('ecg'), ex = ecg.getContext('2d'); ecg.width = 192; ecg.height = 52; const ecgBuf = new Array(96).fill(0); let ecgPh = 0, ecgAcc = 0;
@@ -22,11 +23,13 @@ function hud(dt) {
   ex.clearRect(0, 0, 192, 52); ex.strokeStyle = 'rgba(255,240,235,.9)'; ex.lineWidth = 2.4; ex.beginPath(); ecgBuf.forEach((v, i) => { const x = i * 2, y = 32 - v * 24; i ? ex.lineTo(x, y) : ex.moveTo(x, y); }); ex.stroke();
   set('bpm', String(Math.round(S.bpm))); set('rnd', String(S.sector + 1)); set('kil', String(teamKills));
   if (S.me) {
-    const me0 = S.charMap.get(S.myChar), inv = S.me[9], w = inv[S.me[8]] || inv[0], wid = ORDER[w[0]];
-    set('hpv', String(S.me[7])); set('wn', WD[wid].n); set('am', S.me[10] >= 0 ? '…' : String(w[1])); set('res', '/ ' + (w[2] < 0 ? '∞' : w[2])); set('gn', (me0 && me0.mel > 0 ? MELEE[MIDS[me0.mel]].n + ' · ' : '') + 'Granadas ' + S.me[11] + THROWS.map(t => S.me[t.me] ? ` · ${t.ns} ${S.me[t.me]}` : '').join(''));
+    const inv = S.me[9], w = inv[S.me[8]] || inv[0], id = handId(), gun = !!WD[id], heal = S.me[40];
+    set('hpv', String(S.me[7])); set('wn', gearName(id)); set('am', gun ? S.me[10] >= 0 ? '…' : String(w[1]) : BAG[id] ? String(countOf(id)) : ''); set('res', gun ? '/ ' + (w[2] < 0 ? '∞' : w[2]) : BAG[id] ? 'de ' + BAG[id].max : ''); set('gn', summary());
     if (S.drive && S.me[27]) { { const n = specOf(S.drive).n; set('wn', n[0].toUpperCase() + n.slice(1) + ' ' + S.me[27][6] + '%'); }; set('am', String(Math.round(Math.abs(carSpeed(S.drive)) * 3.6))); set('res', 'km/h'); set('gn', 'E sai'); }
     const chip = $('chip');
-    if (!S.me[13] && !S.drive && !S.me[28] && (S.me[10] >= 0 || w[1] === 0)) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] + 28}px,${p[1] + 6}px)`; chip.innerHTML = S.me[10] >= 0 ? 'Recarregando<i style="width:' + Math.round(S.me[10] * 100) + '%"></i>' : '<b>0</b>Recarregar'; }
+    chip.className = heal >= 0 ? 'heal' : '';
+    if (!S.me[13] && heal >= 0) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] + 28}px,${p[1] + 6}px)`; chip.innerHTML = 'Fazendo curativo<i style="width:' + Math.round(heal * 100) + '%"></i>'; }
+    else if (!S.me[13] && gun && !S.drive && !S.me[28] && (S.me[10] >= 0 || w[1] === 0)) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] + 28}px,${p[1] + 6}px)`; chip.innerHTML = S.me[10] >= 0 ? 'Recarregando<i style="width:' + Math.round(S.me[10] * 100) + '%"></i>' : '<b>0</b>Recarregar'; }
     else if (S.me[13]) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] - 50}px,${p[1] + 20}px)`; chip.textContent = 'Voltando em ' + Math.ceil(S.me[14]) + 's'; }
     else chip.style.display = 'none';
     $('hurt').style.opacity = Math.min(1, S.hurtV + (1 - S.me[7] / 100) * .45);

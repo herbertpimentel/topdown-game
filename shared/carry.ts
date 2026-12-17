@@ -2,18 +2,19 @@
 // O peso sai do volume vezes a densidade do tipo (density, em props.js): leve dá para levar nas mãos, pesado só empurrando.
 // Estado no prop: held = id de quem carrega, -1 solto no ar (arremessado ou caindo), 0 parado; turn = quartos de volta desde que foi criado.
 import { PI, angDiff, boxDist, inBox, raySpan, clamp } from './math.js';
+import { placeCar } from './vehicle.js';
 import { propType } from './props.js';
-import { passable, los, blocksAt } from './physics.js';
+import { passable, los, blocksAt, WATER } from './physics.js';
 
 export const CARRY = { mass: 80, size: 1.45, reach: .95, lift: .55, up: 1.2, slow: .4 };   // peso e tamanho máximos, alcance, altura nas mãos, até que altura apoia em cima, quanto o peso máximo atrasa
 export const PUSH = { mass: 450, delay: .25, speed: 2.1, light: 80, min: .8 };            // peso máximo, tempo de esforço antes de sair do lugar, velocidade com peso leve e a mínima
 
 const height = o => o.h - (o.y0 || 0);
-export const massOf = o => o.w * o.d * height(o) * (propType(o).density || 0);
+export const massOf = o => (o.tilt ? o.baseW * o.baseD * o.tilt[3] * (propType(o).density || 0) : (o.freeRot != null ? 4*o.hw*o.hd : o.w*o.d) * height(o) * (propType(o).density || 0));
 // solto no cenário: não é peça do roteiro, não está trancado, não queima no chão (lixeira com fogo) nem está em uso
-const loose = o => propType(o).density > 0 && !o.sid && !o.fixed && !o.lock && !o.burnBin && !o.dead && !o.held && o.yaw === undefined && o.m !== 'solid';
+const loose = o => propType(o).density > 0 && !o.sid && !o.fixed && !o.lock && !o.burnBin && !o.dead && !o.held && (o.yaw === undefined || o.freeRot != null) && o.m !== 'solid';
 export const canPush = o => loose(o) && massOf(o) <= PUSH.mass;
-export const canCarry = o => loose(o) && !!propType(o).carry && massOf(o) <= CARRY.mass && Math.max(o.w, o.d) <= CARRY.size;
+export const canCarry = o => loose(o) && !!propType(o).carry && massOf(o) <= CARRY.mass && (o.freeRot != null ? Math.max(o.hw,o.hd)*2 : Math.max(o.w,o.d)) <= CARRY.size;
 export const carrySlow = o => 1 - CARRY.slow * Math.min(1, massOf(o) / CARRY.mass);
 // peso de 0 a 1 para quem carrega e para quem empurra (animação)
 export const carryW = o => Math.min(1, massOf(o) / CARRY.mass), pushW = o => Math.min(1, massOf(o) / 400);
@@ -40,6 +41,7 @@ export function blocker(o, x, z, y, obs) {
 // topo mais alto embaixo do prop (0 = chão). center: só conta o que está embaixo do centro dele
 export function support(o, x, z, y, obs, center = false) {
   let g = 0; const b = { x, z, w: o.w, d: o.d };
+  if (y < .2) for (const q of obs) if (q.t === 'water' && inBox(q, x, z)) g = Math.max(q.y0, WATER.level - height(o) * .4);   // boia, com parte do corpo afundada
   for (const q of obs) if (q !== o && solid(q) && q.t !== 'stairs' && q.h <= y + .05 && q.h > g && (center ? inBox(q, x, z) : boxHit(b, q))) g = q.h;
   return g;
 }
@@ -99,4 +101,4 @@ export function stopPush(p) { p.push = 0; p.pushT = 0; p.pushed = null; }
 export const isPushing = p => !!p.push && p.pushT >= PUSH.delay;
 // quartos de volta entre dois ângulos (o objeto volta alinhado à grade ao ser solto)
 export const quarters = (a, b) => Math.round(angDiff(a, b) / (PI / 2)) & 3;
-export function turnProp(o, n) { if (!n) return; o.turn = ((o.turn || 0) + n) & 3; if (n & 1) [o.w, o.d] = [o.d, o.w]; }
+export function turnProp(o, n) { if (!n) return; o.turn = ((o.turn || 0) + n) & 3; if (o.freeRot != null && o.yaw !== undefined) placeCar(o,o.x,o.z,o.yaw+n*PI/2); else if (n & 1) [o.w, o.d] = [o.d, o.w]; }

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { DIM, reach, footTo } from './avatar.js';
 import { HOLD } from './weaponPose.js';
 import { has, spawn } from '../assets/library.js';
-import { MELEE, KICK, PICK, MIDS } from '/shared/core.js';
+import { MELEE, KICK, PICK, MIDS, HEAL } from '/shared/core.js';
 
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const GL = [-.15, 1.2, .3], GR = [.17, 1.17, .24];   // guarda: punhos na frente do queixo
@@ -58,6 +58,16 @@ function handMove(push, a) {
     : { T: .56, gun: 'port', K: [[0, { y: 0, p: 0, b: N, L: [-.22, .95, .2] }], [.3, { y: yw + .35, p: .14, b: [s * .07, -.02, c * .07], L: at(.72, 1.02) }], [.42, { y: yw + .35, p: .14, b: [s * .07, -.02, c * .07], L: at(.72, 1.02) }], [.75, { y: yw - .25, p: -.03, b: [-s * .05, -.01, -c * .05], L: at(.34, 1.02, -.1) }], [1, { y: 0, p: 0, b: N, L: [-.24, .9, .16] }]] };
 }
 
+// curativo: puxa o rolo do cinto, enrola o antebraço esquerdo e aperta. As voltas da mão direita são calculadas (live), para não dar tranco
+const BR = [.2, 1.02, .3], WRAP = [.14, .78], BANDAGE = {
+  T: HEAL.T, K: [[0, { p: .05, y: 0, hp: .05, b: N, L: [-.24, .95, .2], R: [.24, .95, .18] }], [.07, { p: .1, y: -.2, hp: .2, b: [0, -.02, 0], L: [-.04, 1.02, .32], R: [.3, .76, -.04] }], [.14, { p: .2, y: .1, hp: .38, b: [0, -.05, 0], L: [.06, 1.04, .38], R: [0, 1.16, .4] }],
+    [.78, { p: .22, y: .1, hp: .4, b: [0, -.06, 0], L: [.06, 1.04, .38], R: [0, 1.14, .42] }], [.85, { p: .04, y: -.34, r: .06, hp: .2, b: [.02, -.02, -.02], L: [.02, 1.08, .34], R: [.42, 1.28, .34] }], [.92, { p: .12, y: .05, r: 0, hp: .3, b: [0, -.03, 0], L: [.06, 1.04, .38], R: [-.04, 1.12, .36] }], [1, { p: .04, y: 0, hp: 0, b: N, L: [-.2, .9, .2], R: BR }]],
+  live(cur, t) {
+    if (t < WRAP[0] || t > WRAP[1]) return; const u = (t - WRAP[0]) / (WRAP[1] - WRAP[0]), w = smooth(u / .08) * smooth((1 - u) / .08), a = u * Math.PI * 2 * 5, r = .12;
+    cur.R = [lerp(cur.R[0], -.1 + .1 * u + Math.sin(a) * r * .55, w), lerp(cur.R[1], 1.03 + Math.cos(a) * r, w), lerp(cur.R[2], .33 - Math.sin(a) * r, w)]; cur.y = (cur.y || 0) + Math.sin(a) * .05 * w; cur.L = [cur.L[0], cur.L[1] - Math.cos(a) * .012 * w, cur.L[2]];
+  }
+};
+
 /* ---------- tocar ---------- */
 const CH = { p: 1, y: 1, r: 1, hp: 1, hy: 1, bl: 1, b: 3, R: 3, L: 3, D: 3, F: 4 };
 function start(c, mv, T = mv.T, on = null) {
@@ -82,9 +92,18 @@ function sample(K, k, t) {
 /* ---------- arma branca: na mão durante o golpe, presa ao corpo no resto ---------- */
 const REST = { knife: [[.2, -.02, -.08], [.12, -1, .12]], bat: [[.17, .44, -.23], [-.52, -.85, .04]], pipe: [[.17, .42, -.23], [-.52, -.85, .04]] };
 const Z = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), W = new THREE.Vector3(), mC = new THREE.Matrix4(), qC = new THREE.Quaternion(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), gE = new THREE.Euler(0, 0, 0, 'YXZ');
-function holster(c) { const r = c.melM && REST[c.melK]; if (!r) return; c.melM.position.set(...r[0]); c.melM.quaternion.setFromUnitVectors(Z, V.set(...r[1]).normalize()); c.melIn = false; }
+// equipada, vai na mão, com a ponta para a frente e para cima; senão, presa ao corpo
+function holster(c) {
+  const r = c.melM && REST[c.melK]; if (!r) return; if (c.melHeld === c.melK) { const e = c.A.arms[1].el; e.add(c.melM); c.melM.position.set(0, -DIM.fore - .04, .02); c.melM.quaternion.setFromUnitVectors(Z, V.set(-.12, -.45, .9).normalize()); c.melIn = false; return; }
+  c.A.chest.add(c.melM); c.melM.position.set(...r[0]); c.melM.quaternion.setFromUnitVectors(Z, V.set(...r[1]).normalize()); c.melIn = false; }
 function mount(c) {
-  const k = MIDS[c.mel] || 'fist'; if (c.melK === k) return; c.melK = k; c.melM?.removeFromParent(); c.melM = REST[k] && has('armas/' + k) ? spawn('armas/' + k) : null; if (c.melM) { c.A.chest.add(c.melM); holster(c); }
+  const k = MIDS[c.mel] || 'fist'; if (c.melK === k) return; c.melK = k; c.melM?.removeFromParent(); c.melM = REST[k] && has('armas/' + k) ? spawn('armas/' + k) : null; if (c.melM) holster(c);
+}
+// mão direita de quem leva algo: à frente da cintura; mirando um arremesso, para trás da cabeça
+function restHand(c, dt) {
+  const A = c.A, on = c.item || c.melHeld, k = c.rhK = lerp(c.rhK || 0, on ? c.wind ? 1 : c.flags & 256 ? .25 : .8 : 0, 1 - Math.exp(-dt * 14)), wd = c.wdK = lerp(c.wdK || 0, on && c.wind ? 1 : 0, 1 - Math.exp(-dt * 12)); if (k < .02) return;
+  A.chest.rotation.y -= .35 * wd; A.body.updateMatrix(); A.chest.updateMatrix(); mC.multiplyMatrices(A.body.matrix, A.chest.matrix).invert(); qC.setFromRotationMatrix(mC); const y = A.body.position.y * .85, mel = c.melHeld ? 1 : 0;
+  arm(A, 1, [lerp(.3, .42, wd), lerp(.9 + .04 * mel, 1.5, wd) + y, lerp(.26 + .04 * mel, -.16, wd)], k, [.9, -.9, -.4]); if (wd > .05) arm(A, 0, [-.12, 1.22 + y, .5], wd, [-.9, -.9, -.2]);
 }
 const handAt = (A, i, out) => { const a = A.arms[i]; a.sh.updateMatrix(); a.el.updateMatrix(); return out.set(0, -DIM.fore - .03, 0).applyMatrix4(a.el.matrix).applyMatrix4(a.sh.matrix); };
 // braço até o ponto (no espaço do personagem), misturado com a pose que já estava lá
@@ -93,13 +112,16 @@ function arm(A, i, v, w, pole) {
   if (w < 1) { q1.copy(a.sh.quaternion); a.sh.quaternion.copy(q0).slerp(q1, w); a.el.rotation.set(lerp(e, a.el.rotation.x, w), 0, 0); }
 }
 export function applyAction(c, dt, busy) {
-  mount(c); const o = c.mo; if (!o) return; const A = c.A, { mv, cur } = o;
+  mount(c); if (c.melM && c.melHeld !== c.melWas) { c.melWas = c.melHeld; if (!c.melIn) holster(c); }
+  const heal = !!(c.flags & 65536); if (heal && !c.healing && !busy) start(c, BANDAGE); else if (!heal && c.healing && c.mo?.mv === BANDAGE) c.mo.cut = true; c.healing = heal && !busy;
+  const o = c.mo; if (!o) { if (!busy) restHand(c, dt); return; } const A = c.A, { mv, cur } = o;
   if (busy) { stopMove(c); return; }   // carregando, escalando: as mãos são de outra pose
   o.t += dt; const t = o.t / o.T; if (o.on && t >= (mv.hit ?? 0)) { const f = o.on; o.on = null; f(); }
   if (t >= 1 || o.cut && o.w < .05) { c.mo = null; if (c.melIn) holster(c); return; }
   // entra em poucos centésimos, sai no último quarto do gesto; emendado num golpe anterior, parte de onde as mãos estavam
   const w = o.w = o.cut ? o.w * Math.exp(-dt * 30) : smooth((1 - t) / .26) * lerp(o.w0, 1, smooth(o.t / .07)), j = smooth(o.t / .08);
   for (const k in CH) { let v = sample(mv.K, k, t); if (v === null) continue; const f = o.from && o.from[k]; if (f != null && j < 1) v = CH[k] === 1 ? lerp(f, v, j) : v.map((q, i) => lerp(f[i], q, j)); cur[k] = v; }
+  mv.live?.(cur, t);
   const n = performance.now(), sh = mv.shake ? Math.sin(n / 21) * .035 * w : 0, base = mv.abs ? 0 : A.body.position.y * .85, at = v => base ? [v[0], v[1] + base, v[2], v[3]] : v;   // agachado, o golpe sai mais baixo
   if (cur.b) { A.body.position.x += cur.b[0] * w + sh * .4; A.body.position.y += cur.b[1] * w; A.body.position.z += cur.b[2] * w; }
   A.body.rotation.x += (cur.bl || 0) * w; const R = A.chest.rotation; R.x += (cur.p || 0) * w; R.y += (cur.y || 0) * w + sh; R.z += (cur.r || 0) * w;
@@ -111,7 +133,7 @@ export function applyAction(c, dt, busy) {
   if (cur.R) arm(A, 1, at(cur.R), w, [.9, -.9, -.4]);
   else if (H && mv.gun === 'port') { V.set(.01, H.grip[1], H.grip[0]).applyQuaternion(G.quaternion).add(G.position); reach(A.arms[1], V.x, V.y, V.z, .9, -1.1, -.5); }
   if (mv.mel && c.melM) {
-    const inH = o.cut ? false : w > .3; if (inH && cur.D) { c.melIn = true; handAt(A, 1, c.melM.position); c.melM.quaternion.setFromUnitVectors(Z, W.set(...cur.D).normalize().applyQuaternion(qC)); } else if (c.melIn) holster(c);
+    const inH = o.cut ? false : w > .3; if (inH && cur.D) { c.melIn = true; if (c.melM.parent !== A.chest) A.chest.add(c.melM); handAt(A, 1, c.melM.position); c.melM.quaternion.setFromUnitVectors(Z, W.set(...cur.D).normalize().applyQuaternion(qC)); } else if (c.melIn) holster(c);
     if (mv.two && cur.D) { V.set(...cur.D).normalize(); const r = at(cur.R); arm(A, 0, [r[0] - V.x * .1, r[1] - V.y * .1, r[2] - V.z * .1], w, [-.9, -.9, -.2]); }
   }
   if (cur.L) arm(A, 0, at(cur.L), w, [-.9, -.9, -.4]);

@@ -6,11 +6,13 @@
 //        ├─> sistemas (server/systems)            ──> regras: combate, dano, explosão, fogo, interação, itens
 //        └─> modo (server/modes)                  ──> objetivo da partida: ação (fase de teste) ou história (capítulos)
 import { rand, PI, TAU } from '../shared/math.js';
-import { GMAX, MAX_PLAYERS } from '../shared/config.js';
+import { MAX_PLAYERS } from '../shared/config.js';
 import { WD, npcWeapon } from '../shared/weapons.js';
-import { ROCK, THROWS } from '../shared/stealth.js';
+import { HEAL } from '../shared/bag.js';
+import { handSlow } from '../shared/inventory.js';
 import { VEST, LIMP, DOWN } from '../shared/wounds.js';
 import { stepPlayer } from '../shared/movement.js';
+import { handsFull } from '../shared/traverse.js';
 import { collide, vstep, move } from '../shared/physics.js';
 import { World, LEVELS, ACTION_LEVELS, refreshLevels } from './World.js';
 import { createModes } from './modes/index.js';
@@ -21,6 +23,7 @@ import { DamageSystem } from './systems/DamageSystem.js';
 import { ExplosionSystem } from './systems/ExplosionSystem.js';
 import { FireSystem } from './systems/FireSystem.js';
 import { InteractionSystem } from './systems/InteractionSystem.js';
+import { ItemSystem } from './systems/ItemSystem.js';
 import { LootSystem } from './systems/LootSystem.js';
 import { VehicleSystem } from './systems/VehicleSystem.js';
 import { CarrySystem } from './systems/CarrySystem.js';
@@ -32,10 +35,10 @@ import { CivilianBrain } from './ai/CivilianBrain.js';
 import { initPacket, sendSnapshots, roster, chunkPacket } from './net/Protocol.js';
 
 export class Game {
-  constructor(io) {
-    this.io = io; this.changedLevels = new Set(); this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.levelName = process.env.LEVEL || 'cidade';
+  constructor(io, previewFactory = null) {
+    this.previewFactory = previewFactory; this.io = io; this.changedLevels = new Set(); this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.levelName = previewFactory ? 'editor_preview' : (process.env.LEVEL || 'cidade');
     this.combat = new CombatSystem(this); this.damage = new DamageSystem(this); this.explosions = new ExplosionSystem(this);
-    this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.vehicles = new VehicleSystem(this); this.carry = new CarrySystem(this); this.awareness = new AwarenessSystem(this); this.director = new DirectorSystem(this);
+    this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.items = new ItemSystem(this); this.vehicles = new VehicleSystem(this); this.carry = new CarrySystem(this); this.awareness = new AwarenessSystem(this); this.director = new DirectorSystem(this);
     this.brains = { gunman: new NpcBrain(this, 'militia'), infected: new NpcBrain(this, 'infected'), ally: new AllyBrain(this), civilian: new CivilianBrain(this) };
     this.modes = createModes(this); this.emptyT = 0;
     this.reset();
@@ -43,8 +46,9 @@ export class Game {
 
   /* ---------- ciclo da partida ---------- */
   reset() {
-    const W = this.world = new World(this.levelName), L = W.level;
+    const W = this.world = new World(this.levelName, undefined, this.previewFactory), L = W.level;
     if (L.env) this.env = [...L.env];
+    this.autoHeal = L.autoHeal ?? (process.env.AUTO_HEAL ? !['0', 'false', 'off'].includes(process.env.AUTO_HEAL) : HEAL.auto);   // a vida volta sozinha? fase, servidor ou padrão do jogo
     this.state = 'play'; this.endT = 0; this.mode = this.modes[L.mode || 'acao'];
     if (this.ai) this.ai.reset(); else this.ai = new AiSystem(this);
     this.populate(L);
@@ -66,20 +70,21 @@ export class Game {
     if (!initial) this.io.emit('chunk', chunkPacket(this, ch));
   }
   spawnPlayer(p, x = this.mode.respawnPoint().x + rand(-2, 2), z = this.mode.respawnPoint().z + rand(-1, 1), y = 0) {
-    const c = this.world.spawnChar(TEAM.PLAYER, 'player', x, z, 100); c.pid = p.id; c.ang = PI; c.y = y;
+    const c = this.world.spawnChar(TEAM.PLAYER, 'player', x, z, 100); c.pid = p.id; c.ang = PI; c.y = c.gy = y;
     p.char = c; p.resetLoadout();
   }
   // nasce perto de um colega vivo, se houver
   spawnNearMate(p) {
     const mate = [...this.players.values()].find(q => q !== p && q.alive);
-    this.spawnPlayer(p, mate ? mate.char.x + rand(-.6, .6) : undefined, mate ? mate.char.z + rand(-.6, .6) : undefined, mate ? mate.char.y || 0 : 0);
+    const start = !mate && this.previewFactory ? this.mode.respawnPoint() : null;
+    this.spawnPlayer(p, mate ? mate.char.x + rand(-.6, .6) : start?.x, mate ? mate.char.z + rand(-.6, .6) : start?.z, mate ? mate.char.y || 0 : 0);
   }
   makeAlly(c, p) { c.team = TEAM.PLAYER; c.kind = 'ally'; c.owner = p.id; c.bark = 0; c.brain = this.brains.ally; }
   // level: fase pedida na tela de entrada; só vale quando a partida está vazia (o mundo é um só para todos)
   join(sock, name, level) {
     if (this.players.size >= MAX_PLAYERS) { sock.emit('full'); return null; }
     refreshLevels();
-    if (Object.hasOwn(LEVELS, String(level)) && level !== this.levelName) { if (this.players.size) sock.emit('toast', 'Já tem gente jogando: você entrou na partida em andamento'); else { this.levelName = level; this.reset(); } }
+    if (!this.previewFactory && Object.hasOwn(LEVELS, String(level)) && level !== this.levelName) { if (this.players.size) sock.emit('toast', 'Já tem gente jogando: você entrou na partida em andamento'); else { this.levelName = level; this.reset(); } }
     if (!this.players.size && this.changedLevels.has(this.levelName)) { this.reset(); this.changedLevels.delete(this.levelName); }
     this.emptyT = 0;
     const used = new Set([...this.players.values()].map(p => p.col)); let col = 0; while (used.has(col)) col++;
@@ -123,9 +128,10 @@ export class Game {
     if (!a) return;
     if (this.mode.action(p, a)) return;
     if (a.k === 'env') return this.setEnv(a.h, a.w);
+    if (a.k === 'lvl' && this.previewFactory) return;
     if (a.k === 'lvl') { const L = ACTION_LEVELS; this.levelName = L.includes(a.l) ? a.l : L[(L.indexOf(this.levelName) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
     if (a.k === 'god' && process.env.DEV && p.char) { p.char.god = !p.char.god; return; }
-    if (a.k === 'give' && process.env.DEV && WD[a.w]) { p.inventory.addWeapon(a.w); p.inventory.cur = p.inventory.has(a.w); return; }
+    if (a.k === 'give' && process.env.DEV && WD[a.w]) { p.inventory.addWeapon(a.w); p.inventory.take(a.w); return; }
     // boneco de teste parado (sem IA) na frente do jogador: { police, civ, dist }
     if (a.k === 'dummy' && process.env.DEV && p.char) {
       const c = p.char, d = +a.dist || 3, civ = !!a.civ, e = this.world.spawnChar(civ ? TEAM.NEUTRAL : TEAM.ENEMY, civ ? 'civ' : 'enemy', c.x + Math.sin(c.ang) * d, c.z + Math.cos(c.ang) * d, +a.hp || 100);
@@ -138,27 +144,20 @@ export class Game {
     if (a.k === 'squad' && process.env.DEV && p.char) {
       const c = p.char, d = +a.dist || 14, n = Math.min(8, +a.n || 4); this.ai.squad(Array.from({ length: n }, (_, i) => this.ai.spawn(a.arch || 'militia', { x: c.x + Math.sin(c.ang) * d + (i % 2 ? 1 : -1) * (i + 1) * .8, z: c.z + Math.cos(c.ang) * d, ang: c.ang + PI, w: WD[a.w] ? a.w : null }))); return;
     }
-    if (a.k === 'tp' && process.env.DEV && p.char) { p.char.x = +a.x; p.char.z = +a.z; p.char.y = +a.y || 0; return; }
+    if (a.k === 'tp' && process.env.DEV && p.char) { p.char.x = +a.x; p.char.z = +a.z; p.char.y = p.char.gy = +a.y || 0; p.char.vault = p.char.zip = p.char.lad = null; return; }
     if (this.state !== 'play' || !p.alive) return;
     const c = p.char; if (c.car) { if (a.k === 'it') this.vehicles.exit(p); return; }   // dirigindo: só desce
     if (c.carry) { if (a.k === 'it') this.carry.put(p); else if (a.k === 'kk') this.combat.melee(p, true); return; }   // mãos ocupadas: solta ou chuta (o clique arremessa)
+    if (handsFull(c) && a.k !== 'sw') return;   // subindo, no cabo ou nadando
     if (c.busy > 0) return;   // no meio de um abate ou pegando algo do chão
     if (c.down && a.k !== 'rl' && a.k !== 'sw') return;   // caído: só atira, recarrega e troca de arma
     switch (a.k) {
       case 'rl': p.inventory.startReload(); break;
-      case 'sw': p.inventory.select(a.i); break;
-      case 'gr': {
-        if (p.gren <= 0 || p.grenCd > 0) return; p.gren--; p.grenCd = .5;
-        let dx = (+a.x || 0) - c.x, dz = (+a.z || 0) - c.z; const d = Math.hypot(dx, dz) || 1, k = Math.min(GMAX, Math.max(1.5, d)) / d;
-        c.ang = Math.atan2(dx, dz); this.explosions.throwGrenade(c, c.x + dx * k, c.z + dz * k); break;
-      }
-      case 'rk': {   // pedra, garrafa ou lata (t): só barulho, para atrair ou desviar a atenção
-        const T = THROWS[a.t | 0]; if (!T || p[T.bag] <= 0 || p.grenCd > 0) return; p[T.bag]--; p.grenCd = ROCK.cd;
-        const dx = (+a.x || 0) - c.x, dz = (+a.z || 0) - c.z, d = Math.hypot(dx, dz) || 1, k = Math.min(GMAX, Math.max(1.5, d)) / d;
-        c.ang = Math.atan2(dx, dz); this.explosions.throwRock(c, c.x + dx * k, c.z + dz * k, a.t | 0); break;
-      }
-      case 'it': this.interaction.interact(p); break;
-      case 'ml': case 'kk': this.combat.melee(p, a.k === 'kk'); break;
+      case 'sw': if (a.id !== undefined) this.items.equip(p, a.id); else this.items.back(p); break;   // id: o que pôr na mão; sem id, volta ao anterior
+      case 'dp': this.items.drop(p, a.id); break;
+      case 'gr': case 'rk': this.items.throw(p, a); break;
+      case 'it': p.heal = 0; this.interaction.interact(p); break;
+      case 'ml': case 'kk': p.heal = 0; this.combat.melee(p, a.k === 'kk'); break;
     }
   }
 
@@ -185,7 +184,7 @@ export class Game {
       if (c.dead || this.state !== 'play') continue;
       c.lamp = !!inp.l && !c.car; const d = Math.min(inp.dt, p.bank); p.bank -= d; if (d <= 0) continue;
       if (c.car) { p.firing = false; this.vehicles.drive(c, inp, d); continue; }
-      c.slow = inv.def.slow || 1; stepPlayer(c, inp, d, W.obs, W.chars); if (!(c.lift > 0 || c.busy > 0)) c.ang = inp.a; if (c.pushed) this.carry.pushed(c, c.pushed);   // caído e mancando: stepPlayer lê c.down e c.leg
+      c.slow = handSlow(inv.hand, p.heal > 0); stepPlayer(c, inp, d, W.obs, W.chars); if (!(c.lift > 0 || c.busy > 0)) c.ang = inp.a; if (c.pushed) this.carry.pushed(c, c.pushed); if (c.fell || c.splash) this.damage.landed(c);   // caído e mancando: stepPlayer lê c.down e c.leg
     }
     p.inputs.length = 0;
     if (c.dead) { p.respawn -= dt; if (p.respawn <= 0 && this.state === 'play') this.respawn(p); return; }
@@ -195,8 +194,10 @@ export class Game {
     // carregando: o clique arremessa, e a arma só volta a atirar depois de soltar o botão
     if (c.carry) { if (!p.firing) p.throwReady = true; else if (p.throwReady && !c.down && !(c.lift > 0)) { p.throwReady = false; this.carry.throw(p); } p.fireLock = p.firing; c.cd = Math.max(c.cd, 0); return this.recover(p, dt); }
     p.throwReady = false; if (!p.firing) p.fireLock = false; else if (p.fireLock) p.firing = false;
+    this.items.update(p, dt);
     if (inv.reloadT > 0) inv.update(dt);
-    else if (p.firing && !(c.roll > 0) && !c.vault && !(c.busy > 0) && !(inv.def.semi && p.semiLock)) {
+    else if (!inv.armed) { if (p.firing) this.items.use(p); }   // arma branca bate, kit cura; o que se arremessa vem por ação própria
+    else if (p.firing && !handsFull(c) && !(c.busy > 0) && !(inv.def.semi && p.semiLock)) {
       // automática: atira enquanto segura; semiautomática (pistola, escopeta, precisão): um tiro por clique
       const w = inv.current, wd = inv.def;
       while (c.cd <= 0) { if (w.mag > 0) { this.combat.fire(c, wd, w.id); w.mag--; c.cd += wd.rate; if (wd.semi) { p.semiLock = true; break; } } else { inv.startReload(); break; } }
@@ -209,7 +210,7 @@ export class Game {
   // o que acontece com ou sem arma na mão: vida que volta, itens do chão e a saída
   recover(p, dt) {
     const c = p.char, W = this.world;
-    p.regenT -= dt; if (p.regenT <= 0 && c.hp < 100 && !c.down) c.hp = Math.min(100, c.hp + 3 * dt);   // vida volta devagar fora de combate
+    p.regenT -= dt; if (this.autoHeal && p.regenT <= 0 && c.hp < 100 && !c.down) c.hp = Math.min(100, c.hp + HEAL.rate * dt);   // vida volta devagar fora de combate
     if (Math.hypot(c.x - W.exit.x, c.z - W.exit.z) < 2) this.mode.atExit(p);
   }
   updateCharacters(dt) {
@@ -226,13 +227,13 @@ export class Game {
       if (c.team === 'e' && !awake.some(p => Math.abs(p.z - c.z) < SLEEP && Math.abs(p.x - c.x) < SLEEP)) continue;
       c.near = c.team === 'e' && awake.some(p => Math.hypot(p.x - c.x, p.z - c.z) < 30);
       const r = c.brain.update(c, dt); if (!r) continue;
-      move(c, r[0], r[1], (r[2] || c.brain.speed) * this.woundSpeed(c), dt, W.obs);
+      move(c, r[0], r[1], (r[2] || c.brain.speed) * this.woundSpeed(c), dt, W.obs); if (c.fell || c.splash) this.damage.landed(c);
     }
   }
   // ferimentos ao longo do tempo: sangrar no chão, a perna melhorando, o cambaleio passando. true = morreu agora
   wounds(c, dt) {
     if (c.stag > 0) c.stag -= dt;
-    if (c.leg > 0) c.leg = Math.max(0, c.leg - LIMP.heal * dt);
+    if (c.leg > 0 && (this.autoHeal || !c.pid)) c.leg = Math.max(0, c.leg - LIMP.heal * dt);
     if (c.knock > 0 && c.down) { c.knock -= dt; if (c.knock <= 0) { c.down = false; this.world.emit('up', c.id); } }
     if ((c.down || c.disarmed) && c.bleed > 0 && !c.god) { c.hp -= c.bleed * dt; if (c.hp <= 0) { this.damage.kill(c, 0, 0, c.lastSrc, .4); return true; } }
     return false;
@@ -242,7 +243,7 @@ export class Game {
   ragdoll(c, dt) {
     const f = c.fly; if (!f || Math.abs(f.vx) + Math.abs(f.vz) <= .02) return;
     c.x += f.vx * dt; c.z += f.vz * dt; const k = Math.max(0, 1 - dt * 4.5); f.vx *= k; f.vz *= k;   // para perto de onde o ragdoll do cliente para
-    collide(c, .3, this.world.obs); vstep(c, dt, this.world.obs); if (c.dead) c.ang += f.spin * dt; f.spin *= Math.max(0, 1 - dt * 3);
+    collide(c, .3, this.world.obs); vstep(c, dt, this.world.obs); if (c.fell || c.splash) this.damage.landed(c); if (c.dead) c.ang += f.spin * dt; f.spin *= Math.max(0, 1 - dt * 3);
   }
   // personagens vivos não se sobrepõem
   separate() {

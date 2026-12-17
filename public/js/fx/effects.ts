@@ -1,8 +1,8 @@
 // Efeitos visuais: traçantes, partículas, decalques, impacto por material, explosão e destruição.
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { impactSfx, crumbleSfx } from '../audio/sfx.js';
-import { WD, MELEE, PI, TAU, groundAt, THROWS, throwable } from '/shared/core.js';
+import { impactSfx, crumbleSfx, splashSfx, plopSfx, blastSplashSfx, landSfx } from '../audio/sfx.js';
+import { WD, MELEE, PI, TAU, groundAt, THROWS, throwable, WATER, wetAt } from '/shared/core.js';
 import { R, pick, SKULL } from '../core/util.js';
 import { bloodMats, ichorMats, scorchMats, rubbleMats, glassChip } from '../render/textures.js';
 import { xf } from '../render/lights.js';
@@ -14,6 +14,7 @@ import { ASSETS } from '../assets/assets.js';
 import { spawn, has } from '../assets/library.js';
 import { dv, pv, boom } from '../audio/audio.js';
 import { view } from '../net/net.js';
+import { overWater, waterBlood } from './waterBlood.js';
 import { projectDecal, meshesNear } from './project.js';
 import { blastCars } from '../world/vehicles.js';
 import { toppleProp, blastLoose } from '../world/knocked.js';
@@ -34,8 +35,10 @@ function particle(k, x, y, z, vx, vy, vz, material, size) {
 const ICHOR = new THREE.MeshToonMaterial({ color: 0x5a5414 });   // gota do sangue escuro dos infectados
 let decalN = 0;
 const dX = new THREE.Vector3(), dY = new THREE.Vector3(), dN = new THREE.Vector3(0, 1, 0), dP = new THREE.Vector3();
+// na água não há mancha: sangue se dissolve na superfície (waterBlood.js), queimado e entulho não ficam.
 // mancha no chão, moldada a ele: sobe na calçada, acompanha degrau, pega a base do que estiver embaixo e acaba na beira do mezanino
 function decal(x, z, s, grow, mats = bloodMats) {
+  if (overWater(x, z, S.FY)) { if (mats === bloodMats || mats === ichorMats) waterBlood(x, z, s, mats === ichorMats); return; }
   const a = R(0, TAU); dY.set(Math.sin(a), 0, Math.cos(a)); dX.crossVectors(dY, dN); dP.set(x, S.FY, z);
   const g = projectDecal(meshesNear(x, S.FY, z, s / 2), dP, dX, dY, dN, s, s, .7, S.FY < .05 ? 0 : null, .009 + (decalN++ % 40) * .0003); if (!g) return;
   const m = new THREE.Mesh(g, pick(mats)); m.position.copy(dP); m.scale.set(grow ? .1 : 1, 1, grow ? .1 : 1); m.userData.mark = 1; m.receiveShadow = true; m.renderOrder = 1; wAdd(m); S.decals.push(m);
@@ -55,6 +58,46 @@ function muzzleFx(x, z, a, s, y = 0) {   // y: altura do cano no modelo (sem ela
 function ringFx(x, z, r, op = .9, col = 0xffc890, dur = .32) {
   const m = new THREE.Mesh(new THREE.RingGeometry(.85, 1, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
   m.rotation.x = -PI / 2; m.position.set(x, S.FY + .1, z); wAdd(m); S.rings.push({ m, t: 0, r, op, dur });
+}
+// corpo entrando na água: coroa de gotas, névoa e anéis. v: velocidade da entrada (m/s); mine: previsto aqui (o aviso do servidor não repete)
+let mySplash = 0;
+function splashFx(x, z, v, mine) {
+  const now = performance.now(); if (mine) mySplash = now; else if (now - mySplash < 700 && Math.hypot(x - view.x, z - view.z) < 2.5) return;
+  const k = Math.min(1, v / 11), y = WATER.level, W = [.86, .96, 1], B = [.5, .8, .88];
+  for (let i = 0; i < 10 + 34 * k; i++) { const a = R(0, TAU), s = R(.6, 1.6 + 2.2 * k); SM.emit(x + Math.cos(a) * .3, y + .05, z + Math.sin(a) * .3, Math.cos(a) * s, R(1.5, 2.5 + 4.5 * k), Math.sin(a) * s, R(.45, .9), R(.07, .14), .05, W, B, .95, .3, 11); }
+  for (let i = 0; i < 3 + 6 * k; i++) SM.emit(x + R(-.3, .3), y + .1, z + R(-.3, .3), R(-.6, .6), R(.6, 1.6), R(-.6, .6), R(.5, .9), .3, .8 + k, W, B, .35, 2.2, 1.5);
+  S.FY = y - .085; ringFx(x, z, 1.3 + 1.6 * k, .7, 0xd8f6ff, .7); ringFx(x, z, 2.2 + 2.4 * k, .4, 0xbfeaf2, 1.3); S.FY = 0; splashSfx(k, dv(x, z), pv(x)); if (mine) S.shake = Math.min(1, S.shake + .12 + .25 * k);
+}
+// objeto caindo na água. s: raio dele em metros (cápsula .04, pedra .12, caixote .6); v: velocidade da queda
+let plopN = 0, plopT = 0;
+function plopFx(x, z, s, v = 5) {
+  const now = performance.now(); if (now - plopT > 500) { plopT = now; plopN = 0; } if (s < .1 && plopN++ > 10) return;   // muitos estilhaços de uma vez: só alguns respingam
+  const k = Math.min(1, s * 1.4) * Math.min(1.2, .5 + v / 10), y = WATER.level, W = [.86, .96, 1], B = [.5, .8, .88];
+  for (let i = 0; i < 3 + 34 * k; i++) { const a = R(0, TAU), q = R(.4, 1) * s, u = R(.2, .7 + 2.2 * k); SM.emit(x + Math.cos(a) * q, y + .05, z + Math.sin(a) * q, Math.cos(a) * u, R(1, 2.2 + 4 * k), Math.sin(a) * u, R(.35, .55 + .35 * k), R(.09, .14 + .16 * k), .06, W, B, .95, .3, 11); }
+  if (k > .25) for (let i = 0; i < 6 * k; i++) SM.emit(x + R(-s, s), y + .1, z + R(-s, s), R(-.5, .5), R(.5, 1.5), R(-.5, .5), R(.4, .8), .25, .5 + k, W, B, .32, 2.2, 1.5);
+  const fy = S.FY; S.FY = y - .085; ringFx(x, z, .25 + s + 1.1 * k, .6, 0xd8f6ff, .55); if (s >= .1) ringFx(x, z, .6 + s + 2 * k, .35, 0xbfeaf2, 1.1); S.FY = fy; plopSfx(Math.min(1, k), dv(x, z), pv(x));
+}
+// peça solta p (fl: chão dela) que se mexeu de y0 até a posição at: na água respinga, perde embalo e afunda até o fundo
+function waterFall(p, at, y0, s) {
+  if (!S.pools.length || at.y > .3) return;
+  if (p.wet) { p.vy = Math.max(p.vy, -1.4); return; }
+  if (!overWater(at.x, at.z, Math.min(at.y, 0))) { if (p.fl < 0) p.fl = 0; return; }   // saiu de cima da água e caiu na borda
+  if (!(p.fl < 0)) p.fl = groundAt(at.x, at.z, Math.min(at.y, 0), S.obsList, 0); if (at.y >= WATER.level) return;
+  p.wet = p.snd = 1; if (y0 >= WATER.level) plopFx(at.x, at.z, s, -p.vy); p.vx *= .25; p.vz *= .25; p.vy *= .3;
+}
+// explosão na água: coluna que sobe e cai em gotas, coroa em volta, névoa, espuma e ondas. r: raio da explosão
+function blastSplashFx(x, z, r, sc) {
+  const y = WATER.level, W = [.86, .96, 1], B = [.5, .8, .88];
+  for (let i = 0; i < 80 * sc; i++) { const a = R(0, TAU), s = R(0, 1.7) * sc, q = R(0, .5); SM.emit(x + Math.cos(a) * q, y + R(.05, .5), z + Math.sin(a) * q, Math.cos(a) * s, R(4, 13) * Math.sqrt(sc), Math.sin(a) * s, R(1, 2), R(.26, .55), .12, W, B, .95, .2, 11); }
+  for (let i = 0; i < 60 * sc; i++) { const a = R(0, TAU), s = R(3, 7) * sc; SM.emit(x + Math.cos(a) * .6, y + .05, z + Math.sin(a) * .6, Math.cos(a) * s, R(2.5, 6.5), Math.sin(a) * s, R(.7, 1.3), R(.2, .4), .1, W, B, .95, .3, 11); }
+  for (let i = 0; i < 18 * sc; i++) SM.emit(x + R(-.6, .6), y + R(.2, 1.6), z + R(-.6, .6), R(-1.3, 1.3), R(1.5, 5), R(-1.3, 1.3), R(.9, 1.7), .7 * sc, R(1.8, 3) * sc, W, B, .42, 1.8, 1.8);
+  for (let i = 0; i < 22 * sc; i++) { const a = R(0, TAU), q = R(0, r * .35), s = R(.3, 1.4); SM.emit(x + Math.cos(a) * q, .04, z + Math.sin(a) * q, Math.cos(a) * s, 0, Math.sin(a) * s, R(1.4, 2.6), .4, R(.8, 1.4), W, B, .4, 1, 0); }
+  const fy = S.FY; S.FY = y - .085; ringFx(x, z, r * .7, .9, 0xe6fbff, .55); ringFx(x, z, r * 1.2, .6, 0xd8f6ff, 1.1); ringFx(x, z, r * 1.7, .35, 0xbfeaf2, 1.9); S.FY = fy; blastSplashSfx(sc, dv(x, z), pv(x));
+}
+// pés no chão depois de uma queda de h metros
+function landFx(x, y, z, h, mine) {
+  const k = Math.min(1, (h - .8) / 4); for (let i = 0; i < 5 + 12 * k; i++) { const a = R(0, TAU), s = R(.8, 1.6 + 2 * k); SM.emit(x + Math.cos(a) * .25, y + .08, z + Math.sin(a) * .25, Math.cos(a) * s, R(.1, .5), Math.sin(a) * s, R(.35, .7), .16, .5 + .5 * k, C.dust0, C.dust1, .3 + .25 * k, 3, -.15); }
+  landSfx(k, dv(x, z), pv(x)); if (mine) S.shake = Math.min(1, S.shake + .1 + .6 * k);
 }
 // at: janela de ejeção da arma no modelo; sem ela, um ponto à frente de quem atira em (x, z)
 function casingFx(x, z, a, shell, at) { const rx = Math.cos(a), rz = -Math.sin(a), p = at || { x: x + rx * .2 + Math.sin(a) * .3, y: S.FY + 1.2, z: z + rz * .2 + Math.cos(a) * .3 }; particle(shell ? 'shell' : 'casing', p.x, p.y, p.z, rx * R(1.8, 3.4) + R(-.4, .4), R(2, 3.2), rz * R(1.8, 3.4) + R(-.4, .4)); }
@@ -103,16 +146,21 @@ function bloodFx(hx, y, hz, dx, dz, dark, hy = 1.1, power = 1) {
 }
 function explodeFx(x, z, r, sc) {
   blastCars(x, z, r); blastLoose(x, z, r);
+  const wet = wetAt(x, z, S.FY, S.obsList); if (wet) { S.FY = WATER.level; blastSplashFx(x, z, r, sc); }
+  if (wet < 2) fireballFx(x, z, r, sc, wet); else FX.emit(x, S.FY + .2, z, 0, 0, 0, .16, r * 1.1 * sc, r * 1.6 * sc, C.white, [.3, .75, .85], .8);   // submersa: só o clarão atravessa a água
+  xf.position.set(x, S.FY + 2.5, z); xf.intensity = (wet === 2 ? 35 : 110) * sc;
+  const dp = Math.hypot(x - view.x, z - view.z); S.flashV = Math.min(.35, S.flashV + (wet === 2 ? .08 : .25) * sc * Math.max(0, 1 - dp / 25));
+  S.shake = Math.min(1.4, S.shake + Math.max(.1, 1.2 - dp / 20) * sc); if (dp < 20) S.hitstop = Math.max(S.hitstop, .06); boom(dp, wet === 2 ? sc * .6 : sc); S.stress += Math.max(0, 10 - dp / 3);
+  for (let i = S.rested.length - 1; i >= 0; i--) { const p = S.rested[i], dx = p.m.position.x - x, dz = p.m.position.z - z, d = Math.hypot(dx, dz); if (d < r * 1.3) { const k = (1 - d / (r * 1.3)) * 9 + 1; S.rested.splice(i, 1); S.parts.push({ m: p.m, k: p.k, vx: dx / (d || 1) * k + R(-1, 1), vy: R(2, 6) * k / 6 + 2, vz: dz / (d || 1) * k + R(-1, 1), sx: R(-12, 12), sz: R(-12, 12) }); } }
+}
+// bola de fogo, faíscas, fumaça e estilhaços. wet: na superfície da água não há entulho nem chão para queimar
+function fireballFx(x, z, r, sc, wet) {
   FX.emit(x, S.FY + .8, z, 0, 0, 0, .14, r * 2.2 * sc, r * 2.8 * sc, C.white, C.fire0, 1);
   for (let i = 0; i < 30 * sc; i++) { const a = R(0, TAU), s = R(1.5, 7) * sc; FX.emit(x + R(-.3, .3), S.FY + R(.3, 1), z + R(-.3, .3), Math.sin(a) * s, R(1, 6), Math.cos(a) * s, R(.35, .85), R(.8, 1.5) * sc, R(2, 3.6) * sc, C.fire0, C.fire1, 1, 3.2, -1); }
   for (let i = 0; i < 36 * sc; i++) { const a = R(0, TAU), s = R(4, 13); FX.emit(x, S.FY + .8, z, Math.sin(a) * s, R(2, 9), Math.cos(a) * s, R(.5, 1.5), .16, .05, C.spark0, C.spark1, 1, .6, 10); }
   for (let i = 0; i < 24 * sc; i++) { const a = R(0, TAU), s = R(.4, 3.2); SM.emit(x + R(-.5, .5), S.FY + R(.4, 1.4), z + R(-.5, .5), Math.sin(a) * s, R(.4, 2), Math.cos(a) * s, R(2.2, 4.5), R(1, 2) * sc, R(3.5, 6.5) * sc, C.smoke0, C.smoke1, .78, 1.1, -.35); }
-  for (let i = 0; i < 10; i++) { const a = R(0, TAU), s = R(3, 9); particle('chunk', x, S.FY + .5, z, Math.sin(a) * s, R(3, 9), Math.cos(a) * s, PM.dark, R(.08, .2)); }
-  ringFx(x, z, r * 1.6); decal(x, z, r * .9, false, scorchMats);
-  xf.position.set(x, S.FY + 2.5, z); xf.intensity = 110 * sc;
-  const dp = Math.hypot(x - view.x, z - view.z); S.flashV = Math.min(.35, S.flashV + .25 * sc * Math.max(0, 1 - dp / 25));
-  S.shake = Math.min(1.4, S.shake + Math.max(.1, 1.2 - dp / 20) * sc); if (dp < 20) S.hitstop = Math.max(S.hitstop, .06); boom(dp, sc); S.stress += Math.max(0, 10 - dp / 3);
-  for (let i = S.rested.length - 1; i >= 0; i--) { const p = S.rested[i], dx = p.m.position.x - x, dz = p.m.position.z - z, d = Math.hypot(dx, dz); if (d < r * 1.3) { const k = (1 - d / (r * 1.3)) * 9 + 1; S.rested.splice(i, 1); S.parts.push({ m: p.m, k: p.k, vx: dx / (d || 1) * k + R(-1, 1), vy: R(2, 6) * k / 6 + 2, vz: dz / (d || 1) * k + R(-1, 1), sx: R(-12, 12), sz: R(-12, 12) }); } }
+  if (!wet) for (let i = 0; i < 10; i++) { const a = R(0, TAU), s = R(3, 9); particle('chunk', x, S.FY + .5, z, Math.sin(a) * s, R(3, 9), Math.cos(a) * s, PM.dark, R(.08, .2)); }
+  if (!wet) { ringFx(x, z, r * 1.6); decal(x, z, r * .9, false, scorchMats); }
 }
 // v: velocidade de quem derrubou
 function destroyFx(id, dx, dz, v = 0) {
@@ -163,4 +211,4 @@ function addPickup(id, kind, x, z, y = 0, from = null) {
   g.rotation.y = R(0, TAU); g.position.set(x, y, z); wAdd(g); S.pickMap.set(id, { kind, at: performance.now() + (from ? 600 : 0), g, ring, item, x, z, y, lift: Math.max(0, floorAt(x, z) - y), t: R(0, 6), toss: from && { t: 0, x: from.x, z: from.z, r: R(-9, 9) } });
 }
 
-export { sparks, bloodFx, tracer, particle, decal, ICHOR, puff, muzzleFx, ringFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup, throwMesh, rockFx };
+export { sparks, bloodFx, tracer, particle, decal, ICHOR, puff, muzzleFx, ringFx, splashFx, plopFx, waterFall, landFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup, throwMesh, rockFx };

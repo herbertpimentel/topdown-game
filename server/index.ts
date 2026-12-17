@@ -7,8 +7,9 @@ import { dirname, join } from 'node:path';
 import { Game } from './Game.js';
 import { mountModels } from './models.js';
 import { TICK } from '../shared/config.js';
-import { listLevelFiles, readLevel, writeLevel } from './levelLoader.js';
+import { listLevelFiles, readLevel, writeLevel, validateLevel } from './levelLoader.js';
 import { refreshLevels } from './World.js';
+import { buildLevel } from '../shared/prefabs.js';
 
 const compiledRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = join(compiledRoot, '..');
@@ -40,23 +41,36 @@ const models = mountModels(app);
 app.use(express.static(join(root, 'public'), fresh));
 
 const http = createServer(app);
-const io = new Server(http, { cors: { origin: '*' }, pingInterval: 5000, pingTimeout: 10000 });
+const io = new Server(http, { cors: { origin: '*' }, pingInterval: 5000, pingTimeout: 10000, maxHttpBufferSize: 11 * 1024 * 1024 });
 const game = new Game(io);
+const previews = new Set();
 
 io.on('connection', sock => {
-  let p = null;
-  sock.on('join', (name, level) => { if (!p) p = game.join(sock, name, level); });
-  sock.on('in', a => { if (p) game.input(p, a); });
-  sock.on('act', a => { if (p) game.action(p, a); });
+  let p = null, activeGame = game;
+  sock.on('join', (name, level, preview) => {
+    if (p) return;
+    if (preview) {
+      try {
+        if (JSON.stringify(preview).length > 10 * 1024 * 1024) throw new Error('Mapa grande demais.');
+        validateLevel(preview);
+        const data = JSON.stringify(preview);
+        activeGame = new Game(io.to(sock.id), seed => buildLevel(JSON.parse(data, (k,v) => k === 'hp' && v === 'Infinity' ? Infinity : v), seed));
+        previews.add(activeGame);
+      } catch (e) { sock.emit('previewError', e.message); return; }
+    }
+    p = activeGame.join(sock, name, level);
+  });
+  sock.on('in', a => { if (p) activeGame.input(p, a); });
+  sock.on('act', a => { if (p) activeGame.action(p, a); });
   sock.on('ping2', (t, cb) => { if (typeof cb === 'function') cb(t); });
-  sock.on('disconnect', () => { if (p) game.leave(p); p = null; });
+  sock.on('disconnect', () => { if (p) activeGame.leave(p); previews.delete(activeGame); p = null; });
 });
 
 const step = 1 / TICK;
 let last = performance.now(), acc = 0;
 setInterval(() => {
   const now = performance.now(); acc += Math.min(.25, (now - last) / 1000); last = now;
-  while (acc >= step) { acc -= step; try { game.tick(step); } catch (e) { console.error(e); } }
+  while (acc >= step) { acc -= step; for (const g of [game, ...previews]) { try { g.tick(step); } catch (e) { console.error(e); } } }
 }, 1000 / TICK / 2);
 
 const PORT = process.env.PORT || 3000;

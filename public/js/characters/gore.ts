@@ -4,7 +4,7 @@ import { S } from '../core/state.js';
 import * as THREE from 'three';
 import { R } from '../core/util.js';
 import { DIM, baseMaterial, isBody } from './avatar.js';
-import { particle, decal, ICHOR } from '../fx/effects.js';
+import { particle, decal, ICHOR, waterFall } from '../fx/effects.js';
 import { bloodMats, ichorMats } from '../render/textures.js';
 import { fleshSfx } from '../audio/sfx.js';
 import { dv, pv } from '../audio/audio.js';
@@ -62,7 +62,7 @@ export function updateGore(dt) {
     const p = limbs[i], m = p.m; p.t -= dt; if (p.t <= 0 || !m.parent || limbs.length - i > 40) { m.removeFromParent(); limbs.splice(i, 1); continue; }
     if (p.t < .6) m.scale.setScalar(p.t / .6);
     if (p.rest) continue;
-    p.vy -= 18 * dt; m.position.x += p.vx * dt; m.position.y += p.vy * dt; m.position.z += p.vz * dt;
+    const y0 = m.position.y; p.vy -= 18 * dt; m.position.x += p.vx * dt; m.position.y += p.vy * dt; m.position.z += p.vz * dt; waterFall(p, m.position, y0, p.head ? .18 : .22);
     dq.setFromEuler(e.set(p.spin.x * dt, p.spin.y * dt, p.spin.z * dt)); m.quaternion.premultiply(dq);
     if ((p.drip += dt) > .05) { p.drip = 0; particle('blood', m.position.x, m.position.y, m.position.z, p.vx * .3 + R(-.4, .4), R(0, 1), p.vz * .3 + R(-.4, .4), p.dark ? ICHOR : RED); }
     if (m.position.y < p.fl + p.r) {

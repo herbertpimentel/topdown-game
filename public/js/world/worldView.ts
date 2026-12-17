@@ -26,23 +26,24 @@ import { resetMovables, syncProps } from './movables.js';
 import { resetVehicles } from './vehicles.js';
 import { resetOpenables } from './openables.js';
 import { KNOCK, addLoose, resetKnocked } from './knocked.js';
+import { cutFloor, holed, inPool, poolsIn } from './water.js';
 
 function initWorld(d) {
   scene.remove(S.world); S.world = new THREE.Group(); scene.add(S.world);
   for (const el of S.labels) el.el.remove(); S.labels = [];
   S.obsMap = new Map(); S.obsList = []; S.charMap = new Map(); S.pickMap = new Map(); S.fireMap = new Map(); S.gMap = new Map(); S.rMap = new Map();
-  S.parts = []; S.rested = []; S.decals = []; S.grows = []; S.rings = []; S.tracers = []; S.snaps = []; S.pending = []; S.drive = null; FX.clear(); SM.clear();
-  S.fadeList = []; S.rooms = []; S.decoMeshes = []; resetVehicles(); resetKnocked(); resetMovables(); resetOpenables(); resetWalls(); resetSockets(); resetGore(); S.myId = d.you; S.myChar = d.char; S.me = null;
-  for (const c of d.carpets) flat(c.x, c.z, c.w, c.d, carpetM, .004);
+  S.parts = []; S.rested = []; S.decals = []; S.grows = []; for (const q of S.stains) q.m.material.dispose(); S.stains = []; S.rings = []; S.tracers = []; S.snaps = []; S.pending = []; S.drive = null; FX.clear(); SM.clear();
+  S.fadeList = []; S.rooms = []; S.decoMeshes = []; resetVehicles(); resetKnocked(); resetMovables(); resetOpenables(); resetWalls(); resetSockets(); resetGore(); S.myId = d.you; S.myChar = d.char; S.me = null; S.pools = poolsIn(d.obs);
+  for (const c of d.carpets) holed(flat(c.x, c.z, c.w, c.d, carpetM, .004), 1, 1, S.pools);
   resetMarks(); const city = d.floor === 'asphalt'; S.FLOOR = city ? 'asphalt' : 'tile'; floor.material = city ? asphaltM : tileM; S.ZN = d.zones || ZONES.map(z => z.n); S.ZONEZ = d.zoneZ || ZONES;
-  const BD = S.BOUNDS = d.bounds || { x0: -20, x1: 20, z0: -82, z1: 82 }; floor.scale.set((BD.x1 - BD.x0 + 20) / 60, (BD.z1 - BD.z0 + 20) / 184, 1); floor.position.x = (BD.x0 + BD.x1) / 2; floor.position.z = (BD.z0 + BD.z1) / 2; S.LEVEL = d.level || 'galpao'; S.LOOK = d.look || S.LEVEL;
+  const BD = S.BOUNDS = d.bounds || { x0: -20, x1: 20, z0: -82, z1: 82 }; floor.scale.set((BD.x1 - BD.x0 + 20) / 60, (BD.z1 - BD.z0 + 20) / 184, 1); floor.position.x = (BD.x0 + BD.x1) / 2; floor.position.z = (BD.z0 + BD.z1) / 2; cutFloor(); S.LEVEL = d.level || 'galpao'; S.LOOK = d.look || S.LEVEL;
   if (!city) for (let i = 0; i < 8; i++) { flat(-12, -4 - i * 4.4, 6, .12, paintM, .004); flat(12, -4 - i * 4.4, 6, .12, paintM, .004); }
   S.lampLights.forEach(l => scene.remove(l)); S.lampLights = []; S.lampGlows = []; S.lampSpots = []; S.blinkers = [];
   for (let i = 0; i < 8; i++) { const pl = new THREE.PointLight(0xffc27a, 0, 14, 1.3); scene.add(pl); S.lampLights.push(pl); }
-  if (city) for (let i = 0; i < Math.round((BD.z1 - BD.z0) / 5); i++) { const m = new THREE.Mesh(planeGeo, pick(puddleMats)); const s = R(1.5, 4.5); m.scale.set(s, s * R(.5, 1), 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(BD.x0 + 3, BD.x1 - 3), .01, R(BD.z0, BD.z1)); m.renderOrder = 1; wAdd(m); }
+  if (city) for (let i = 0; i < Math.round((BD.z1 - BD.z0) / 5); i++) { const m = new THREE.Mesh(planeGeo, pick(puddleMats)); const s = R(1.5, 4.5); m.scale.set(s, s * R(.5, 1), 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(BD.x0 + 3, BD.x1 - 3), .01, R(BD.z0, BD.z1)); m.renderOrder = 1; if (!inPool(m.position.x, m.position.z, s / 2)) wAdd(m); }
   S.maxSector = 0; S.sector = 0; if (!d.story) setTimeout(() => toast(S.LEVEL === 'cidade' ? 'Objetivo: chegar à delegacia' : 'Galpão de testes'), 600);
   setExit(d.exit);
-  for (let i = 0; i < (city ? 0 : 35); i++) { const m = new THREE.Mesh(planeGeo, pick(grimeMats)); const s = R(1.2, 3.5); m.scale.set(s, s, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .008, R(-79, 79)); m.receiveShadow = true; wAdd(m); }
+  for (let i = 0; i < (city ? 0 : 35); i++) { const m = new THREE.Mesh(planeGeo, pick(grimeMats)); const s = R(1.2, 3.5); m.scale.set(s, s, 1); m.rotation.set(-PI / 2, 0, R(0, TAU)); m.position.set(R(-17, 17), .008, R(-79, 79)); m.receiveShadow = true; if (!inPool(m.position.x, m.position.z, s / 2)) wAdd(m); }
   addContent(d);
   for (const f of d.fires) S.fireMap.set(f[0], { x: f[1], z: f[2], s: f[3], o: f[4] });
   for (const [id, x, z, ang, kind, col, y = 0, skin = 0, bare = 0, gone = 0] of d.dead) { const c = makeChar(id, kind, kind === 0 ? col : skin); Object.assign(c, { x, z, y, px: x, pz: z, ang, flags: bare ? 8192 : 0 }); killChar(c, 0, 'static'); c.fvy = 0; c.fy = 0; setGone(c, gone); }
@@ -52,7 +53,8 @@ function initWorld(d) {
 
 // peças de uma fase ou de um setor novo (fase procedural): props, decoração (unida em malhas), pisos, baús e itens
 function addContent(d) {
-  for (const f of d.flats || []) flat(f.x, f.z, f.w, f.d, mat(f.c), .006);
+  const pools = poolsIn(d.obs).filter(p => !S.pools.some(q => q.x0 === p.x0 && q.z0 === p.z0)); if (pools.length) { S.pools.push(...pools); cutFloor(); }   // setor novo com água
+  for (const f of d.flats || []) holed(flat(f.x, f.z, f.w, f.d, mat(f.c), .006), 1, 1, S.pools);
   addRooms(d.rooms);
   // uma peça com problema não pode impedir as outras de aparecer (senão sobra colisão invisível)
   const built = []; for (const o of d.obs) { try { built.push(buildObs(o)); } catch (e) { console.error('prop', o, e); } }
@@ -68,7 +70,7 @@ function addContent(d) {
   for (const o of built) if (o && o.ring) o.ring.position.y = Math.max(o.y0, floorAt(o.x, o.z, .93)) + .045;   // anel do baú: o piso só fica pronto depois dos props
   for (const o of built) {
     const room = roomOf(o); if (room) { addOccluder(o, o.meshes, { room }); if (o.ring) addOccluder(o, [o.ring], { room }); continue; }   // móvel, baú: conteúdo do ambiente
-    if (o.t !== 'stairs' && (o.y0 > .5 || o.h > 1.7)) for (const M of o.pieces || [o.meshes]) addOccluder(o, M);
+    if (!['stairs', 'water', 'cable', 'ladder', 'beam', 'post'].includes(o.t) && (o.y0 > .5 || o.h > 1.7)) for (const M of o.pieces || [o.meshes]) addOccluder(o, M);
   }
 }
 let exitFlat = null;

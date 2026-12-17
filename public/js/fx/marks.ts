@@ -9,6 +9,7 @@ import { R, pick, isTouch } from '../core/util.js';
 import { planeGeo } from '../render/materials.js';
 import { bloodMats, ichorMats } from '../render/textures.js';
 import { wAdd } from '../world/worldState.js';
+import { overWater, waterBlood } from './waterBlood.js';
 import { projectDecal, solidMeshes, meshesNear } from './project.js';
 import { carHit } from '../world/vehicles.js';
 
@@ -120,7 +121,7 @@ export function bloodSpray(x, y, z, dx, dz, power = 1, dark = false, floor = 0) 
     for (const o of near) { const t = rayBox(x, z, ux, uz, o); if (t >= ht) continue; const h = y + vy * t / v - 4.9 * (t / v) ** 2; if (h > (o.y0 || 0) && h < o.h) { ht = t; hit = o; } }
     const size = (main ? R(.45, .7) : R(.12, .34)) * (.75 + power * .2), T = ht / v;
     later.push({ t: T, f: () => {
-      if (!hit) { if (v * tf > 4.5) return; vA.set(x + ux * ht, floor + .01, z + uz * ht); vB.set(ux, 0, uz); stick(null, pick(mats), vA.clone(), FLOOR, size * .7, size * R(1.1, 1.9), LIFE.blood, vB); return; }
+      if (!hit) { if (v * tf > 4.5) return; if (overWater(x + ux * ht, z + uz * ht, floor)) return waterBlood(x + ux * ht, z + uz * ht, size, dark); vA.set(x + ux * ht, floor + .01, z + uz * ht); vB.set(ux, 0, uz); stick(null, pick(mats), vA.clone(), FLOOR, size * .7, size * R(1.1, 1.9), LIFE.blood, vB); return; }
       if (!S.obsMap.has(hit.id)) return;
       const h = y + vy * T - 4.9 * T * T; vB.set(ux, (vy - 9.8 * T) / v, uz).normalize(); vA.set(x + ux * ht, h, z + uz * ht).addScaledVector(vB, -.4);
       const s = surface(hit, vA, vB, 1.8) || boxFace(hit, x + ux * ht, h, z + uz * ht); stick(hit, pick(mats), s.p, s.n, size, size * R(.9, 1.3), LIFE.blood, null, s.obj);

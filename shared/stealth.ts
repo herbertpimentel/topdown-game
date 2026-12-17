@@ -10,6 +10,11 @@ export const HIDE = { dark: .55, nook: .75, grass: .35, tall: .85, rustle: 1.5, 
 export const LAMP = { shine: .45, see: 26, beam: 15, half: .5, every: 2.5 };
 // pedra: quantas cabem, alcance do barulho e intervalo entre arremessos
 export const ROCK = { start: 3, max: 6, noise: 13, cd: .45 };
+// bala batendo: até onde se ouve, conforme o material (o disparo tem o alcance dele, na arma). near: a esta distância, e sem parede no meio,
+// não é só barulho: é perigo. every e merge: rajada e chumbo no mesmo lugar contam como uma batida só
+export const IMPACT = { r: { metal: 13, sheet: 14, chain: 10, glass: 13, wood: 9, floor: 7, flesh: 6 }, def: 10, near: 5, every: .12, merge: 2 };
+export const impactNoise = m => IMPACT.r[m] ?? IMPACT.def;
+
 // o que dá para arremessar para distrair (nada aqui explode). A posição na lista vai pela rede.
 //   bag: campo em PlayerSession; me: posição em S.me; m: material do som; dmg: em quem for atingido
 //   smash: quebra na primeira batida e some; rings: quantas batidas fazem barulho (a lata vai quicando)

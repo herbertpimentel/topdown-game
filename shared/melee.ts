@@ -3,7 +3,7 @@
 //   reach     alcance (m); arc: meio ângulo (rad); stun: s atordoado em cada golpe; push: empurrão
 //   down      força com que o golpe forte derruba (0 não derruba); prop: dano em objetos; noise: raio do barulho do acerto
 //   take      duração do abate pelas costas (s)
-import { throwable } from './stealth.js';
+import { BAG } from './bag.js';
 
 export const MELEE = {
   fist: { n: 'Punhos', dmg: [30, 30, 50], cd: [.36, .36, .6], reach: 1.8, arc: 1.1, stun: [.45, .45, 1], push: .35, down: 0, prop: 20, noise: 6, take: 1 },
@@ -18,11 +18,11 @@ export const GRAB = { reach: 2.1, gap: .52 };           // abate: de onde dá pa
 // pegar do chão: alcance, quanto o gesto dura, quando a mão chega e o que mais sai junto (m)
 export const PICK = { reach: 1.5, T: .58, at: .28, near: .7 };
 
-// o item serve para quem está assim? s: { hp, leg, rocks, bottles, cans, mel }
-export const canTake = (kind, s) => kind === 'med' ? s.hp < 100 || s.leg > 0 : throwable(kind) ? (s[throwable(kind).bag] || 0) < throwable(kind).max : MELEE[kind] ? s.mel !== kind : true;
+// cabe mais um? s: { meds, gren, rocks, bottles, cans, mel }
+export const canTake = (kind, s) => BAG[kind] ? (s[BAG[kind].bag] || 0) < BAG[kind].max : MELEE[kind] ? s.mel !== kind : true;
 // a porta ou gaveta mais perto que o item tem a vez (senão trocar de faca ao lado da porta a deixaria presa)
 export const partFirst = (c, part, k) => !!part && Math.hypot(part.x - c.x, part.z - c.z) < Math.hypot(k.x - c.x, k.z - c.z);
 // item do chão ao alcance: o mais perto. list: { kind, x, y, z }; ok: filtro a mais (parede no meio, item ainda caindo)
 export function findPickup(c, list, s, ok = () => true) {
-  let best = null, bd = PICK.reach; for (const k of list) { const d = Math.hypot(k.x - c.x, k.z - c.z); if (d < bd && Math.abs((k.y || 0) - (c.y || 0)) < 1.2 && canTake(k.kind, s) && ok(k)) { bd = d; best = k; } } return best;
+  let best = null, bd = PICK.reach; for (const k of list) { const d = Math.hypot(k.x - c.x, k.z - c.z); if (d < bd && Math.abs((k.y || 0) - (c.y || 0)) < (c.swim && (k.y || 0) < c.y ? 2.4 : 1.2) && canTake(k.kind, s) && ok(k)) { bd = d; best = k; } } return best;
 }

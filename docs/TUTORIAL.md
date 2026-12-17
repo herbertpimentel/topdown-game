@@ -1049,7 +1049,7 @@ Repare no acordo: **você** se vê no presente (predição) e vê **os outros** 
 
 - listas em vez de objetos: `[3, 1.25, 7.5]` em vez de `{"id":3,"x":1.25,"z":7.5}`. Os nomes dos campos não viajam; os dois lados combinam a ordem;
 - números com 2 casas decimais (centímetros bastam);
-- vários sim/não num único número, um **bit** para cada: morto vale 1, rolando vale 2, agachado vale 32, caído vale 512... O navegador testa com `flags & 512` ("o bit do 512 está ligado?");
+- vários sim/não num único número, um **bit** para cada: morto vale 1, saltando vale 2, agachado vale 32, caído vale 512... O navegador testa com `flags & 512` ("o bit do 512 está ligado?");
 - acontecimentos (tiro, acerto, morte, explosão) vão numa lista à parte, só quando acontecem.
 
 ---

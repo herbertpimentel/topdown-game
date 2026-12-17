@@ -2,7 +2,7 @@
 // O corpo no mundo é um Character (this.char), recriado a cada respawn.
 import { Inventory } from './Inventory.js';
 import { PI } from '../../shared/math.js';
-import { THROWS } from '../../shared/stealth.js';
+import { BAG } from '../../shared/bag.js';
 
 const clamp1 = v => Math.max(-1, Math.min(1, +v || 0));
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined;
@@ -15,7 +15,9 @@ export class PlayerSession {
   }
   // estado de quem acabou de nascer
   resetLoadout() {
-    this.inventory = new Inventory(); this.gren = 3; this.grenCd = 0; for (const t of THROWS) this[t.bag] = t.start; this.melCd = 0;
+    this.inventory = new Inventory(); this.grenCd = 0; for (const t of Object.values(BAG)) this[t.bag] = t.start;   // meds, gren, rocks, bottles, cans
+    this.heal = 0;   // segundos de curativo já feitos (0: não está se curando)
+    this.fireLock = false; this.melCd = 0;
     this.inputs = []; this.firing = false; this.respawn = 0; this.regenT = 0; this.aim = PI; this.bank = 0;
   }
   get alive() { return this.char && !this.char.dead; }

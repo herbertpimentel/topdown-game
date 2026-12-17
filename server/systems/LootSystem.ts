@@ -2,17 +2,17 @@
 import { rand, round2 as r2 } from '../../shared/math.js';
 import { MELEE, PICK, findPickup, canTake } from '../../shared/melee.js';
 import { WD } from '../../shared/weapons.js';
-import { THROWS } from '../../shared/stealth.js';
+import { BAG } from '../../shared/bag.js';
+import { gearName } from '../../shared/inventory.js';
 import { groundAt, collide, los } from '../../shared/physics.js';
 
-// efeito de cada item; devolve false quando não dá para pegar agora (ex.: vida cheia)
+// efeito de cada item: vai para o inventário. Devolve false quando não cabe
 const COLLECT = {
-  med(p, _, g) { if (p.char.hp >= 100 && !(p.char.leg > 0)) return false; if (p.char.down) g.damage.revive(p.char, p.char.hp); p.char.leg = 0; p.char.hp = Math.min(100, p.char.hp + 40); p.toast('+40 de vida'); },
   ammo(p) { p.inventory.addAmmoAll(); p.toast('Munição'); },
-  grenade(p) { p.gren += 2; p.toast('+2 granadas'); },
-  ...Object.fromEntries(THROWS.map(t => [t.id, p => { if (p[t.bag] >= t.max) return false; const n = ++p[t.bag]; p.toast(`${n} ${(n === 1 ? t.n : t.ns).toLowerCase()}`); }])),
-  melee(p, kind, g, k) { const c = p.char, old = c.mel; c.mel = kind; p.toast('Pegou: ' + MELEE[kind].n); if (old !== 'fist') g.loot.spawn(old, k.x, k.z, k.y); },   // a que estava na mão fica no lugar
-  weapon(p, kind, g, k) { p.inventory.addWeapon(kind, k.ammo); p.toast('Pegou: ' + WD[kind].n); }
+  bag(p, kind, g, k) { const B = BAG[kind]; if (p[B.bag] >= B.max) return false; p[B.bag] = Math.min(B.max, p[B.bag] + (k.n || B.pack)); p.toast(`${(p[B.bag] === 1 ? B.n : B.ns)}: ${p[B.bag]} de ${B.max}`); },
+  // a que estava com ele fica no lugar
+  melee(p, kind, g, k) { const c = p.char, old = c.mel, on = p.inventory.hand === old; c.mel = kind; if (on) g.items.equip(p, kind); p.toast('Pegou: ' + MELEE[kind].n); if (old !== 'fist') g.loot.spawn(old, k.x, k.z, k.y); },
+  weapon(p, kind, g, k) { const out = p.inventory.addWeapon(kind, k.ammo); p.heal = 0; p.toast(out ? `Trocou ${gearName(out.id)} por ${WD[kind].n}` : 'Pegou: ' + WD[kind].n); if (out) g.loot.toss(out.id, p.char, k.x - p.char.x, k.z - p.char.z, { ammo: { mag: out.mag, res: out.res } }); }
 };
 
 export class LootSystem {
@@ -38,12 +38,17 @@ export class LootSystem {
     const y = groundAt(p.x, p.z, p.y, W.obs), k = { id: W.ids.pickup++, kind: id, x: p.x, z: p.z, y, ammo: { mag: Math.max(0, Math.min(WD[id].mag, c.mag)), res: WD[id].mag } };
     W.pickups.set(k.id, k); W.emit('p+', k.id, id, r2(k.x), r2(k.z), r2(y), r2(c.x), r2(c.z));
   }
+  // largado de propósito por c, a (dx, dz) dele. more: { ammo } ou { n } (quantos)
+  toss(kind, c, dx, dz, more = {}) {
+    const W = this.W, p = { x: c.x + dx, z: c.z + dz, y: c.y || 0 }; collide(p, .3, W.obs); if (!los(c.x, c.z, p.x, p.z, W.obs, p.y, p.y)) { p.x = c.x; p.z = c.z; }
+    const k = { id: W.ids.pickup++, kind, x: p.x, z: p.z, y: groundAt(p.x, p.z, p.y, W.obs), at: W.t + .6, ...more }; W.pickups.set(k.id, k); W.emit('p+', k.id, kind, r2(k.x), r2(k.z), r2(k.y), r2(c.x), r2(c.z));
+  }
   collect(p, k) {
-    const fx = WD[k.kind] ? COLLECT.weapon : MELEE[k.kind] ? COLLECT.melee : COLLECT[k.kind]; if (fx ? fx(p, k.kind, this.game, k) === false : !this.game.mode.collect(p, k)) return false;
+    const fx = WD[k.kind] ? COLLECT.weapon : MELEE[k.kind] ? COLLECT.melee : BAG[k.kind] ? COLLECT.bag : COLLECT[k.kind]; if (fx ? fx(p, k.kind, this.game, k) === false : !this.game.mode.collect(p, k)) return false;
     this.W.pickups.delete(k.id); this.W.emit('p-', k.id); return true;
   }
   // o que interessa saber do jogador para oferecer um item
-  state(p) { const c = p.char; return { hp: c.hp, leg: c.leg, rocks: p.rocks, bottles: p.bottles, cans: p.cans, mel: c.mel }; }
+  state(p) { const c = p.char; const s = { mel: c.mel }; for (const B of Object.values(BAG)) s[B.bag] = p[B.bag]; return s; }
   // item ao alcance da mão (o mais perto que serve), sem parede no meio
   reachable(p) { const c = p.char, W = this.W; return findPickup(c, [...W.pickups.values()], this.state(p), k => !(k.at > W.t) && los(c.x, c.z, k.x, k.z, W.obs, c.y || 0, k.y || 0)); }
   // abaixa e pega: a mão chega ao chão um pouco depois, e leva também o que estiver junto
@@ -51,7 +56,7 @@ export class LootSystem {
     const c = p.char, W = this.W, dx = k.x - c.x, dz = k.z - c.z; if (Math.hypot(dx, dz) > .15) c.ang = Math.atan2(dx, dz);
     c.busy = PICK.T; W.emit('pu', c.id, r2((k.y || 0) - (c.y || 0)), r2(Math.min(.75, Math.hypot(dx, dz))));
     W.later(PICK.at, () => {
-      if (c.dead || c.down) return; const near = [...W.pickups.values()].filter(q => q !== k && !(q.at > W.t) && !MELEE[q.kind] && Math.hypot(q.x - k.x, q.z - k.z) < PICK.near && Math.abs((q.y || 0) - (k.y || 0)) < .3);
+      if (c.dead || c.down) return; const near = [...W.pickups.values()].filter(q => q !== k && !(q.at > W.t) && !MELEE[q.kind] && !(WD[q.kind] && p.inventory.full && p.inventory.has(q.kind) < 0) && Math.hypot(q.x - k.x, q.z - k.z) < PICK.near && Math.abs((q.y || 0) - (k.y || 0)) < .3);
       for (const q of [k, ...near]) if (W.pickups.has(q.id) && canTake(q.kind, this.state(p))) this.collect(p, q);
     });
   }

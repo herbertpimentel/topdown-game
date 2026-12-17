@@ -8,6 +8,7 @@ import { wAdd } from './worldState.js';
 import { put, row, grid, any } from './place.js';
 import { buildGrass } from './grass.js';
 import { attachSockets } from './sockets.js';
+import { buildTilted } from './tilted.js';
 import { has, nodeOf, sizeOf } from '../assets/library.js';
 
 const texCache = {};
@@ -24,7 +25,9 @@ function signTex(text, neon, bg) {
 const ONE = { cone: 'rua/cone', work_light: 'rua/luz_obra', bush: 'rua/arbusto', planter_box: 'rua/floreira', manhole: 'rua/bueiro', bench: 'rua/banco', traffic_light: 'rua/semaforo', pole: 'rua/poste_eletrico', road_sign: 'rua/placa_transito', parasol: 'rua/guarda_sol', hydrant: 'rua/hidrante', trash_can: 'rua/lixeira' };
 // pisos em módulos: [modelo, altura]
 const FLOOR = { sidewalk: ['rua/calcada', .16], pavement: ['rua/piso', .03], road: ['rua/asfalto', .02] };
-function buildDeco(D) {
+// measure: o editor precisa das medidas mesmo sem inclinação
+function buildDeco(D, measure = false) { if (D.tilt || measure) buildTilted(D, make); else make(D); }
+function make(D) {
   const { k, x, z, y = 0, a = 0 } = D, w = D.w || 1, d = D.d || 1;
   if (ONE[k]) { const g = put(any(ONE[k], Math.random()), x, y, z, k === 'bush' ? R(0, TAU) : a); if (g && D.s) g.scale.setScalar(D.s); attachSockets(g); }
   else if (FLOOR[k]) { (S.floors ||= []).push({ x, z, w, d, y: y + FLOOR[k][1] }); grid(FLOOR[k][0], x, y, z, w, FLOOR[k][1], d, null); }   // S.floors: altura do chão para os rastros de pneu

@@ -5,7 +5,7 @@ import { angDiff, clamp } from '../../shared/math.js';
 import { los, shotClear } from '../../shared/physics.js';
 import { npcWeapon } from '../../shared/weapons.js';
 import { PASSIVE, EV } from './core/registry.js';
-import { HIDE, LAMP } from '../../shared/stealth.js';
+import { HIDE, LAMP, IMPACT } from '../../shared/stealth.js';
 
 const MURK = { clear: 1, wet: 1, rain: .9, fog: .7, storm: .75 }, DAMP = { clear: 1, wet: 1, rain: .8, fog: 1, storm: .65 };
 
@@ -77,11 +77,13 @@ export function listen(m, game) {
   const e = m.npc, A = game.awareness, S = m.def.senses, now = m.now, damp = DAMP[game.env[1]] || 1, from = m.heard ?? A.seq; m.heard = A.seq;
   for (const s of A.sounds) {
     if (s.seq <= from || s.by === e) continue; const ally = s.by && s.by.faction === e.faction; if (ally && !s.info) continue;
+    if (s.src && (s.src === e || s.src.faction === e.faction || s.src.team === 'e' && !e.near && !e.inf)) continue;   // bala dos nossos, ou briga de NPC longe do jogador
     const d = Math.hypot(s.x - e.x, s.z - e.z); let r = s.r * S.hearing * damp; if (d > r) continue;
     if (d > 3 && !los(e.x, e.z, s.x, s.z, game.world.obs, e.y, s.y)) r *= .75; if (d > r) continue;
     const loud = 1 - d / r; m.lastSound = s; m.sounds = [...(m.sounds || []).slice(-4), s];
     // grito de um colega: ele conta o que viu
     if (s.info) { if (hostile(m, s.info.ch)) tell(m, { ...s.info, from: s.by.id }); continue; }
+    if (s.cat === 'bala' && !e.inf && d < IMPACT.near && (d < 1.5 || los(e.x, e.z, s.x, s.z, game.world.obs, e.y, s.y))) { danger(m, s); continue; }
     // NPC barulhento só interessa a quem já pode brigar com ele
     if (s.by && s.by.team === 'e' && !e.near && !e.inf) continue;
     const err = Math.min(4, d * .12), x = s.x + m.rand(-err, err), z = s.z + m.rand(-err, err), conf = clamp(m.def.memory.soundTrust * (s.by ? 1 : .6) * (.75 + loud * .5), .1, .95);
@@ -89,6 +91,12 @@ export function listen(m, game) {
     suspect(m, { x, z, y: s.y, t: now, conf: Math.max(.2, conf), src: 'som', cat: s.cat, id: s.id });
     m.signal('SOM_PERCEBIDO'); m.emit(EV.SOUND, { x, z, y: s.y, conf: conf * .8, categoria: s.cat });
   }
+}
+// bala bateu do lado: estão atirando nele. Não sabe quem nem onde exatamente, só de que lado veio; acorda, se abaixa e procura abrigo
+function danger(m, s) {
+  const e = m.npc, c = s.src; m.signal('TIRO_PERTO'); if (PASSIVE.has(m.state)) m.signal('ALERTADO'); e.ai.idle = false; e.ai.sup = Math.max(e.ai.sup || 0, 1.2); m.emit(EV.SOUND, { x: s.x, z: s.z, y: s.y, conf: .4, categoria: s.cat });
+  if (c.dead || !hostile(m, c)) return; const k = Math.min(6, 1 + Math.hypot(c.x - e.x, c.z - e.z) * .2);
+  m.mem.put({ id: c.id, ch: c, x: c.x + m.rand(-k, k), y: c.y || 0, z: c.z + m.rand(-k, k), t: m.now, src: 'audicao', conf: .6, inf: !!c.inf }, m.now);
 }
 // informação de um colega: vale menos que ver e nunca vira "estou vendo"
 export function tell(m, o) {

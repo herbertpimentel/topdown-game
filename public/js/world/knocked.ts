@@ -3,13 +3,15 @@
 // É visual e local: os enfeites não têm colisão no servidor. Caixotes e tambores são props de verdade (ver movables.js).
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { PI, TAU, G, inBox, boxDist, collide, propType, clamp } from '/shared/core.js';
+import { PI, TAU, G, inBox, boxDist, collide, propType, clamp, groundAt, WATER, tiltHalf } from '/shared/core.js';
+import { tiltQuat } from './tilted.js';
 import { R } from '../core/util.js';
 import { SM, FX, C } from '../render/particles.js';
-import { puff, sparks, particle } from '../fx/effects.js';
+import { overWater } from '../fx/waterBlood.js';
+import { puff, sparks, particle, plopFx } from '../fx/effects.js';
 import { mat } from '../render/materials.js';
 import { marksOn, dropMarksOn } from '../fx/marks.js';
-import { impactSfx, crumbleSfx } from '../audio/sfx.js';
+import { thudSfx, crumbleSfx } from '../audio/sfx.js';
 import { dv, pv } from '../audio/audio.js';
 
 // enfeites: m peso (kg), box meias medidas [x, y, z], snd material do som; fall: tomba pela base; flat: só amassa (arbusto)
@@ -24,9 +26,9 @@ export const resetKnocked = () => { loose = []; fallen = []; falls = []; waters 
 const v = new THREE.Vector3(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 // junta as peças num grupo com a origem em (x, y, z)
-function rig(list, x, y, z, yaw = 0) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; S.world.add(g); g.updateMatrixWorld(true); for (const m of list) g.attach(m); return g; }
+function rig(list, x, y, z, yaw = 0, tilt = null) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; if (tilt) g.quaternion.multiply(tiltQuat(tilt)); S.world.add(g); g.updateMatrixWorld(true); for (const m of list) g.attach(m); return g; }
 // registra um enfeite que pode sair do lugar. list: o modelo e os brilhos dele
-export function addLoose(k, D, list) { if (KNOCK[k] && list.length) loose.push({ k, K: KNOCK[k], x: D.x, z: D.z, y: D.y || 0, a: D.a || 0, list, s: D.s || 1, live: false }); }
+export function addLoose(k, D, list) { if (KNOCK[k] && list.length) loose.push({ k, K: KNOCK[k], x: D.x, z: D.z, y: D.y || 0, a: D.a || 0, tilt: D.tilt, list, s: D.s || 1, live: false }); }
 
 /* ---------- tombar ---------- */
 // até que ângulo dá para cair naquela direção: para na quina ou no alto do que estiver no caminho
@@ -47,7 +49,7 @@ function tip(list, x, y, z, dx, dz, H, speed, snd, { skip = null, thick = .08, l
 function keep(g) { fallen.push(g); if (fallen.length > MAX) S.world.remove(fallen.shift()); }
 // prop destruído que tomba. Devolve false se ele não é desse tipo
 export function toppleProp(o, dx, dz, speed = 0) {
-  const kind = propType(o).falls; if (!kind || !o.meshes.length) return false; const H = o.h - o.y0; let nx = dx, nz = dz;
+  const kind = propType(o).falls; if (!kind || o.tilt || !o.meshes.length) return false; const H = o.h - o.y0; let nx = dx, nz = dz;
   if (kind === 'panel') { const hz = o.w >= o.d, s = Math.sign(hz ? dz : dx) || (Math.random() < .5 ? -1 : 1); nx = hz ? 0 : s; nz = hz ? s : 0; }
   else if (!nx && !nz) { const a = R(0, TAU); nx = Math.sin(a); nz = Math.cos(a); }
   tip([...o.meshes, ...marksOn(o)], o.x, o.y0, o.z, nx, nz, H, speed, o.m === 'wood' ? 'wood' : o.m === 'chain' ? 'sheet' : 'metal', { skip: o, thick: kind === 'panel' ? Math.min(o.w, o.d) / 2 : o.t === 'tree' ? .5 : .1, lights: o.meshes.filter(m => m.isSprite) });
@@ -63,7 +65,7 @@ function updateFalls(dt) {
     for (const l of f.lights) l.visible = f.t < .9 && Math.random() < .55;   // a lâmpada pisca e apaga
     if (f.a >= f.max) {
       f.a = f.max; const hard = f.w * f.H; f.w *= -.22; const base = f.g.position, n = Math.max(2, Math.round(f.H));
-      if (hard > 1) { const tx = base.x + f.dx * f.H * .6, tz = base.z + f.dz * f.H * .6; impactSfx(f.snd, dv(tx, tz), pv(tx)); if (!f.hits++) { S.shake = Math.min(1, S.shake + Math.max(0, .25 - dv(tx, tz) * .012)); if (f.max > 1.3) for (let k = 1; k <= n; k++) puff(base.x + f.dx * f.H * k / n, base.y + .1, base.z + f.dz * f.H * k / n, 3, C.dust0, C.dust1, .3, 1.3, .9, .4, 1.4); } }
+      if (hard > 1) { const tx = base.x + f.dx * f.H * .6, tz = base.z + f.dz * f.H * .6; thudSfx(f.snd, dv(tx, tz), pv(tx)); if (!f.hits++) { S.shake = Math.min(1, S.shake + Math.max(0, .25 - dv(tx, tz) * .012)); if (f.max > 1.3) for (let k = 1; k <= n; k++) if (overWater(base.x + f.dx * f.H * k / n, base.z + f.dz * f.H * k / n, base.y)) plopFx(base.x + f.dx * f.H * k / n, base.z + f.dz * f.H * k / n, .35, hard); else puff(base.x + f.dx * f.H * k / n, base.y + .1, base.z + f.dz * f.H * k / n, 3, C.dust0, C.dust1, .3, 1.3, .9, .4, 1.4); } }
       if (hard < .8) { for (const l of f.lights) l.visible = false; falls.splice(i, 1); }
     }
     f.g.quaternion.setFromAxisAngle(v.set(f.dz, 0, -f.dx), f.a); f.g.position.y = (f.y0 ??= f.g.position.y) + f.thick * Math.sin(f.a);
@@ -75,13 +77,13 @@ function updateFalls(dt) {
 function launch(b, ux, uz, speed, side = R(-1, 1), up = 1) {
   const K = b.K, light = 1 / (1 + (K.m || 1) / 90); for (const m of b.list) m.traverse(k => { if (k.isMesh) dropMarksOn(k); });
   for (const f of S.fadeList) if (f.deco === b.list) f.gone = true;
-  if (K.flat) { loose.splice(loose.indexOf(b), 1); for (const m of b.list) m.scale.set(m.scale.x * 1.25, m.scale.y * .3, m.scale.z * 1.25); for (let i = 0; i < 12; i++) particle('chunk', b.x + R(-.4, .4), b.y + R(.1, .6), b.z + R(-.4, .4), ux * R(1, speed * .5) + R(-1, 1), R(1, 3), uz * R(1, speed * .5) + R(-1, 1), mat('#4f8a3a'), R(.04, .1)); impactSfx('wood', dv(b.x, b.z) + 8, pv(b.x)); return; }
-  if (K.fall) { loose.splice(loose.indexOf(b), 1); const l = Math.hypot(1, side * .4), dx = (ux + uz * side * .4) / l, dz = (uz - ux * side * .4) / l; tip(b.list, b.x, b.y, b.z, dx, dz, K.fall * b.s, speed, K.snd, { lights: b.list.filter(m => m.isSprite) }); impactSfx(K.snd, dv(b.x, b.z), pv(b.x)); sparks(b.x, b.y + .3, b.z, -dx, -dz, 5); return; }
-  if (!b.g) { b.h = K.box.map(n => n * b.s); b.g = rig(b.list, b.x, b.y + b.h[1], b.z, b.a); keep(b.g); b.p = b.g.position; b.v = new THREE.Vector3(); b.w = new THREE.Vector3(); if (K.water) waters.push({ x: b.x, y: b.y, z: b.z, t: K.water }); for (const m of b.list) if (m.isSprite) b.lamp = m; }
+  if (K.flat) { loose.splice(loose.indexOf(b), 1); for (const m of b.list) m.scale.set(m.scale.x * 1.25, m.scale.y * .3, m.scale.z * 1.25); for (let i = 0; i < 12; i++) particle('chunk', b.x + R(-.4, .4), b.y + R(.1, .6), b.z + R(-.4, .4), ux * R(1, speed * .5) + R(-1, 1), R(1, 3), uz * R(1, speed * .5) + R(-1, 1), mat('#4f8a3a'), R(.04, .1)); thudSfx('wood', dv(b.x, b.z) + 8, pv(b.x)); return; }
+  if (K.fall) { loose.splice(loose.indexOf(b), 1); const l = Math.hypot(1, side * .4), dx = (ux + uz * side * .4) / l, dz = (uz - ux * side * .4) / l; tip(b.list, b.x, b.y, b.z, dx, dz, K.fall * b.s, speed, K.snd, { lights: b.list.filter(m => m.isSprite) }); thudSfx(K.snd, dv(b.x, b.z), pv(b.x)); sparks(b.x, b.y + .3, b.z, -dx, -dz, 5); return; }
+  if (!b.g) { b.h = K.box.map(n => n * b.s); b.g = rig(b.list, b.x, b.y + tiltHalf(b.tilt, b.h)[1], b.z, b.a, b.tilt); keep(b.g); b.p = b.g.position; b.v = new THREE.Vector3(); b.w = new THREE.Vector3(); if (K.water) waters.push({ x: b.x, y: b.y, z: b.z, t: K.water }); for (const m of b.list) if (m.isSprite) b.lamp = m; }
   const s = speed * (.65 + .6 * light) * R(.9, 1.1), j = side * .45, l = Math.hypot(1, j);
   b.v.set((ux + uz * j) / l * s, Math.min(7, 1 + speed * R(.18, .4) * light) * up, (uz - ux * j) / l * s);
-  const r = Math.max(.2, Math.min(...b.h)), spin = Math.min(16, s / r * .45); b.w.set(uz * spin + R(-2, 2), R(-5, 5) * light, -ux * spin + R(-2, 2)); b.live = true; b.hitT = .25;
-  impactSfx(K.snd, dv(b.x, b.z), pv(b.x)); if (b.lamp) b.lamp.visible = Math.random() < .5;
+  const r = Math.max(.2, Math.min(...b.h)), spin = Math.min(16, s / r * .45); b.w.set(uz * spin + R(-2, 2), R(-5, 5) * light, -ux * spin + R(-2, 2)); b.live = true; b.hitT = .25; b.wet = false;
+  thudSfx(K.snd, dv(b.x, b.z), pv(b.x)); if (b.lamp) b.lamp.visible = Math.random() < .5;
 }
 const E = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 // quanto a peça, do jeito que está virada, se estende para baixo do centro
@@ -89,12 +91,19 @@ function extent(b) { let e = 0; for (let i = 0; i < 3; i++) { E[i].set(i === 0 ?
 function fly(b, dt) {
   const n = Math.max(1, Math.ceil(b.v.length() * dt / .25)), h = dt / n, p = b.p, r = b.K.r || Math.max(b.h[0], b.h[2]);
   for (let i = 0; i < n; i++) {
-    b.v.y -= G * h; p.addScaledVector(b.v, h); const wl = b.w.length(); if (wl > .01) b.g.quaternion.premultiply(q.setFromAxisAngle(v.copy(b.w).divideScalar(wl), wl * h));
+    const ox = p.x, oz = p.z; b.v.y -= G * h; p.addScaledVector(b.v, h); const wl = b.w.length(); if (wl > .01) b.g.quaternion.premultiply(q.setFromAxisAngle(v.copy(b.w).divideScalar(wl), wl * h));
     // parede, caixote, carro: volta pelo lado em que bateu
     const e = extent(b), c = { x: p.x, z: p.z, y: Math.max(0, p.y - e) }; collide(c, Math.min(r, .5), S.obsList);
-    const nx = c.x - p.x, nz = c.z - p.z, L = Math.hypot(nx, nz); if (L > 1e-4) { const k = (b.v.x * nx + b.v.z * nz) / L; p.x = c.x; p.z = c.z; if (k < 0) { b.v.x -= nx / L * k * 1.35; b.v.z -= nz / L * k * 1.35; if (k < -2) impactSfx(b.K.snd, dv(p.x, p.z), pv(p.x)); } }
-    const floor = b.y + e; if (p.y > floor) continue;
-    p.y = floor; if (b.v.y < -1.6) { impactSfx(b.K.snd, dv(p.x, p.z) + 4, pv(p.x)); b.v.y *= -.34; } else b.v.y = 0;
+    const nx = c.x - p.x, nz = c.z - p.z, L = Math.hypot(nx, nz); if (L > 1e-4) { const k = (b.v.x * nx + b.v.z * nz) / L; p.x = c.x; p.z = c.z; if (k < 0) { b.v.x -= nx / L * k * 1.35; b.v.z -= nz / L * k * 1.35; if (k < -2) thudSfx(b.K.snd, dv(p.x, p.z), pv(p.x)); } }
+    // na água: respinga ao entrar, perde embalo e a borda segura. Leve boia, pesado vai para o fundo
+    let floor = b.y + e; if (b.wet && p.y - e < -.05 && !overWater(p.x, p.z, 0)) { p.x = ox; p.z = oz; b.v.x *= -.2; b.v.z *= -.2; }
+    if (p.y < floor && overWater(p.x, p.z, 0)) {
+      floor = b.K.m > 30 ? groundAt(p.x, p.z, 0, S.obsList, 0) + e : WATER.level + e * .3;
+      if (!b.wet && p.y - e < WATER.level) { b.wet = true; plopFx(p.x, p.z, Math.max(b.h[0], b.h[2]), -b.v.y); b.v.y *= .3; }
+      if (b.wet) { const k = Math.exp(-3 * h); b.v.x *= k; b.v.z *= k; b.v.y = Math.max(b.v.y, -1.5); }
+    }
+    if (p.y > floor) continue;
+    p.y = floor; if (b.v.y < -1.6) { thudSfx(b.K.snd, dv(p.x, p.z) + 4, pv(p.x)); b.v.y *= -.34; } else b.v.y = 0;
     // no chão: o atrito freia, e o giro vira rolamento na direção em que anda
     const sp = Math.hypot(b.v.x, b.v.z), k = Math.max(0, sp - 5.5 * h) / (sp || 1); b.v.x *= k; b.v.z *= k; const ro = Math.min(1, h * 9), rr = Math.max(.15, e); b.w.x += (b.v.z / rr - b.w.x) * ro; b.w.z += (-b.v.x / rr - b.w.z) * ro; b.w.y *= 1 - Math.min(1, h * 3);
     if (sp > 2.5) continue;

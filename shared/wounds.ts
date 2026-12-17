@@ -47,6 +47,10 @@ export const HELMET = { mul: .3, max: 12, stun: .8, pierceMul: .7 };
 // perna: cada tiro piora o mancar (0..1); melhora devagar sozinho e na hora com kit médico
 export const LIMP = { perHit: .45, heal: .015, slow: .45, noSprint: .5 };
 
+// queda, em metros do último chão até o pouso. Até hurt só amortece; daí em diante machuca e deixa mancando; de die para cima, mata
+export const FALL = { hurt: 2.8, die: 6.5, dmg: [14, 80], limp: [.6, 1] };
+export function fallHarm(h) { const k = Math.min(1, (h - FALL.hurt) / (FALL.die - FALL.hurt)), at = ([a, b]) => a + (b - a) * k; return h < FALL.hurt ? null : h >= FALL.die ? { die: true } : { dmg: Math.round(at(FALL.dmg)), leg: at(FALL.limp) }; }
+
 // cair ferido em vez de morrer: chance por tipo, vida que sobra no chão e quanto sangra por segundo
 export const DOWN = {
   gunman: { chance: .6, hp: 26, bleed: 1.1 },

@@ -4,6 +4,9 @@ import { renderer } from '../render/renderer.js';
 import { GRAD } from '../render/materials.js';
 import { buildAvatar } from '../characters/avatar.js';
 import { storyModel } from './models.js';
+import { spawn } from '../assets/library.js';
+import { throwMesh } from '../fx/effects.js';
+import { THROWS, WD, MELEE } from '/shared/core.js';
 
 const N = 256, cache = new Map(); let studio = null;
 function setup() {
@@ -21,4 +24,13 @@ function shoot(obj, from, at) {
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function cached(key, f) { if (!cache.has(key)) { let u = ''; try { u = f() || ''; } catch (e) { console.error('retrato', key, e); } cache.set(key, u); } return cache.get(key); }
 export const face = look => cached('r' + JSON.stringify(look), () => { const A = buildAvatar(look, GRAD); A.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(A.head), c = b.getCenter(V(0, 0, 0)); A.root.rotation.y = .28; return shoot(A.root, V(0, c.y + .06, 1.75), V(0, c.y - .02, 0)); });
+// arma ou item carregado, de lado: o menu radial e a mochila usam
+const GEAR = { grenade: 'armas/granada', med: 'itens/med' };
+export const gearIcon = id => cached('g' + id, () => {
+  const t = THROWS.findIndex(q => q.id === id), m = id === 'fist' ? fistMesh() : t >= 0 ? throwMesh(t) : spawn(GEAR[id] || 'armas/' + id); if (!m) return '';
+  const G = new THREE.Group(), H = new THREE.Group(), long = WD[id] || MELEE[id] && id !== 'fist'; H.rotation.y = long ? Math.PI / 2 : -.5; H.add(m); G.add(H); G.rotation.z = long ? .3 : 0; G.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(G), s = b.getSize(V(0, 0, 0)), c = b.getCenter(V(0, 0, 0)), k = 1 / Math.max(s.x, s.y, s.z * .8); G.scale.setScalar(k); G.position.copy(c).multiplyScalar(-k); const R = new THREE.Group(); R.add(G); return shoot(R, V(0, .45, 2.45), V(0, 0, 0));
+});
+// punho fechado, só para o ícone
+function fistMesh() { const g = new THREE.Group(), M = new THREE.MeshToonMaterial({ color: '#e8b48e', gradientMap: GRAD }), add = (w, h, d, x, y, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M); q.position.set(x, y, z); g.add(q); }; for (let i = 0; i < 4; i++) add(.2, .2, .34, -.33 + i * .22, .1 - Math.abs(i - 1.2) * .03, .12); add(.86, .5, .4, 0, -.1, -.1); add(.5, .18, .2, -.05, -.1, .3); add(.5, .5, .36, 0, -.5, -.12); return g; }
 export const icon = model => cached('i' + model, () => { const m = storyModel(model); if (!m) return ''; const G = new THREE.Group(), b = new THREE.Box3().setFromObject(m), s = b.getSize(V(0, 0, 0)), c = b.getCenter(V(0, 0, 0)); m.position.sub(c); G.add(m); G.scale.setScalar(1 / Math.max(s.x, s.y, s.z)); G.rotation.y = -.35; return shoot(G, V(0, 1.6, 2), V(0, 0, 0)); });

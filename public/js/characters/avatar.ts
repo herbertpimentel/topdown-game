@@ -161,7 +161,7 @@ export function footTo(A, i, x, y, z, a, yaw) {
   const g = A.legs[i]; A.body.updateMatrix(); A.hips.updateMatrix(); mH.multiplyMatrices(A.body.matrix, A.hips.matrix); qH.setFromRotationMatrix(mH).invert(); mH.invert(); T.set(x, y, z).applyMatrix4(mH); solveLeg(g);
   qF.copy(g.th.quaternion).multiply(g.kn.quaternion).invert().multiply(qH); g.ft.quaternion.setFromEuler(eF.set(a, yaw, 0)).premultiply(qF);
 }
-// st: { load (objeto carregado ou empurrado, ver load.js), heaveW (peso do arremesso), climb (subindo por uma beirada), limp (-1 perna esquerda ferida, 1 direita, 0 nada), vx, vz (m/s, mundo), aim (rad), gun (0 sem arma, ou comprimento), hold (nome da arma, ver HOLD em weaponPose.js), rl (recarga 0..1, ou -1), eq (saque 0..1), crouch 0..1, sprint, slide, vault, shoot, lean e tilt (inclinação do corpo em rad; os pés continuam no chão), act ('punch'|'kick'|'throw'|'use'), actT 0..1, zombie, dead }
+// st: { load (objeto carregado ou empurrado, ver load.js), heaveW (peso do arremesso), limp (-1 perna esquerda ferida, 1 direita, 0 nada), vx, vz (m/s, mundo), aim (rad), gun (0 sem arma, ou comprimento), hold (nome da arma, ver HOLD em weaponPose.js), rl (recarga 0..1, ou -1), eq (saque 0..1), crouch 0..1, sprint, slide, shoot, lean e tilt (inclinação do corpo em rad; os pés continuam no chão), act ('punch'|'kick'|'throw'|'use'), actT 0..1, zombie, dead }
 export function poseAvatar(A, st, dt) {
   const sp = Math.hypot(st.vx, st.vz), moving = sp > .35;
   // objeto nas mãos ou sendo empurrado: lw é o peso (0..1), ck e pk quanto da pose de carregar e de empurrar já entrou (o pesado demora mais)
@@ -173,7 +173,7 @@ export function poseAvatar(A, st, dt) {
   if (moving) { let rel = angD(Math.atan2(st.vx, st.vz), st.aim); if (Math.abs(rel) > 1.95) { rel = angD(rel + PI, 0); } rel = Math.max(-lim, Math.min(lim, rel)); A.legYaw = A.legYaw + angD(rel, A.legYaw) * (1 - Math.exp(-14 * dt)); }
   else A.legYaw = damp(A.legYaw, Math.abs(A.legYaw) > .9 ? A.legYaw * .5 : A.legYaw, 4, dt);
   A.hips.rotation.y = A.legYaw; A.chest.rotation.y = -A.legYaw * .0 + (st.zombie ? Math.sin(A.ph * .5) * .08 : 0);
-  const run = st.sprint || sp > 5, fly = st.slide || st.vault || st.climb, zb = st.zombie ? 1 : 0;
+  const run = st.sprint || sp > 5, fly = st.slide, zb = st.zombie ? 1 : 0;
   const mv = A.mv = damp(A.mv, moving ? 1 : 0, 11, dt), r = A.runK = damp(A.runK, clamp((sp - 1.5) / 5, 0, 1) * (1 - cr) * (1 - .5 * zb), 8, dt), sl = A.slK = damp(A.slK, fly ? 1 : 0, 18, dt);
   if (moving) { const k = mv < .15 ? 1 : 1 - Math.exp(-12 * dt); A.dx += (st.vx / sp - A.dx) * k; A.dz += (st.vz / sp - A.dz) * k; }
   // mancando: sg é o lado ferido (-1 esquerda, 1 direita), lk quanto manca
@@ -212,11 +212,9 @@ export function poseAvatar(A, st, dt) {
     const g = A.legs[i], o = P[i]; T.set(o.x, o.y, o.z).applyMatrix4(mH); solveLeg(g);
     qF.copy(g.th.quaternion).multiply(g.kn.quaternion).invert().multiply(qH); g.ft.quaternion.setFromEuler(eF.set(o.a, o.yaw, 0)).premultiply(qF);   // pé com a inclinação da passada, qualquer que seja a canela
   }
-  if (sl > .01) {   // deslize, pulo de obstáculo e escalada: poses próprias, misturadas
+  if (sl > .01) {   // deslize (subir, saltar, cabo, viga e nado ficam em parkour.js)
     const m = (g, x, k) => { const t = g.th.rotation, f = g.ft.rotation; t.set(lerp(t.x, x, sl), 0, lerp(t.z, 0, sl)); g.kn.rotation.x = lerp(g.kn.rotation.x, k, sl); f.set(f.x * (1 - sl), f.y * (1 - sl), f.z * (1 - sl)); };
-    if (fly) A.flyV = st.slide ? 0 : st.climb ? 2 : 1;
-    if (A.flyV === 2) { const a = Math.sin(now / 110); m(L, -.75 - a * .5, 1.1 + a * .4); m(R, -.75 + a * .5, 1.1 - a * .4); }   // pés procurando apoio na parede
-    else if (A.flyV) { m(L, -1.2, 1.6); m(R, -.6, 1.2); } else { m(L, -1.35, .25); m(R, -1.2, 1.6); }
+    m(L, -1.35, .25); m(R, -1.2, 1.6);
   }
   if (st.act === 'kick' && st.actT < 1) { const k = Math.sin(Math.min(1, st.actT) * PI); R.th.rotation.x = lerp(R.th.rotation.x, -1.6, k); R.kn.rotation.x = lerp(R.kn.rotation.x, .1, k); R.ft.rotation.x = lerp(R.ft.rotation.x, -.2, k); }
   // tronco: inclina na corrida e no agachar, absorve o passo com um leve atraso; os ombros giram ao contrário do quadril
@@ -227,8 +225,7 @@ export function poseAvatar(A, st, dt) {
   // braços
   const [AL, AR] = A.arms;
   if (st.dead) return;
-  if (st.climb) { for (const a of A.arms) { a.sh.rotation.set(-2.75, 0, a.sx * .1); a.el.rotation.set(-.35, 0, 0); } A.head.rotation.x = -.45; }   // mãos na beirada
-  else if (ld) holdLoad(A, ld, lK, strain, dt);
+  if (ld) holdLoad(A, ld, lK, strain, dt);
   else if (st.act === 'heave' && st.actT < 1) {   // arremesso com os dois braços: o pesado leva o corpo junto
     const t = st.actT, k = Math.sin(Math.min(1, t * 1.5) * PI * .5) * (1 - smooth((t - .55) / .45)), w = st.heaveW || 0;
     for (const a of A.arms) { a.sh.rotation.set(-1.1 - k * .95, 0, -a.sx * .08); a.el.rotation.set(-.9 * (1 - k), 0, 0); } A.chest.rotation.x += lerp(-.18, .2 + .45 * w, smooth(t * 2.2)) * (1 - smooth((t - .6) / .4));

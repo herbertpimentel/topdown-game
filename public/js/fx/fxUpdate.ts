@@ -4,9 +4,11 @@ import { casingSfx, vestSfx } from '../audio/sfx.js';
 import { R, isTouch } from '../core/util.js';
 import { fl } from '../render/lights.js';
 import { FX, SM, C } from '../render/particles.js';
-import { decal, ICHOR } from './effects.js';
+import { decal, ICHOR, plopFx, waterFall } from './effects.js';
 import { ichorMats } from '../render/textures.js';
 import { updateGunFx } from './gunFx.js';
+import { WATER } from '/shared/core.js';
+import { updateWaterBlood } from './waterBlood.js';
 import { updateMarks } from './marks.js';
 import { updateGore } from '../characters/gore.js';
 import { dv, pv } from '../audio/audio.js';
@@ -14,11 +16,12 @@ import { view } from '../net/net.js';
 
 let casN = 0; setInterval(() => casN = 0, 1000);
 function updateFx(dt) {
-  updateGunFx(dt); updateMarks(dt); updateGore(dt);
+  updateGunFx(dt); updateMarks(dt); updateGore(dt); updateWaterBlood(dt);
   for (let i = S.tracers.length - 1; i >= 0; i--) { const t = S.tracers[i]; t.t -= dt; t.m.material.opacity = Math.max(0, t.t / t.d); if (t.t <= 0) { S.world.remove(t.m); t.m.material.dispose(); S.tracers.splice(i, 1); } }
   for (let i = S.parts.length - 1; i >= 0; i--) {
-    const p = S.parts[i], m = p.m; p.vy -= 18 * dt; m.position.x += p.vx * dt; m.position.y += p.vy * dt; m.position.z += p.vz * dt; m.rotation.x += p.sx * dt; m.rotation.z += p.sz * dt;
-    const fl = p.fl || 0, fy = fl + (p.k === 'casing' ? .025 : p.k === 'blood' ? .02 : p.k === 'helmet' ? .03 : Math.min(m.scale.x, m.scale.y, m.scale.z) / 2);
+    const p = S.parts[i], m = p.m, y0 = m.position.y; p.vy -= 18 * dt; m.position.x += p.vx * dt; m.position.y += p.vy * dt; m.position.z += p.vz * dt; m.rotation.x += p.sx * dt; m.rotation.z += p.sz * dt;
+    if (p.k !== 'blood') waterFall(p, m.position, y0, p.k === 'helmet' ? .16 : Math.max(.04, Math.min(.2, Math.max(m.scale.x, m.scale.y, m.scale.z) / 2)));
+    const fl = p.k === 'blood' && p.fl < 0 ? WATER.level : p.fl || 0, fy = fl + (p.k === 'casing' ? .025 : p.k === 'blood' ? .02 : p.k === 'helmet' ? .03 : Math.min(m.scale.x, m.scale.y, m.scale.z) / 2);
     if (m.position.y < fy) {
       if (p.k === 'blood') { if (Math.random() < .35) { S.FY = fl; decal(m.position.x, m.position.z, R(.12, .3), false, m.material === ICHOR ? ichorMats : undefined); S.FY = 0; } S.world.remove(m); S.parts.splice(i, 1); continue; }
       if (p.k === 'casing' && !p.snd && casN < 8) { p.snd = 1; casN++; casingSfx(p.shell, Math.min(1, -p.vy / 6), dv(m.position.x, m.position.z), pv(m.position.x)); }
@@ -50,7 +53,7 @@ function updateFx(dt) {
   for (const p of S.pickMap.values()) {
     if (p.toss) {
       const q = p.toss, k = Math.min(1, (q.t += dt) / .5); p.ring.visible = k >= 1; p.item.rotation.z = k < 1 ? q.r * (1 - k) : 0;
-      p.g.position.set(q.x + (p.x - q.x) * k, p.y, q.z + (p.z - q.z) * k); p.item.position.y = p.lift + 1.1 * (1 - k) + Math.sin(k * Math.PI) * .7; p.item.rotation.y += dt * 7; if (k >= 1) p.toss = null; continue;
+      p.g.position.set(q.x + (p.x - q.x) * k, p.y, q.z + (p.z - q.z) * k); p.item.position.y = p.lift + 1.1 * (1 - k) + Math.sin(k * Math.PI) * .7; p.item.rotation.y += dt * 7; if (k > .6 && !q.wet && p.y < -.1) { q.wet = 1; plopFx(p.x, p.z, .18); } if (k >= 1) p.toss = null; continue;
     }
     p.t += dt; p.ring.material.opacity = .35 + .3 * Math.sin(p.t * 4); p.item.position.y = p.lift + .05 + .05 * Math.sin(p.t * 3); p.item.rotation.y += dt * .8; }
   FX.update(dt); SM.update(dt);

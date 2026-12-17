@@ -31,6 +31,15 @@ function clip(axis, s) {
   }
   [poly, next] = [next, poly];
 }
+// o retângulo sem as águas: a mancha do chão acaba na beira da piscina
+function dryRects(x0, z0, x1, z1) {
+  let L = [[x0, z0, x1, z1]];
+  for (const p of S.pools) L = L.flatMap(q => {
+    const a = Math.max(q[0], p.x0), b = Math.min(q[2], p.x1), c = Math.max(q[1], p.z0), e = Math.min(q[3], p.z1); if (a >= b || c >= e) return [q];
+    return [[q[0], q[1], a, q[3]], [b, q[1], q[2], q[3]], [a, q[1], b, c], [a, e, b, q[3]]].filter(k => k[2] - k[0] > 1e-4 && k[3] - k[1] > 1e-4);
+  });
+  return L;
+}
 // meshes: malhas candidatas; pos: centro; vX, vY, n: base da marca (n = normal, para fora); sx, sy: tamanho; depth: quanto a
 // caixa entra e sai da superfície; plane: altura do piso liso a incluir (ou null). Devolve a geometria (coordenadas relativas
 // a pos) ou null se não tocou em nada.
@@ -44,7 +53,8 @@ export function projectDecal(meshes, pos, vX, vY, n, sx, sy, depth, plane = null
     const put = q => { X.set(q[0], q[1], q[2]).applyMatrix4(D).addScaledVector(tn, lift).sub(pos); P.push(X.x, X.y, X.z); N.push(tn.x, tn.y, tn.z); U.push(q[0] + .5, q[1] + .5); };
     for (let i = 1; i < poly.length - 1; i++) { put(poly[0]); put(poly[i]); put(poly[i + 1]); }
   };
-  if (plane !== null) { const r = R + .05, q = (x, z) => new THREE.Vector3(pos.x + x * r, plane, pos.z + z * r), [p0, p1, p2, p3] = [q(-1, -1), q(-1, 1), q(1, 1), q(1, -1)]; tri(p0, p1, p2); tri(p0, p2, p3); }
+  if (plane !== null) { const r = R + .05, at = (x, z) => new THREE.Vector3(x, plane, z);
+    for (const [x0, z0, x1, z1] of dryRects(pos.x - r, pos.z - r, pos.x + r, pos.z + r)) { const p0 = at(x0, z0), p2 = at(x1, z1); tri(p0, at(x0, z1), p2); tri(p0.clone(), p2.clone(), at(x1, z0)); } }
   for (const m of meshes) {
     const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); m.updateWorldMatrix(true, false);
     sphere.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); if (sphere.center.distanceTo(pos) > sphere.radius + R) continue;

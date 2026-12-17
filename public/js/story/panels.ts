@@ -13,7 +13,7 @@ const send = a => sock.emit('act', a);
 export function el(tag, o = {}, ...kids) { const [t, ...c] = tag.split('.'), e = document.createElement(t); if (c.length) e.className = c.join(' '); for (const [k, v] of Object.entries(o)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null && k !== false)); return e; }
 
 S.ui = null;
-function show(node, ui) {
+export function show(node, ui) {
   hide(); const root = $('story-ui'); root.replaceChildren(node); root.className = 'on'; document.body.classList.add('ui'); S.ui = { key() { }, ok() { }, move() { }, close: hide, ...ui };
 }
 export function hide() { if (!S.ui) return; S.ui = null; $('story-ui').replaceChildren(); $('story-ui').className = ''; document.body.classList.remove('ui'); }

@@ -17,7 +17,7 @@ export class VehicleSystem {
     const W = this.W, G = this.game, c = p.char; if (o.drv || o.dead || c.car || c.down) return false;
     if (o.lock && !G.mode.unlock(p, o)) return false;
     placeCar(o, o.x, o.z, carYaw(o)); if (!W.cars.includes(o)) W.cars.push(o);
-    o.drv = c.id; c.car = o; c.roll = c.slide = 0; c.vault = null; c.crouch = c.prone = c.sprint = false; p.firing = false; c.act = 0; this.pin(c);
+    o.drv = c.id; c.car = o; c.jump = c.slide = 0; c.vault = c.zip = c.lad = null; c.swim = c.bal = false; c.crouch = c.prone = c.sprint = false; p.firing = false; c.act = 0; this.pin(c);
     defOf(o).parts.forEach((q, i) => { if (isOpen(o, i)) G.interaction.setPart(o, i, false, { story: true }); });   // capô e portas não ficam balançando
     this.swing(o, part.id); G.mode.partUsed(p, o, part, true); return true;
   }
@@ -26,7 +26,7 @@ export class VehicleSystem {
   // solta o motorista (saiu, caiu, morreu, desconectou ou o carro explodiu)
   release(o, spot = exitSpot(o, this.W.obs)) {
     const c = this.W.chars.find(q => q.id === o.drv); o.drv = 0; if (!c || c.car !== o) return; c.car = null;
-    if (spot) { c.x = spot.x; c.z = spot.z; } c.y = 0; c.vx = c.vz = c.vy = 0;
+    if (spot) { c.x = spot.x; c.z = spot.z; } c.y = c.gy = 0; c.vx = c.vz = c.vy = 0;
   }
   // porta que abre e bate sozinha
   swing(o, id) { const i = partIndex(o, id), set = open => this.game.interaction.setPart(o, i, open, { story: true }); if (i >= 0) { set(true); this.W.later(.45, () => set(false)); } }

@@ -1,4 +1,5 @@
 // Combate: disparo (balas com perfuração e supressão), raycast contra personagens e props, golpe e chute.
+import { handsFull } from '../../shared/traverse.js';
 import { raySpan, rayCircle, angDiff, rand, clamp, round2 as r2 } from '../../shared/math.js';
 import { hitZone, low, bodyTop, muzzleY, lyingParts, closeBlast, CROUCH_K, KNOCK, AIM_DEFAULT } from '../../shared/wounds.js';
 import { FRIENDLY_FIRE } from '../../shared/config.js';
@@ -92,6 +93,7 @@ export class CombatSystem {
         break;
       }
       W.emit('s', r2(mx), r2(mz), r2(ex), r2(ez), wd.tr || 1, hit, r2(dx), r2(dz), r2(oy), r2(ey), r2(y0));
+      if (hit) G.awareness.impact(c, ex, ez, ey, hit === 1 ? 'flesh' : hit, dx, dz);
       this.suppress(c, mx, mz, ex, ez, dx, dz);
     }
     // escopeta à queima-roupa: quem sobrou vivo (colete, muita vida) também voa
@@ -119,11 +121,13 @@ export class CombatSystem {
       if (Math.abs((e.x - mx) * dz - (e.z - mz) * dx) < 1.6) { if (e.ai.idle) this.game.awareness.alert(e, false, c); e.ai.sup = 1.4; }
     }
   }
+  // arma branca só conta se estiver equipada; senão, os punhos
+  inHand(p) { return MELEE[p.inventory.hand] ? p.inventory.hand : 'fist'; }
   // golpe com o que está na mão (punhos, faca, taco, cano) ou chute. Três golpes emendam numa sequência, e o último é o forte;
   // inimigo desprevenido é agarrado (abate); chute arromba porta
   melee(p, kick) {
-    const W = this.W, G = this.game, c = p.char; if (p.melCd > 0 || c.busy > 0 || c.roll > 0 || c.vault || low(c)) return;
-    const s = Math.sin(c.ang), co = Math.cos(c.ang), M = MELEE[c.mel], K = kick ? KICK : M, front = e => { const dx = e.x - c.x, dz = e.z - c.z; return Math.hypot(dx, dz) <= K.reach && Math.abs((e.y || 0) - c.y) <= 1 && Math.abs(angDiff(Math.atan2(dx, dz), c.ang)) <= K.arc; };
+    const W = this.W, G = this.game, c = p.char; if (p.melCd > 0 || c.busy > 0 || c.jump > 0 || handsFull(c) || low(c)) return;
+    const s = Math.sin(c.ang), co = Math.cos(c.ang), mel = this.inHand(p), M = MELEE[mel], K = kick ? KICK : M, front = e => { const dx = e.x - c.x, dz = e.z - c.z; return Math.hypot(dx, dz) <= K.reach && Math.abs((e.y || 0) - c.y) <= 1 && Math.abs(angDiff(Math.atan2(dx, dz), c.ang)) <= K.arc; };
     if (!kick) { const e = W.chars.find(e => e.team === 'e' && !e.dead && e.ai.idle && !e.grabbed && c.isHostileTo(e) && front(e) && los(c.x, c.z, e.x, e.z, W.obs, c.y, e.y || 0)); if (e) return this.takedown(p, e); }
     const n = kick ? 0 : p.comboN = W.t - (p.comboT ?? -9) < COMBO ? ((p.comboN || 0) + 1) % 3 : 0, heavy = n === 2; p.melCd = kick ? K.cd : M.cd[n]; p.comboT = W.t + p.melCd; c.cd = Math.max(c.cd, p.melCd * .8); c.act = kick ? 2 : 1; c.actT = .45; let hit = 0;
     for (const e of [...W.chars]) {
@@ -131,7 +135,7 @@ export class CombatSystem {
       const dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; hit = 1;
       G.damage.hurt(e, kick ? K.dmg : M.dmg[n], ux, uz, c, e.x, e.z, kick ? K.push : M.push * (heavy ? 1.8 : 1), kick ? 7 : heavy ? 6 : 4);
       if (e.team === 'e' && !e.dead) { G.awareness.alert(e, false, c); e.ai.stun = Math.max(e.ai.stun || 0, kick ? K.stun : M.stun[n]); if (heavy && M.down && !e.down) G.damage.knockdown(e, ux, uz, c, M.down); }
-      if (c.mel === 'fist' && !kick) break;   // o punho acerta um de cada vez
+      if (mel === 'fist' && !kick) break;   // o punho acerta um de cada vez
     }
     for (const o of [...W.obs]) {
       if (boxDist(o, c.x + s * .8, c.z + co * .8) > .6 || (o.y0 || 0) > c.y + 1 || o.h < c.y + .3) continue;
@@ -141,15 +145,15 @@ export class CombatSystem {
       } else if (o.hp !== Infinity && !o.open && !hit) { G.damage.damageProp(o, K.prop, s, co, 'melee'); hit = 2; }
       break;
     }
-    W.emit('ml', c.id, kick ? 1 : 0, hit, n, MIDS.indexOf(c.mel)); G.awareness.noise(c.x, c.z, hit ? kick ? 6 : M.noise : 3, c, 'golpe');
+    W.emit('ml', c.id, kick ? 1 : 0, hit, n, MIDS.indexOf(mel)); G.awareness.noise(c.x, c.z, hit ? kick ? 6 : M.noise : 3, c, 'golpe');
   }
   // abate: agarra por trás (quem está de frente é virado), os dois ficam presos no gesto e só no fim ele morre. Não faz barulho.
   // Se o atacante cair no meio, a vítima se solta
   takedown(p, e) {
-    const W = this.W, G = this.game, c = p.char, M = MELEE[c.mel], dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz) || 1, ux = d > .05 ? dx / d : Math.sin(c.ang), uz = d > .05 ? dz / d : Math.cos(c.ang), T = M.take;
+    const W = this.W, G = this.game, c = p.char, mel = this.inHand(p), M = MELEE[mel], dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz) || 1, ux = d > .05 ? dx / d : Math.sin(c.ang), uz = d > .05 ? dz / d : Math.cos(c.ang), T = M.take;
     const q = { x: e.x - ux * GRAB.gap, z: e.z - uz * GRAB.gap, y: c.y }; collide(q, c.r, W.obs.filter(o => !o.open)); c.x = q.x; c.z = q.z; c.vx = c.vz = 0; c.crouch = c.prone = false;
     c.ang = e.ang = Math.atan2(ux, uz); c.busy = T + .15; e.grabbed = c; e.ai.stun = T + .5; e.crouch = false; p.melCd = T + .2; c.cd = Math.max(c.cd, T + .2); p.comboT = -9;
-    W.emit('tk', c.id, e.id, MIDS.indexOf(c.mel), T);
-    W.later(T, () => { e.grabbed = null; if (e.dead) return; if (c.dead || c.down) { G.awareness.alert(e, false, c); return; } G.damage.kill(e, ux, uz, c, c.mel === 'fist' ? .6 : 1.4); });
+    W.emit('tk', c.id, e.id, MIDS.indexOf(mel), T);
+    W.later(T, () => { e.grabbed = null; if (e.dead) return; if (c.dead || c.down) { G.awareness.alert(e, false, c); return; } G.damage.kill(e, ux, uz, c, mel === 'fist' ? .6 : 1.4); });
   }
 }

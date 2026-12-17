@@ -14,7 +14,7 @@ export class CarrySystem {
 
   grab(p, o) {
     const W = this.W, c = p.char; if (c.carry || o.held) return false;
-    o.held = c.id; o.moved = 1; c.carry = o; c.grabA = c.ang; c.lift = liftLock(o); c.crouch = c.prone = c.sprint = false; p.inventory.reloadT = 0; this.place(c); W.moved.add(o); return true;
+    o.held = c.id; o.moved = 1; c.carry = o; c.grabA = c.ang; c.lift = liftLock(o); c.crouch = c.prone = c.sprint = false; p.inventory.reloadT = 0; p.heal = 0; this.place(c); W.moved.add(o); return true;
   }
   // gira o objeto para o quarto de volta mais perto de como ele está nas mãos
   align(c, o) { turnProp(o, quarters(c.ang, c.grabA)); }
@@ -46,12 +46,12 @@ export class CarrySystem {
     const W = this.W, y = o.y0 || 0; o.moved = 1; W.moved.add(o);
     if (W.t >= (o.scrapeT || 0)) { o.scrapeT = W.t + .6; this.game.awareness.noise(o.x, o.z, 7, c, 'passo'); }   // arrastar faz barulho
     // passou da beirada: escorrega o que falta para se soltar dela e cai
-    if (y > .1 && support(o, o.x, o.z, y, W.obs, true) < y - .1) { const v = Math.sqrt(2 * DRAG * ((c.pnx ? o.w : o.d) / 2 + .25)); o.by = c; this.fling(o, { x: o.x, z: o.z, y }, c.pnx * v, 0, c.pnz * v); }
+    if (support(o, o.x, o.z, y, W.obs, true) < y - .1) { const v = Math.sqrt(2 * DRAG * ((c.pnx ? o.w : o.d) / 2 + .25)); o.by = c; this.fling(o, { x: o.x, z: o.z, y }, c.pnx * v, 0, c.pnz * v); }
   }
 
   update(dt) {
     const W = this.W;
-    for (const c of W.chars) if (c.carry) { if (c.carry.dead) c.carry = null; else if (c.dead || c.down || c.car) this.release(c); else this.place(c); }
+    for (const c of W.chars) if (c.carry) { if (c.carry.dead) c.carry = null; else if (c.dead || c.down || c.car || c.swim) this.release(c); else this.place(c); }
     for (const o of [...W.loose]) { if (o.dead) { W.loose.delete(o); continue; } W.moved.add(o); this.fly(o, dt); }
     for (const f of W.fires) if (f.o) { f.x = f.o.x; f.z = f.o.z; }   // o fogo anda com o objeto
   }

@@ -19,7 +19,9 @@ tests/    testes de simulação sem rede (npm test)
 | `materials.js` | materiais e o multiplicador de dano por tipo (bala, explosão, golpe, fogo) |
 | `props.js` | **tipos de prop descritos por componentes** (ver abaixo) |
 | `physics.js` | colisão, chão e escadas, linha de visão, linha de tiro e cobertura |
-| `movement.js` | movimento do jogador (inércia, corrida, rolar, escalar, deslizar), igual no servidor e no cliente |
+| `movement.js` | movimento do jogador (inércia, corrida, salto, escalar, deslizar, nadar), igual no servidor e no cliente |
+| `traverse.js` | travessias, igual nos dois lados: os três jeitos de subir (e onde o corpo está em cada instante), cabo, viga e para onde o corpo olha |
+| `selfState.js` | como o cliente devolve o próprio estado do snapshot para o corpo previsto |
 | `vehicle.js` | direção dos carros, igual no servidor e no cliente: dois eixos com curva de pneu, transferência de carga, freio de mão e batida com impulso. O ajuste comum fica em `DRIVE` e o de cada modelo em `VEHICLES` (massa, potência, curva, vida). `shove` calcula o arremesso de objetos soltos |
 | `stealth.js` | esconder-se e chamar atenção: claridade do lugar, mato alto, lanterna e o que dá para arremessar |
 | `melee.js` | corpo a corpo e coleta: dados dos golpes, do abate e do gesto de pegar; `findPickup` diz qual item está ao alcance, igual no servidor e no cliente |
@@ -83,6 +85,14 @@ A fase também declara `zoneZ` (setores com nome e faixa de z, mostrados no HUD)
 
 **Armas nas mãos** (`weaponPose.js`): `HOLD` tem, por arma, onde ela fica, onde as mãos pegam, como corre, recarrega e é sacada. `gunState` calcula os pesos (corrida, recarga, saque, coice, descanso) e `poseGun` posiciona a arma; as mãos vão até ela por IK. O coice é uma mola amortecida (`kickGun`). Os passos da recarga seguem os tempos de `reloadSfx`. Mudou `g`? Ajuste `cano` em `shared/weapons.js`; `modelos.test` confere.
 
+**Inventário**: o servidor manda. `shared/inventory.js` lista tudo que pode ir à mão (`HANDS`, cuja posição vai na rede) e os dez lugares fixos do menu (`gearSlots`). As ações são `{k:'sw',id}` (equipa; sem `id` volta ao anterior) e `{k:'dp',id}` (larga). O menu radial e a mochila ficam em `public/js/ui/gear.js`; o item na mão e o gesto do curativo, em `public/js/characters/handheld.js`. Trocar entre item e arma com o clique apertado não dispara até soltar (`fireLock`).
+
+**Escada vertical** (`findLadder`, `mountLadder`, `stepLadder` em `shared/traverse.js`): o corpo fica preso ao eixo do prop `ladder` enquanto `lad` existir. No alto reaproveita `vault` para pisar no piso, e para entrar por cima usa um `vault` com `lad`. Roda igual no cliente e no servidor.
+
+**Travessias** (`parkour.js`): subir, saltar, cair, pousar, cabo, viga e nado. Mãos e pés vão por IK até a beirada, o cabo e o topo. `travMode` escolhe a pose pelas marcas do snapshot e mistura a passagem; `travPose` toma o corpo inteiro, `travOverlay` soma por cima da pose normal. Nos outros personagens essas marcas valem no instante interpolado (`interpolation.js`), para a pose casar com a posição.
+
+**Água** (`world/water.js`): o prop `water` tem o fundo em `y0` (negativo). O cliente recorta o piso, monta o tanque e a superfície; os pisos de decoração (`road`, `sidewalk`) não são recortados.
+
 **No chão** (`lying.js`): `pronePose` é o rastejar de propósito (cotovelos e joelhos alternando, arma pronta), `downPose` o jogador ferido (de costas, empurrando com a perna boa) e `crawlPose` o civil ou infectado ferido. `prone` vem da entrada `pr` (junto com `c`) e vai na flag 262144; `low(c)` em `shared/wounds.js` vale para os dois tipos de corpo baixo. `me[31]` diz ao jogador quanto ele foi notado (`spotted`, em `Senses.js`).
 
 **Decalques moldados** (`public/js/fx/project.js`): sangue e furos são projetados nas malhas dentro de uma caixa e recortados por ela, então dobram nas quinas, sobem na calçada e acabam na beira da superfície. Malha com `userData.mark` (a própria marca) ou `userData.void` (janela sem vidro) não recebe mancha.
@@ -113,7 +123,7 @@ World.js                 estado da partida (props, personagens, itens, projétei
 entities/
   Character.js           corpo no mundo: transform, vida, time, memória da IA e o brain
   PlayerSession.js       conexão do jogador: nome, entradas, placar, inventário
-  Inventory.js           armas, pente, reserva, troca e recarga
+  Inventory.js           armas, pente, reserva, recarga e o que está na mão (hand) e estava antes (prev)
 modes/                   regras de cada tipo de fase: ActionMode (setores, extração) e StoryMode (capítulos); Game chama game.mode
 story/                   motor da história (detalhes em docs/HISTORIA.md)
   State.js, rules.js     estado do grupo; condições e efeitos usados por todo o roteiro
@@ -138,6 +148,7 @@ systems/                 regras do jogo (cada uma num lugar)
   InteractionSystem.js   Interactables (tecla E): abate silencioso, recrutar, pegar item, baú, porta
   VehicleSystem.js       carros: entrar, sair, bater, atropelar, rodar sem motorista
   CarrySystem.js         objetos soltos: pegar, soltar, arremessar, cair, bater
+  ItemSystem.js          equipar, largar, arremessar e usar o que está na mão; curativo em andamento
   LootSystem.js          Collectables: itens no chão e o efeito de cada um
   AwarenessSystem.js     sons do mundo (tiro, passo, porta, grito), que os NPCs ouvem
 net/Protocol.js          formato compacto da rede (init e snapshots)
@@ -158,7 +169,7 @@ net/Protocol.js          formato compacto da rede (init e snapshots)
 - **Nova interação** (alavanca, computador...): adicione um objeto `{ name, find, use }` em `INTERACTIONS` (`InteractionSystem.js`).
 - **Novo capítulo, diálogo, missão ou enigma**: só dados em `server/story/chapters`. Receitas em `docs/HISTORIA.md`.
 - **Novo modo de jogo**: herde de `Mode` (`server/modes`) e registre em `modes/index.js`; a fase escolhe com `mode`.
-- **Novo item**: adicione em `ITEMS` (`shared/items.js`) e o efeito em `COLLECT` (`LootSystem.js`).
+- **Novo item**: adicione em `ITEMS` (`shared/items.js`) e o efeito em `COLLECT` (`LootSystem.js`). Se for de guardar e usar, entra em `BAG` (`shared/bag.js`), ganha lugar em `gearSlots` (`shared/inventory.js`), o uso em `ItemSystem.use` e a peça na mão em `handheld.js`.
 - **Novo prop**: componente em `PROPS`, prefab em `prefabs.js`, modelo em `assets-src` e uma linha em `BUILD` (`world/propModels.js`). Móvel que abre só precisa do modelo `moveis/<use>`.
 
 ## public/ (cliente)

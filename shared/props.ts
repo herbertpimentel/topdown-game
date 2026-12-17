@@ -22,6 +22,7 @@
 //                     e espaço para onde ir, ele é arremessado em vez de quebrar: shove, em vehicle.js)
 //   falls          -> destruído, tomba em vez de sumir: 'post' cai inteiro, 'panel' deita para o lado fino (public/js/world/knocked.js)
 //   drivable       -> dá para entrar e dirigir (parte com seat em interactables.js; física em vehicle.js)
+//   ghost          -> não ocupa espaço nenhum: nem chão, nem obstáculo (cabo)
 //   interactable   -> o jogador usa com E: nome em INTERACTABLES (interactables.js); o prefab pode trocar com 'use'
 export const PROPS = {
   crate: { density: 45, carry: true, material: 'wood', hp: 90, ram: 6, flammable: true },
@@ -50,6 +51,11 @@ export const PROPS = {
   gadget: { material: 'solid', cover: false, noVault: true },   // peças da narrativa: teclado, alavanca, bilhete (o prefab diz qual com 'use')
   stairs: { material: 'solid', walkable: true, cover: false },
   plat: { material: 'solid', cover: false, ledge: true },
+  beam: { material: 'solid', cover: false, ledge: true },        // viga, prancha: estreita, anda-se por cima equilibrando
+  post: { material: 'solid', cover: false, noVault: true },      // mastro do cabo
+  cable: { material: 'solid', cover: false, noVault: true, walkable: true, ghost: true },   // tirolesa: h é a ponta alta, y0 a baixa (ver cableEnds em traverse.js)
+  ladder: { material: 'solid', cover: false, noVault: true, walkable: true, ghost: true },  // escada vertical: ax e dir dizem de que lado se sobe (ver LADDER em traverse.js)
+  water: { material: 'solid', cover: false, noVault: true, walkable: true },                // piscina, canal: y0 é o fundo (negativo), h = 0 (ver WATER em physics.js)
   bldg: { material: 'solid', noVault: true },
   awning: { material: 'solid' }, wreck: { material: 'solid' }, porch: { material: 'solid' }
 };

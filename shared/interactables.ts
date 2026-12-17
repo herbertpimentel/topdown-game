@@ -96,6 +96,7 @@ export function setupInteract(o) {
 export const quarter = (x, z, r) => r === 1 ? [-z, x] : r === 2 ? [-x, -z] : r === 3 ? [z, -x] : [x, z];
 // caixa da parte no mundo { x, z, w, d }
 export function partBox(o, p) {
+  if (o.tilt) return o;   // tombado: as partes não têm mais lado certo, alcança-se por qualquer um
   if (o.yaw !== undefined) { const [x0, x1, z0, z1] = p.at, [x, z] = toWorld(o, (x0 + x1) / 2 * o.hw, (z0 + z1) / 2 * o.hd); return { x, z, yaw: o.yaw, hw: (x1 - x0) / 2 * o.hw, hd: (z1 - z0) / 2 * o.hd }; }
   const r = o.rot || 0, odd = r & 1, hw = (odd ? o.d : o.w) / 2, hd = (odd ? o.w : o.d) / 2, [x0, x1, z0, z1] = p.at;
   const [x, z] = quarter((x0 + x1) / 2 * hw, (z0 + z1) / 2 * hd, r), w = (x1 - x0) * hw, d = (z1 - z0) * hd;
@@ -113,9 +114,11 @@ export function findPart(c, obs) {
     if (o.dead || o.drv || o.held || Math.abs(c.x - o.x) > o.w / 2 + 2 || Math.abs(c.z - o.z) > o.d / 2 + 2) continue;
     const D = defOf(o); if (!D || y - (o.y0 || 0) > 1.1 || (o.y0 || 0) - y > 1.4) continue;   // mesmo andar (ou preso na parede, na altura da mão)
     D.parts.forEach((p, i) => {
+      if (o.tilt && p.seat) return;   // veículo tombado não se dirige
       const open = isOpen(o, i); if (open && !p.toggle && !p.again) return;
       const q = partBox(o, p), d = boxDist(q, c.x, c.z); if (d > (p.reach || REACH)) return;
-      if (p.face && o.yaw !== undefined) { const [lx, lz] = toLocal(o, c.x, c.z), [fx, fz] = p.face; if (lx * fx + lz * fz < (fx ? o.hw : o.hd) - .45) return; }
+      if (o.tilt) { /* sem lado */ }
+      else if (p.face && o.yaw !== undefined) { const [lx, lz] = toLocal(o, c.x, c.z), [fx, fz] = p.face; if (lx * fx + lz * fz < (fx ? o.hw : o.hd) - .45) return; }
       else if (p.face) { const [fx, fz] = quarter(...p.face, o.rot || 0), half = fx ? o.w / 2 : o.d / 2; if ((c.x - o.x) * fx + (c.z - o.z) * fz < half - .45) return; }
       const [x, z] = nearest(q, c); cand.push({ o, i, p, x, z, s: d + (open && !p.pass ? 2 : 0) + i * .001 });
     });

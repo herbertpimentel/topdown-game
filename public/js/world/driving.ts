@@ -1,16 +1,18 @@
 // Dirigir no cliente: predição do carro do jogador, interpolação dos outros, comandos e o visual do carro andando
 // (rodas, inclinação, poeira e motor). A física é a mesma do servidor (shared/vehicle.js).
 import { S } from '../core/state.js';
-import { angDiff, clamp, placeCar, stepCar, carSpeed, rammed, ramKeep, shove } from '/shared/core.js';
+import { angDiff, clamp, placeCar, stepCar, carSpeed, specOf, rammed, ramKeep, shove } from '/shared/core.js';
 import { R } from '../core/util.js';
 import { SM, C } from '../render/particles.js';
 import { keys } from '../input/input.js';
-import { engineSound } from '../audio/audio.js';
+import { engineSound, dv, pv } from '../audio/audio.js';
+import { carStartSfx } from '../audio/sfx.js';
 import { isDark } from '../render/environment.js';
 import { skid, updateSkids } from '../fx/skids.js';
 import { rigProp } from './movables.js';
 import { poseCar, setLamps, lampOk } from './vehicles.js';
 
+const heavy = o => specOf(o).mass >= 2000;   // furgão e caminhões: motor a diesel
 S.drive = null;   // carro que você dirige (prop de S.obsMap), ou null
 let yawOff = 0, inp = { th: 0, st: 0, hb: false };
 
@@ -41,7 +43,7 @@ export function syncDrive(d, pred) {
   placeCar(o, d[1], d[2], d[3]); o.vx = d[4]; o.vz = d[5]; o.w2 = d[7]; o.sa = d[8]; o.al = d[9]; o.drv = S.myChar;
   round++; for (const p of S.pending) predictCar(o, p, p.dt);
   yawOff = angDiff(yaw, o.yaw); if (Math.abs(yawOff) > .8) yawOff = 0;
-  pred.x = o.x; pred.z = o.z; pred.y = 0; pred.vx = o.vx; pred.vz = o.vz; pred.roll = pred.slide = 0; pred.vault = null; pred.sprint = false; return true;
+  pred.x = o.x; pred.z = o.z; pred.y = 0; pred.vx = o.vx; pred.vz = o.vz; pred.jump = pred.slide = 0; pred.vault = pred.zip = pred.lad = null; pred.swim = pred.wade = false; pred.sprint = false; return true;
 }
 /* ---------- carros dos outros (e os que rodam sozinhos) ---------- */
 export function interpCars(a, b, k) {
@@ -67,6 +69,7 @@ export function updateCars(dt, off, view) {
     m.steer = -(o.sa || 0); m.roll += (clamp((mine ? o.w2 : w) * f * .0045, -.09, .09) - m.roll) * e; m.pitch += (clamp(-(mine ? o.al : acc) * .004, -.06, .06) - m.pitch) * e; m.spin += f * dt;
     poseCar(o, x, z, yaw, m);
     const d = Math.hypot(x - view.x, z - view.z); if (o.drv && d < nd) { nd = d; near = o; }
+    if (o.drv && !m.on && d < 40) carStartSfx(heavy(o), dv(x, z), pv(x)); m.on = !!o.drv;   // alguém entrou: dá a partida
     // faróis: acendem com alguém dentro, à noite; a luz de freio vale a qualquer hora
     setLamps(o, !!o.drv && isDark(), !!o.drv && !!o.brk);
     for (const [i, q] of o.car.wheels.entries()) { const P = q.m.position, s = Math.sin(yaw), c = Math.cos(yaw), K = m.tires || (m.tires = []); skid(K[i] || (K[i] = {}), x + P.x * c + P.z * s, z - P.x * s + P.z * c, o.skid === 2 || (o.skid === 1 && P.z < 0), P.z < 0 ? 1 : .75); }
@@ -75,5 +78,5 @@ export function updateCars(dt, off, view) {
   }
   updateSkids(dt);
   for (const q of S.fireMap.values()) { const o = q.o && S.obsMap.get(q.o); if (o && o.yaw !== undefined) { q.x = o.x; q.z = o.z; } }   // o fogo anda com o carro
-  engineSound(near ? Math.abs(near.anim.f) : 0, near ? 1 - nd / 40 : 0, near === S.drive && inp.th ? 1 : 0);
+  engineSound(near ? Math.abs(near.anim.f) : 0, near ? 1 - nd / 40 : 0, near === S.drive && inp.th ? 1 : 0, !!near && heavy(near));
 }

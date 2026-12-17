@@ -7,7 +7,8 @@ import { wAdd } from '../world/worldState.js';
 import { movePart } from '../world/openables.js';
 import { sparks, puff } from '../fx/effects.js';
 import { C } from '../render/particles.js';
-import { sound, dv } from '../audio/audio.js';
+import { dv, pv } from '../audio/audio.js';
+import { unlockSfx, powerSfx } from '../audio/sfx.js';
 import { storyModel } from './models.js';
 
 const node = (g, n) => g.getObjectByName(n), show = (g, n, v) => { const q = node(g, n); if (q) q.visible = v; };
@@ -29,8 +30,8 @@ export function padlock(o) {
   o.piv.add(g);
 }
 export function unlocked(id) {
-  const o = S.obsMap.get(id); if (!o) return; o.lock = 0; sound([.4, 5200, 1.3], dv(o.x, o.z)); if (!o.padlock) return;
+  const o = S.obsMap.get(id); if (!o) return; o.lock = 0; unlockSfx(dv(o.x, o.z), pv(o.x)); if (!o.padlock) return;
   o.padlock.removeFromParent(); o.padlock = null; puff(o.x, 1.1, o.z, 4, C.dust0, C.dust1, .2, .7, .5, .4, .8);
 }
 // algo ligou: faíscas
-export function powerFx(x, z) { for (let i = 0; i < 4; i++) sparks(x + (i - 1.5) * .8, 1.4, z, 0, -.5, 12); sound([.9, 2600, .5], dv(x, z)); S.shake = Math.min(1, S.shake + .25); }
+export function powerFx(x, z) { for (let i = 0; i < 4; i++) sparks(x + (i - 1.5) * .8, 1.4, z, 0, -.5, 12); powerSfx(dv(x, z), pv(x)); S.shake = Math.min(1, S.shake + .25); }

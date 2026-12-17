@@ -33,11 +33,11 @@ clear(); W.obs.push(buildObs0({ id: 9002, t: 'wall', x: 0, z: -6, w: 8, d: .3, h
 clear(); const mv = A.mindOf(npc(-20)); step(L, 60); const z0 = mv.npc.z; step(UP, 240); check('vai ver o que era a luz', mv.npc.z > z0 + 2, `andou ${(mv.npc.z - z0).toFixed(1)} m`);
 
 /* ---------- pedra ---------- */
-clear(); const e = npc(-9, PI, 9), m = A.mindOf(e); step(); g.action(p, { k: 'rk', x: 9, z: 0 }); check('gasta uma pedra', p.rocks === ROCK.start - 1 && W.grenades.length === 1 && W.grenades[0].rock === 1);
+clear(); const e = npc(-9, PI, 9), m = A.mindOf(e); step(); g.action(p, { k: 'sw', id: 'rock' }); g.action(p, { k: 'rk', x: 9, z: 0 }); check('gasta uma pedra', p.rocks === ROCK.start - 1 && W.grenades.length === 1 && W.grenades[0].rock === 1);
 let src = null; for (let i = 0; i < 60; i++) { step(); src ||= m.place && { ...m.place }; } check('o barulho atrai para onde ela caiu', src?.src === 'som' && Math.hypot(src.x - 9, src.z) < 4 && Math.hypot(src.x, src.z) > 5, src && `${src.x.toFixed(1)}, ${src.z.toFixed(1)}`);
 check('não entrega quem jogou nem explode', !m.mem.get(c.id) && c.hp === 100 && !W.grenades.length); const k = [...W.pickups.values()].find(q => q.kind === 'rock'); check('a pedra fica no chão para pegar de novo', !!k && Math.hypot(k.x - 9, k.z) < 4);
 clear(); p.rocks = 0; g.action(p, { k: 'rk', x: 3, z: 0 }); check('sem pedra não joga', !W.grenades.length);
-clear(); const win = buildObs0({ id: 9003, t: 'window', x: 0, z: 4, w: 2, d: .15, h: 2.6, y0: 0, vs: 1 }); W.obs.push(win); step({ a: 0 }); g.action(p, { k: 'rk', x: 0, z: 6 }); step({}, 60); check('quebra vidraça', win.dead);
+clear(); const win = buildObs0({ id: 9003, t: 'window', x: 0, z: 4, w: 2, d: .15, h: 2.6, y0: 0, vs: 1 }); W.obs.push(win); step({ a: 0 }); g.action(p, { k: 'sw', id: 'rock' }); g.action(p, { k: 'rk', x: 0, z: 6 }); step({}, 60); check('quebra vidraça', win.dead);
 
 /* ---------- fases ---------- */
 for (const s of [1, 7, 42]) { const V = new World('cidade', s); while (!V.complete) V.extend(); const G = V.level.decos.filter(d => d.k === 'tall_grass'), hit = G.filter(d => V.obs.some(o => Math.abs(o.x - d.x) < (o.w + d.w) / 2 - .05 && Math.abs(o.z - d.z) < (o.d + d.d) / 2 - .05)); check(`semente ${s}: tem mato alto, fora dos objetos`, G.length > 6 && !hit.length, `${G.length} moitas ${hit.map(h => h.x.toFixed(0) + ',' + h.z.toFixed(0))}`); }

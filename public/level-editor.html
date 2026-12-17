@@ -1,6 +1,18 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor de level</title><link rel="stylesheet" href="/css/level-editor.css"></head><body>
-<header><a href="/">← Início</a><strong>EDITOR DE LEVEL</strong><span id="context">Mapa externo</span><span class="grow"></span><button id="new">Novo</button><button id="open">Abrir JSON</button><button id="save">Salvar JSON</button></header>
-<aside><div class="label">FERRAMENTAS</div><button data-tool="select" class="active">↖ Selecionar</button><button data-tool="building">▱ Edificação</button><button data-tool="wall" class="interior">╱ Parede interna</button><button data-tool="door" class="interior">◧ Porta</button><button data-tool="window" class="interior">▤ Janela</button><button data-tool="object">＋ Objeto</button><button data-tool="start">◎ Início do jogador</button><button data-tool="exit">◉ Saída</button><hr><label>Objeto <select id="prefab"><option>crate</option><option>crate_small</option><option>barrel</option><option>desk</option><option>seat</option><option>shelf</option><option>car</option><option>tree</option><option>lamp</option><option>infected</option><option>civilian</option><option>item</option></select></label><label class="check"><input id="snap" type="checkbox" checked> Encaixar na grade</label><label>Grade (m)<input id="grid" type="number" value="1" min="0.25" step="0.25"></label><hr><p>Arraste para criar ou mover. Use a roda do mouse para zoom e o botão do meio para navegar.</p></aside>
-<main id="viewport"><canvas id="canvas"></canvas><div id="hint">Selecione uma ferramenta para começar.</div></main>
-<aside id="properties"><div class="label">PROPRIEDADES</div><div id="panel"></div><div id="status" role="status"></div></aside>
-<dialog id="level-dialog"><h2>Abrir level</h2><p>Escolha um arquivo da pasta de levels.</p><select id="level-list" size="10" aria-label="Levels dispon?veis"></select><div><button id="cancel-open">Cancelar</button><button id="confirm-open">Abrir</button></div><p id="list-error" role="status"></p></dialog><script type="module" src="/js/level-editor/main.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor de níveis</title>
+<link rel="stylesheet" href="/editor-app/app.css">
+<!-- O editor monta os objetos com os módulos de mundo do jogo. As quatro trocas abaixo tiram deles o que só existe na partida. -->
+<script type="importmap">{"imports":{
+"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/",
+"/js/render/renderer.js":"/js/level-editor/scene/renderer.js",
+"/js/net/net.js":"/js/level-editor/scene/offline.js",
+"/js/audio/audio.js":"/js/level-editor/scene/offline.js",
+"/js/fx/effects.js":"/js/level-editor/scene/offline.js"
+}}</script>
+</head>
+<body><div id="root"></div><script type="module" src="/editor-app/app.js"></script></body>
+</html>

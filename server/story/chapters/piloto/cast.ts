@@ -1,6 +1,6 @@
 // Personagens, itens de história e textos do piloto. look: ficha do boneco (opções em public/js/characters/avatar.js).
 export const npcs = {
-  lucia: { n: 'Dona Lúcia', voice: 'policia', look: { skin: 3, hair: 'bun', hairC: 4, hat: 'none', top: 'tee', topC: '#e9f1f2', pants: 'jeans', pantsC: '#4f8f95', shoeC: '#f0f0f0', mouth: 'flat' } },
+  lucia: { n: 'Dona Lúcia', voice: 'mulher', look: { skin: 3, hair: 'bun', hairC: 4, hat: 'none', top: 'tee', topC: '#e9f1f2', pants: 'jeans', pantsC: '#4f8f95', shoeC: '#f0f0f0', mouth: 'flat' } },
   davi: { n: 'Davi', voice: 'rebelde', down: true, look: { skin: 2, hair: 'mop', hairC: 0, hat: 'none', top: 'hoodie', topC: '#c8763a', pants: 'jeans', pantsC: '#34507a', shoeC: '#2a2a2a', eyes: 'sleepy', mouth: 'flat' } },
   tiao: { n: 'Tião', voice: 'soldado', look: { skin: 4, hair: 'buzz', hairC: 4, hat: 'cap', hatC: '#c84a3a', top: 'tank', topC: '#d8d0c0', pants: 'cargo', pantsC: '#3a4a6a', shoeC: '#2a2622', mouth: 'teeth' } }
 };

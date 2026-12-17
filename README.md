@@ -28,27 +28,53 @@ E na porta da frente entra e sai. W acelera, S freia e dá ré, A e D viram, Esp
 
 Além dos carros há fusca, kombi, picape, furgão, caminhão-baú e caminhão de carroceria, cada um com peso, velocidade e curva próprios. O que é solto (caixote, tambor, caçamba, cone, lixeira) sai voando com a batida; poste, placa e cerca tombam, e árvore só cai com caminhão.
 
-## Carregar, empurrar e escalar
-- **Carregar**: E pega objeto leve (caixote pequeno, tambor, banco); E de novo põe no chão ou em cima de outro, clique arremessa. Tambor arremessado explode. Com as mãos ocupadas não dá para atirar, correr nem rolar. Tambor e caixote são pesados: até terminar de levantar (cerca de meio segundo), o jogador fica travado no lugar.
+## Carregar, empurrar, saltar e atravessar
+- **Carregar**: E pega objeto leve (caixote pequeno, tambor, banco); E de novo põe no chão ou em cima de outro, clique arremessa. Tambor arremessado explode. Com as mãos ocupadas não dá para atirar, correr nem saltar. Tambor e caixote são pesados: até terminar de levantar (cerca de meio segundo), o jogador fica travado no lugar.
 - **Empurrar**: ande contra um objeto solto (caixotes, móveis, caçamba, cavalete). Quanto mais pesado, mais devagar. Agachado não empurra, para a cobertura ficar no lugar.
-- **Escalar**: Espaço sobe no que está à frente. Acima de 1,95 m (contêiner, sacada, até 3,1 m) é uma escalada: demora, gasta fôlego e pede pernas boas e mãos livres.
+- **Saltar**: Espaço. Parado, pula no lugar; correndo, cobre um vão de uns 4 m. Gasta fôlego. Se uma beirada passar ao alcance das mãos no meio do salto, o personagem se agarra e sobe.
+- **Escalar**: Espaço sobe no que está à frente. Coisa baixa (até 1,15 m) ele sobe com a perna; até 1,7 m apoia as mãos e põe o joelho; mais alto, pula, se pendura e se puxa. Acima de 1,95 m (contêiner, sacada, até 3,1 m) gasta fôlego e pede pernas boas e mãos livres.
+- **Cair**: até 2,8 m não machuca. Daí em diante tira vida e deixa mancando; de 6,5 m ou mais, mata. Água funda amortece qualquer queda.
+- **Tirolesa e corda**: Espaço agarra o cabo e Espaço solta. Inclinado, desce sozinho (para trás freia); reto, anda-se com uma mão depois da outra.
+- **Escada vertical**: Espaço agarra, de baixo ou do alto. Andar contra ela sobe, para longe desce; Shift sobe mais depressa (gasta fôlego) e escorrega na descida. Espaço de novo pula para trás. As mãos ficam ocupadas.
+- **Viga**: em cima de algo estreito e alto o personagem anda devagar, de braços abertos. Só cai de lado quem insiste em andar para o lado.
+- **Nadar**: em água funda. Shift nada depressa e gasta fôlego; Espaço na borda sai da água. No raso, anda-se devagar. Na água não dá para atirar.
 
-O ajuste fica em `CARRY` e `PUSH` (`shared/carry.js`) e em `CLIMB` (`shared/movement.js`).
+O level `travessia` é uma pista com tudo isso; as escadas verticais estão em `escadas`.
+
+O ajuste fica em `CARRY` e `PUSH` (`shared/carry.js`) em `JUMP` e `SWIM` (`shared/movement.js`), em `CLIMB`, `ZIP`, `LADDER` e `BEAM` (`shared/traverse.js`), em `WATER` (`shared/physics.js`) e em `FALL` (`shared/wounds.js`).
+
+## Inventário
+Só se usa o que está **equipado**: arma de fogo atira, arma branca bate, kit médico cura, granada, pedra, garrafa e lata se arremessam. Soco (F) e chute (V) valem sempre.
+
+| | Teclado e mouse | Controle | Toque |
+|---|---|---|---|
+| Menu radial | segurar Q ou o botão direito, apontar e soltar | segurar Y e apontar com o analógico direito | segurar "Equipar" e arrastar |
+| Voltar ao item anterior | toque rápido em Q | toque rápido em Y | toque em "Equipar" |
+| Direto | 1 a 0, roda do mouse, G granada, H arremessáveis, X kit | LB granada, direcional para a direita e para cima | |
+| Mãos vazias (guardar tudo) | Z, ou o último lugar do menu; de novo, volta | menu radial | menu radial |
+| Mochila (ver, equipar, largar) | I | Select | botão "Mochila" |
+| Usar | clique (arremessáveis: segurar para mirar, soltar para jogar) | RT | atirar |
+
+Cabem 4 armas de fogo, 1 arma branca, 3 kits e 6 granadas. Com as 4 armas ocupadas, pegar outra troca pela que está na mão. A pistola não se larga.
+
+**Curativo**: com o kit na mão, o clique começa. Leva 2,8 s, devolve 50 de vida e cura a perna. Dá para andar devagar; correr, saltar, deitar ou trocar de item interrompe, sem gastar o kit.
+
+**Vida que volta sozinha**: ligada por padrão. `AUTO_HEAL=0` no servidor desliga para todas as fases, e `"autoHeal": true` ou `false` no JSON da fase (ou no editor, seção Partida) vale mais que a variável. Ritmo e espera em `HEAL`, limites em `BAG` e `GUNS_MAX` (`shared/bag.js`).
 
 ## Furtividade
-C ou Ctrl agacha; segurar (ou apertar B) deita. Rastejar é lento e silencioso, o corpo passa por baixo de tiros e atrás de muretas baixas, e o inimigo calmo só percebe de perto. Parado chama ainda menos atenção. Depois de descoberto, quem sai de vista e deita é mais difícil de reencontrar. Atirar entrega a posição; correr, rolar ou escalar levanta do chão. O aviso embaixo do personagem mostra oculto, notado (%) ou visto. Armas de um projétil espalham menos deitado.
+C ou Ctrl agacha; segurar (ou apertar B) deita. Rastejar é lento e silencioso, o corpo passa por baixo de tiros e atrás de muretas baixas, e o inimigo calmo só percebe de perto. Parado chama ainda menos atenção. Depois de descoberto, quem sai de vista e deita é mais difícil de reencontrar. Atirar entrega a posição; correr, saltar ou escalar levanta do chão. O aviso embaixo do personagem mostra oculto, notado (%) ou visto. Armas de um projétil espalham menos deitado.
 
 Ajuste: `PRONE` e `CROUCH` (`shared/movement.js`), `senses.prone` e `backProne` (`shared/npcs.js`), `STILL` e `REFIND` (`server/ai/Senses.js`).
 
 - **Luz e mato**: no escuro o inimigo enxerga bem menos, e o mato alto esconde quem entra nele, ainda mais agachado. O aviso embaixo do personagem mostra "No escuro", "No mato" ou "Lanterna acesa".
 - **Lanterna**: T liga e desliga; segurar T acende só enquanto segura. Acesa, entrega você de longe, e o facho no rosto do inimigo chama a atenção dele.
-- **Distração**: H segura e solta para arremessar pedra, garrafa ou lata. O anel mostra até onde o barulho chega, e quem ouve vai olhar.
+- **Distração**: H põe na mão pedra, garrafa ou lata; segurar o clique mira e soltar arremessa. O anel mostra até onde o barulho chega, e quem ouve vai olhar.
 
 Ajuste: `HIDE`, `LAMP` e `THROWS` (`shared/stealth.js`).
 
 ## Corpo a corpo
 - **Golpes**: F emenda três (jab, cruzado e gancho), e o terceiro é o forte. V é o chute: atordoa, empurra e arromba porta.
-- **Faca, taco e cano de ferro**: ficam no chão ou em armários, gavetas e lixeiras. F usa a que você tem, e pegar outra deixa a antiga no lugar. A faca é rápida e silenciosa; taco e cano acertam em arco e derrubam no golpe forte.
+- **Faca, taco e cano de ferro**: ficam no chão ou em armários, gavetas e lixeiras. Equipada, o clique ou F bate com ela, e pegar outra deixa a antiga no lugar. A faca é rápida e silenciosa; taco e cano acertam em arco e derrubam no golpe forte.
 - **Abate**: F ou E perto de um inimigo desprevenido. Os dois ficam presos no gesto, que muda com a arma; se você cair no meio, ele se solta.
 - **Pegar do chão**: E perto do item. O personagem se abaixa e leva junto o que estiver colado. Passar por cima não pega.
 - **Portas**: E abre empurrando com uma mão, sempre para longe de você, e fecha puxando.
@@ -57,6 +83,8 @@ Ajuste: `MELEE`, `KICK`, `GRAB` e `PICK` (`shared/melee.js`). Os gestos ficam em
 
 ## Modelos
 Cada objeto é um FBX com um JSON em `assets-src/`; hoje são placeholders gerados, prontos para trocar. Editor em `/editor.html` (com `npm run dev`). Guia em [docs/ASSETS.md](docs/ASSETS.md).
+
+Mapas são montados no editor de níveis, em `/level-editor.html`: cena em 3D com os objetos do jogo, ímã e grade para encaixar, interior de edificações e teste na hora. A tecla `?` mostra os atalhos. A lógica fica em `public/js/level-editor/` (documento e store sem DOM, cena em `scene/`) e a interface em `editor-ui/` (React, compilada pelo Vite).
 
 ## Deploy (Railway)
 O `Dockerfile` gera a imagem; o servidor usa a variável `PORT`. Healthcheck: `/health`.

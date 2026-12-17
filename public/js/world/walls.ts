@@ -24,7 +24,7 @@ function refresh(k) {
 export function linkWalls(list) {
   const touched = new Set();
   for (const o of list) {
-    if (!LINK.has(o.t) || o.t === 'wall' && o.m === 'solid') continue; const hz = o.w >= o.d, l = (hz ? o.w : o.d) / 2;
+    if (!LINK.has(o.t) || o.tilt || o.t === 'wall' && o.m === 'solid') continue; const hz = o.w >= o.d, l = (hz ? o.w : o.d) / 2;
     for (const s of [-1, 1]) { const x = hz ? o.x + s * l : o.x, z = hz ? o.z : o.z + s * l, key = [x, z, o.y0].map(v => Math.round(v * 10)).join(); let k = nodes.get(key); if (!k) nodes.set(key, k = { x, z, links: [], mesh: null, broken: false }); k.links.push({ o, dir: hz ? (s < 0 ? 'x' : 'X') : s < 0 ? 'z' : 'Z' }); touched.add(k); }
   }
   for (const k of touched) refresh(k); count = S.obsList.length;

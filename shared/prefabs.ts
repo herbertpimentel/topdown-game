@@ -1,6 +1,6 @@
 // Prefabs: objetos reutilizáveis para montar fases (base do futuro editor de fases).
 // Uma fase é só dados: uma lista de [nomeDoPrefab, x, z, opções]. O mesmo prefab serve em qualquer fase.
-// Opções comuns: rot (0..3, giros de 90°), y (altura da base), w/d/h (tamanho), m (material), hp (vida).
+// Opções comuns: rot (0..3, giros de 90°), angle (graus além de rot), tilt ([x, z] em graus, ver tilt.js), y (altura da base), w/d/h (tamanho), m (material), hp (vida).
 // Objetos que abrem com E (carros, móveis, caçamba; ver interactables.js) aceitam também:
 //   loot   o que tem dentro: nome de uma tabela de CONTAINERS (items.js) para todas as partes, { parte: tabela } ou false (vazio)
 //   open   partes que já começam abertas: ['porta_malas', 'porta_fe']
@@ -13,7 +13,8 @@
 // room: { x, z, w, d, h } num composto = ambiente fechado: ganha telhado, que some para quem está dentro (public/js/world/roofs.js).
 import { rng } from './math.js';
 import { objDefaults, segments } from './props.js';
-import { VEHICLES } from './vehicle.js';
+import { VEHICLES, placeCar } from './vehicle.js';
+import { apply, isTilted, tiltHalf, tiltMatrix, tiltProp } from './tilt.js';
 
 const P = {};
 const def = (name, cat, o) => { P[name] = { cat, ...o }; };
@@ -60,6 +61,18 @@ def('stairs', 'Estrutura', { t: 'stairs', w: 1.2, d: 5, h: 3, ax: 'z', dir: -1 }
 def('platform', 'Estrutura', { t: 'plat', w: 4, d: 5, h: 3, y0: 2.7 });
 def('rail', 'Estrutura', { t: 'rail', w: 4, d: .2, h: 1, y0: 0 });
 def('porch', 'Estrutura', { t: 'porch', w: 8, d: 2.5, h: .4 });
+/* ---------- travessia ---------- */
+def('beam', 'Travessia', { t: 'beam', w: 6, d: .35, h: 3, y0: 2.8 });                  // viga: h é onde se pisa
+def('cable_post', 'Travessia', { t: 'post', w: .3, d: .3, h: 5.2 });
+def('zipline', 'Travessia', { t: 'cable', w: 16, d: .2, h: 5.35, y0: 2.6, dir: -1 });   // h: altura da ponta alta; y0: da baixa; dir: de que lado fica a alta (-1 esquerda)
+def('rope', 'Travessia', { t: 'cable', w: 8, d: .2, h: 4.6, y0: 4.6, dir: -1 });       // reto: atravessa pendurado, uma mão depois da outra
+def('water', 'Travessia', { t: 'water', w: 10, d: 8, h: 0, depth: 2.2 });              // depth: com até 1,2 m dá pé
+def('ladder', 'Travessia', { t: 'ladder', w: .6, d: .12, h: 3, ax: 'z', dir: 1 });     // escada vertical: encoste na parede ou na beirada; sobe-se pela frente (+z) até h
+// torre com escada, cabo e mastros: a descida vai para +x
+def('zipline_tower', 'Travessia', {
+  parts: [['platform', 0, 0, { w: 3, d: 3 }], ['stairs', 0, 4, { w: 1.2, d: 5, dir: -1 }], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => ['pillar', x * 1.2, z * 1.2, { w: .4, d: .4, h: 2.7 }]),
+    ['cable_post', -.6, 0, { y: 3, h: 2.55 }], ['cable_post', 15.4, 0, { h: 2.8 }], ['zipline', 7.4, 0]]
+});
 def('cache', 'Itens', { t: 'cache', w: 1, d: .7, h: .7 });
 def('tree', 'Rua', { t: 'tree', w: .7, d: .7, h: 4.5 });
 def('roadblock', 'Rua', { t: 'roadblock', w: 2.2, d: .45, h: 1 });
@@ -139,6 +152,14 @@ def('police_station', 'Construções', {
   ]
 });
 export const PREFABS = P;
+// Objetos de geometria própria podem receber giro livre; compostos, regiões e
+// elementos que dependem de eixos fixos mantêm o comportamento existente.
+export function supportsFreeRotation(name) { const p=P[name]; return !!p && !p.parts && !p.ent && !['door','stairs','bldg','water','ladder'].includes(p.t); }
+// inclinar em X e Z: o que gira livre, menos o cabo (as pontas dele já têm altura própria), e os enfeites que são uma peça só
+const FLAT_DECO = ['road', 'sidewalk', 'pavement', 'tall_grass', 'awning', 'paper', 'bush', 'manhole'];
+export function supportsTilt(name) { const p = P[name]; return !!p && (p.ent === 'deco' ? !FLAT_DECO.includes(name) : supportsFreeRotation(name) && p.t !== 'cable'); }
+// alturas da parte de baixo e do topo em relação à base do objeto (viga: mudando só a altura, a grossura fica)
+export function spanOf(name, o = {}) { const p = P[name]; return [o.y0 ?? (p.t === 'beam' && o.h !== undefined ? Math.max(0, o.h - (p.h - p.y0)) : p.y0 ?? 0), o.h ?? p.h]; }
 // lista para o editor: nome, categoria e se é composto
 export const catalog = () => Object.entries(P).map(([n, p]) => ({ n, cat: p.cat, composite: !!p.parts, ent: p.ent || null }));
 
@@ -154,6 +175,8 @@ export function buildLevel(L, seed = 1, ids = null) {
   let oid = ids ? ids.prop : 1, pid = ids ? ids.pickup : 1;
   const place = (name, x, z, o = {}, T = { x: 0, z: 0, r: 0, y: 0 }) => {
     const p = P[name]; if (!p) throw new Error('prefab desconhecido: ' + name);
+    if (o.angle != null && (!Number.isFinite(o.angle) || (o.angle % 360 !== 0 && !supportsFreeRotation(name)))) throw new Error('Rotação livre não suportada para: ' + name);
+    if (o.tilt != null && (!Array.isArray(o.tilt) || o.tilt.length !== 2 || !o.tilt.every(Number.isFinite) || (isTilted(o.tilt) && !supportsTilt(name)))) throw new Error('Inclinação não suportada para: ' + name);
     const r = ((o.rot || 0) + T.r) & 3, [rx, rz] = rot(x, z, T.r), wx = T.x + rx, wz = T.z + rz, base = (T.y || 0) + (o.y || 0);
     if (p.room) { const q = p.room, [qx, qz] = rot(q.x || 0, q.z || 0, r); W.rooms.push({ x: wx + qx, z: wz + qz, w: r & 1 ? q.d : q.w, d: r & 1 ? q.w : q.d, y: base, h: base + q.h, k: q.k || 'loja' }); }
     if (p.parts) { for (const [n, lx, lz, lo] of p.parts) place(n, lx, lz, lo || {}, { x: wx, z: wz, r, y: base }); return; }
@@ -172,20 +195,26 @@ export function buildLevel(L, seed = 1, ids = null) {
       else if (p.ent === 'key') W.pickups.push({ id: pid++, kind: 'q:' + o.id, x: wx, z: wz });
       else if (p.ent === 'pk') W.pickups.push({ id: pid++, kind: o.k, x: wx, z: wz });
       else if (p.ent === 'fire') W.fires.push({ x: wx, z: wz, s: o.s || .8, free: 1 });
-      else if (p.ent === 'deco') { let [dw, dd] = [o.w, o.d]; if (r & 1) [dw, dd] = [dd, dw]; W.decos.push({ k: p.k, x: wx, z: wz, y: base, w: dw, d: dd, a: (o.ang || 0) - r * Math.PI / 2, t: o.t ?? o.text, c: o.c, s: o.s }); }
+      else if (p.ent === 'deco') { let [dw, dd] = [o.w, o.d]; if (r & 1) [dw, dd] = [dd, dw]; W.decos.push({ k: p.k, x: wx, z: wz, y: base, w: dw, d: dd, a: (o.ang || 0) - r * Math.PI / 2, t: o.t ?? o.text, c: o.c, s: o.s, ...(isTilted(o.tilt) ? { tilt: o.tilt } : {}) }); }
       else if (p.ent === 'room') { const [rw, rd] = r & 1 ? [o.d, o.w] : [o.w, o.d]; W.rooms.push({ x: wx, z: wz, w: rw, d: rd, y: base, h: base + (o.h || 3.2), k: o.k || 'loja' }); }
       else if (p.ent === 'flat') { const [fw, fd] = r & 1 ? [o.d, o.w] : [o.w, o.d]; W.flats.push({ x: wx, z: wz, w: fw, d: fd, c: o.c || '#444' }); }
       return;
     }
     let w = o.w ?? p.w, d = o.d ?? p.d; if (r & 1) [w, d] = [d, w];
-    const h = base + (o.h ?? p.h), y0 = base + (o.y0 ?? p.y0 ?? 0);
+    const pool = p.t === 'water', span = spanOf(name, o), h = pool ? 0 : base + span[1], y0 = pool ? -Math.max(.4, o.depth ?? p.depth) : base + span[0];
     const ex = {};
-    if (p.t === 'stairs') { const ax = o.ax || p.ax, dir = o.dir ?? p.dir, [vx, vz] = rot(ax === 'z' ? 0 : dir, ax === 'z' ? dir : 0, r); ex.ax = Math.abs(vx) > .5 ? 'x' : 'z'; ex.dir = Math.sign(vx + vz); }
+    if (p.t === 'cable') { const dir = o.dir ?? p.dir, [vx, vz] = rot(dir, 0, r); ex.dir = o.angle ? dir : Math.sign(Math.round(vx + vz)); }   // girado livre, o lado vale no eixo do próprio cabo
+    if (p.t === 'stairs' || p.t === 'ladder') { const ax = o.ax || p.ax, dir = o.dir ?? p.dir, [vx, vz] = rot(ax === 'z' ? 0 : dir, ax === 'z' ? dir : 0, r); ex.ax = Math.abs(vx) > .5 ? 'x' : 'z'; ex.dir = Math.sign(vx + vz); }
     if (p.t === 'door') { const lw = o.w ?? p.w, ld = o.d ?? p.d, [vx, vz] = rot(lw >= ld ? 1 : 0, lw >= ld ? 0 : 1, r); ex.open = !!o.open; ex.hinge = (o.hinge ?? p.hinge) * Math.sign(vx + vz); }
     if (p.burnBin) ex.burnBin = 1;
     ex.rot = r; for (const k of ['use', 'loot', 'model', 'flip', 'sid', 'lock', 'label', 'tint']) { const v = o[k] ?? p[k]; if (v !== undefined) ex[k] = v; }
     if (Array.isArray(o.open)) ex.openParts = o.open;
-    const mk = (cx, cz, cw, cd) => { const ob = objDefaults({ id: oid++, x: cx, z: cz, w: cw, d: cd, h, t: p.t, vs: (R0() * 1e9) | 0, y0, ...ex, ...(o.m || p.m ? { m: o.m || p.m } : {}), ...(ex.lock ? { hp: Infinity } : o.hp ?? p.hp ? { hp: o.hp ?? p.hp } : {}) }); W.obs.push(ob); return ob; };
+    const mk = (cx, cz, cw, cd) => { const extra=(o.angle||0)*Math.PI/180, dx=cx-wx, dz=cz-wz, px=wx+dx*Math.cos(extra)-dz*Math.sin(extra), pz=wz+dx*Math.sin(extra)+dz*Math.cos(extra); const ob = objDefaults({ id: oid++, x: px, z: pz, w: cw, d: cd, h, t: p.t, vs: (R0() * 1e9) | 0, y0, ...ex, ...(o.m || p.m ? { m: o.m || p.m } : {}), ...(ex.lock ? { hp: Infinity } : o.hp ?? p.hp ? { hp: o.hp ?? p.hp } : {}) }); if(extra){ob.freeRot=o.angle;ob.baseW=cw;ob.baseD=cd;placeCar(ob,px,pz,-(r*Math.PI/2+extra));}
+      if (isTilted(o.tilt)) {   // os pedaços de uma parede giram juntos, em volta do centro dela
+        const yaw = -(r * Math.PI / 2 + extra), [lx, lz] = rot(dx, dz, (4 - r) & 3), [ux, uy, uz] = apply(tiltMatrix(o.tilt), [lx, 0, lz]), c = Math.cos(yaw), s = Math.sin(yaw), [lw, ld] = r & 1 ? [d, w] : [w, d];
+        Object.assign(ob, { x: wx + ux * c + uz * s, z: wz - ux * s + uz * c, w: cw, d: cd, h, y0, hw: undefined }); ob.freeRot = o.angle || 0; tiltProp(ob, o.tilt, yaw);
+        const low = y0 + tiltHalf(o.tilt, [lw / 2, (h - y0) / 2, ld / 2])[1] + uy - (ob.h - ob.y0) / 2; ob.h += low - ob.y0; ob.y0 = low;
+      } W.obs.push(ob); return ob; };
     const seg = o.seg ?? p.seg;
     if (seg) segments(wx, wz, w, d, seg).forEach(s => mk(...s)); else mk(wx, wz, w, d);
     if (p.lamp) W.lamps.push({ x: wx, z: wz });
@@ -194,6 +223,6 @@ export function buildLevel(L, seed = 1, ids = null) {
   for (const [n, x, z, o] of L.place) place(n, x, z, o || {});
   return {
     seed, level: L.id, obs: W.obs, doors: [], exit: L.exit, pickups: W.pickups, enemies: W.enemies, neutrals: W.neutrals, carpets: W.carpets, points: W.points, encounters: W.encounters,
-    flats: W.flats, decos: W.decos, lamps: W.lamps, rooms: W.rooms, fires: W.fires, zones: L.zones, zoneZ: L.zoneZ, bounds: L.bounds, npcs: W.npcs, spots: W.spots, look: L.look, start: L.start, floor: L.floor, env: L.env, nextObs: oid, nextPk: pid
+    flats: W.flats, decos: W.decos, lamps: W.lamps, rooms: W.rooms, fires: W.fires, zones: L.zones, zoneZ: L.zoneZ, bounds: L.bounds, npcs: W.npcs, spots: W.spots, look: L.look, autoHeal: L.autoHeal, start: L.start, floor: L.floor, env: L.env, nextObs: oid, nextPk: pid
   };
 }

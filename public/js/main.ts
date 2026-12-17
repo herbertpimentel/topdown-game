@@ -26,7 +26,7 @@ import './fx/fxUpdate.js';
 import './input/grenadeArc.js';
 import './ui/aiDebug.js';
 import { gunSfx, dryFire } from './audio/sfx.js';
-import { WD, ORDER, ZONES, stepPlayer, angDiff, isPushing, VAULT_T, muzzleY, muzzleAt, skyLight, isLow, boxDist, groundAt, DRIVE } from '/shared/core.js';
+import { WD, ORDER, isToss, ZONES, stepPlayer, angDiff, isPushing, faceLock, handsFull, vaultKind, muzzleY, muzzleAt, skyLight, isLow, boxDist, groundAt, DRIVE } from '/shared/core.js';
 import { $, R, isTouch } from './core/util.js';
 import { renderer, scene, camera } from './render/renderer.js';
 import { sun, SUN_DIR, spot, head2, lamp, mates, aura, pf, ef, xf } from './render/lights.js';
@@ -37,11 +37,12 @@ import { exitMat } from './render/materials.js';
 import { nameEls } from './world/worldState.js';
 import { loadAssets } from './assets/assets.js';
 import { animChar, fireChar, gunPoint } from './characters/characterView.js';
-import { muzzleFx, ringFx, casingFx } from './fx/effects.js';
+import { muzzleFx, ringFx, casingFx, splashFx, landFx } from './fx/effects.js';
 import { SM, C } from './render/particles.js';
 import { initAudio } from './audio/audio.js';
 import { sock, joined, timeOff, pred, vOff, view } from './net/net.js';
-import { keys, mouse, mode, aimPt, gAim, gTarget, lastMv, joy, touchFire, padSprint, readPad, stance } from './input/input.js';
+import { keys, mouse, mode, aimPt, gAim, gTarget, grenadeCancel, tossStep, wheelCancel, lastMv, joy, touchFire, padSprint, readPad, stance } from './input/input.js';
+import { handId } from './ui/gear.js';
 import { toast, v3, toScreen, hud } from './ui/hud.js';
 import { ray, aimPlane, floorPlane, hit3, ndc, camLook, camKick, worldAnim } from './world/worldAnim.js';
 import { updateFeet, updateVis, applyVis } from './world/visibility.js';
@@ -53,6 +54,7 @@ import { updateStory } from './story/story.js';
 import { driveInput, predictCar, updateCars, beams } from './world/driving.js';
 import { bodies, pushedLocal, updateMovables } from './world/movables.js';
 import { updateKnocked } from './world/knocked.js';
+import { updateWater } from './world/water.js';
 import { aimTrace, aimInput, aimLabel } from './input/aim.js';
 
 function frame(now) {
@@ -72,7 +74,8 @@ function frame(now) {
     if (joy.R) { const m = Math.hypot(joy.R.dx, joy.R.dy); if (m > .15) S.aimAng = Math.atan2(joy.R.dx, joy.R.dy); }
     if (touchFire !== null || S.fireTap) firing = true;
     const px = pred.x + vOff.x, pz = pred.z + vOff.z; let aimAt = null; if (mode !== 'mouse') { S.aimC = null; S.aimH = undefined; S.aimDist = 7; }
-    if (mode === 'mouse') {
+    if (S.wheel && (S.ui || !S.me || S.me[13] || S.drive)) wheelCancel(); if (S.wheel && mode === 'mouse') { S.aimC = null; S.aimH = undefined; }   // menu radial aberto: o cursor é dele, a mira fica onde estava
+    else if (mode === 'mouse') {
       aimPlane.constant = -((pred.y || 0) + 1.2); floorPlane.constant = -(pred.y || 0); ndc.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
       if (ray.ray.intersectPlane(aimPlane, hit3)) { S.aimAng = Math.atan2(hit3.x - px, hit3.z - pz); S.aimDist = Math.hypot(hit3.x - px, hit3.z - pz); }
       if (ray.ray.intersectPlane(floorPlane, hit3)) { aimPt.x = hit3.x; aimPt.z = hit3.z; aimPt.ok = true; }
@@ -80,29 +83,34 @@ function frame(now) {
       aimAt = aimTrace(ray.ray, pred.y || 0); if (aimAt) { const d = Math.hypot(aimAt.x - px, aimAt.z - pz); if (d > .5) { S.aimAng = Math.atan2(aimAt.x - px, aimAt.z - pz); S.aimDist = d; } }
       if (mouse.down) firing = true;
     }
-    if (S.ui) { mv.x = mv.z = 0; firing = false; S.aimAng = S.uiAng ?? S.aimAng; S.rollReq = S.slideReq = false; for (const k in keys) keys[k] = false; mouse.down = false; } else S.uiAng = null;   // painel aberto: parado, de frente para quem fala
+    if (S.ui) { mv.x = mv.z = 0; firing = false; S.aimAng = S.uiAng ?? S.aimAng; S.jumpReq = S.slideReq = false; for (const k in keys) keys[k] = false; mouse.down = false; } else S.uiAng = null;   // painel aberto: parado, de frente para quem fala
     const m = Math.hypot(mv.x, mv.z); if (m > 1) { mv.x /= m; mv.z /= m; } lastMv.x = mv.x; lastMv.z = mv.z;
     const alive = S.me && !S.me[13], car = alive ? S.drive : null;
     if (car) { S.aimAng = car.yaw; S.aimC = S.aimZone = null; firing = false; }   // dirigindo: olha para a frente do carro e não atira
-    if (gAim || pred.busy > 0) firing = false;   // abatendo ou pegando do chão: preso no gesto
+    const locked = handsFull(pred), hand = handId(), gun = !!WD[hand]; if (S.wheel) firing = false; if (locked && gAim) grenadeCancel();
+    if (hand !== S.handWas) { if (firing && !(gun && WD[S.handWas])) S.fireLock = true; S.handWas = hand; }   // a mão mudou com o botão apertado: só vale de novo depois de soltar
+    if (!S.wheel) tossStep(firing && !S.fireLock && isToss(hand) && alive && !car && !(pred.busy > 0)); if (isToss(hand) && !pred.carry) { if (!firing) S.fireLock = false; firing = false; }   // granada, pedra...: segurar mira, soltar lança
+    if (gAim || pred.busy > 0 || locked) firing = false;   // abatendo, pegando do chão, subindo, no cabo, na escada ou nadando: mãos presas
     const trigger = firing; if (pred.carry) S.fireLock = true; else if (!firing) S.fireLock = false; if (S.fireLock) firing = false;   // mãos ocupadas: o clique arremessa (no servidor), e a arma espera soltar o botão
     if (sprint && S.crouch && Math.hypot(mv.x, mv.z) > .3) stance(false);
     if (S.prone && (!S.crouch || car || pred.carry || pred.down)) stance(S.crouch && !car);
     // padrão de twin-stick: o corpo olha para a mira; correndo (sem atirar), vira para onde está indo
     const runFace = sprint && Math.hypot(mv.x, mv.z) > .3 && !firing && !gAim && pred.sta > 0 && !pred.ex && !pred.carry || isPushing(pred) && !firing;   // empurrando, encara o objeto
-    if (pred.busy > 0) S.faceAng = S.charMap.get(S.myChar)?.ang ?? S.faceAng; else if (!(pred.lift > 0)) S.faceAng = runFace ? S.faceAng + Math.max(-rdt * 14, Math.min(rdt * 14, angDiff(Math.atan2(mv.x, mv.z), S.faceAng))) : S.aimAng;
-    const inp = { s: ++S.seq, dt: rdt, ...aimInput(aimAt, S.aimDist), mx: mv.x, mz: mv.z, a: S.faceAng, f: trigger && alive, r: S.rollReq && alive, c: S.crouch && alive, pr: S.prone && alive, sp: !!sprint && alive, sl: S.slideReq && alive, l: S.lamp && alive };
+    const lock = faceLock(pred, S.obsList), turn = (a, v) => S.faceAng + Math.max(-rdt * v, Math.min(rdt * v, angDiff(a, S.faceAng)));   // a parede, o cabo ou o nado mandam no corpo
+    if (lock !== undefined) S.faceAng = lock === null ? S.faceAng : turn(lock, pred.swim ? 7 : 18);
+    else if (pred.busy > 0) S.faceAng = S.charMap.get(S.myChar)?.ang ?? S.faceAng; else if (!(pred.lift > 0)) S.faceAng = runFace ? turn(Math.atan2(mv.x, mv.z), 14) : S.aimAng;
+    const inp = { s: ++S.seq, dt: rdt, ...aimInput(aimAt, S.aimDist), mx: mv.x, mz: mv.z, a: S.faceAng, f: trigger && alive, r: S.jumpReq && alive, c: S.crouch && alive, pr: S.prone && alive, sp: !!sprint && alive, sl: S.slideReq && alive, l: S.lamp && alive };
     if (car) Object.assign(inp, driveInput(mv), { mx: 0, mz: 0, r: false, sl: false, c: false, pr: false, sp: false });
-    S.rollReq = false; S.fireTap = false; S.slideReq = false;
-    if (alive) { if (car) { predictCar(car, inp, rdt); pred.x = car.x; pred.z = car.z; pred.sprint = false; } else { stepPlayer(pred, inp, rdt, S.obsList, bodies()); pushedLocal(pred.pushed); } if (pred.sprint) S.stress += rdt * 5; S.pending.push(inp); if (S.pending.length > 120) S.pending.shift(); }
+    S.jumpReq = false; S.fireTap = false; S.slideReq = false;
+    if (alive) { if (car) { predictCar(car, inp, rdt); pred.x = car.x; pred.z = car.z; pred.sprint = false; } else { stepPlayer(pred, inp, rdt, S.obsList, bodies()); pushedLocal(pred.pushed); if (pred.splash > 1) splashFx(pred.x, pred.z, pred.splash, true); else if (pred.fell > 1) landFx(pred.x, pred.y || 0, pred.z, pred.fell, true); } if (pred.sprint) S.stress += rdt * 5; S.pending.push(inp); if (S.pending.length > 120) S.pending.shift(); }
     sock.emit('in', inp);
     // tiro previsto localmente: efeito imediato, dano decidido pelo servidor
     S.localCd -= rdt;
-    if (alive && S.me) {
+    if (alive && S.me && gun) {
       const w = S.me[9][S.me[8]] || S.me[9][0], wd = WD[ORDER[w[0]]];
       if (firing && !S.wasFiring && w[1] === 0 && S.me[10] < 0) dryFire();
       if (!firing) S.semiLock = false;
-      if (firing && w[1] > 0 && S.me[10] < 0 && !(pred.roll > 0) && !pred.vault && !(wd.semi && S.semiLock)) {
+      if (firing && w[1] > 0 && S.me[10] < 0 && !(wd.semi && S.semiLock)) {
         if (!S.wasFiring) S.localCd = Math.min(S.localCd, 0);
         while (S.localCd <= 0) {
           if (wd.semi) S.semiLock = true;
@@ -123,17 +131,16 @@ function frame(now) {
     const mine = S.charMap.get(S.myChar);
     if (mine && alive) {
       mine.x = pred.x + vOff.x; mine.z = pred.z + vOff.z; mine.ang = S.faceAng; const peek = now - S.lastShot < 500, cov = S.crouch && !peek && S.obsList.some(o => isLow(o, pred.y || 0) && boxDist(o, pred.x, pred.z) < .9);
-      mine.flags = (mine.srvFlags & (8 | 512 | 1024 | 2048 | 4096)) | (car ? 16384 : 0) | (pred.roll > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.roll > 0) ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0) | (isPushing(pred) ? 32768 : 0) | (pred.vault && pred.vault.T > VAULT_T ? 65536 : 0) | (pred.carry ? 131072 : 0) | (pred.prone ? 262144 : 0);
-      mine.y = pred.y || 0; mine.floorY = groundAt(mine.x, mine.z, mine.y, S.obsList); if (firing && !gAim && S.me && S.me[10] < 0) mine.shotT = .35;
-      if (pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
+      mine.flags = (mine.srvFlags & (8 | 65536 | 512 | 1024 | 2048 | 4096)) | (car ? 16384 : 0) | (pred.jump > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.jump > 0) && !locked ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0) | (isPushing(pred) ? 32768 : 0) | (pred.swim ? 1048576 : 0) | (pred.zip ? 2097152 : 0) | (pred.lad ? 8388608 : 0) | (pred.bal ? 4194304 : 0) | (pred.carry ? 131072 : 0) | (pred.prone ? 262144 : 0);
+      const v = pred.vault; mine.vt = v && { k: Math.min(1, v.t / v.T), ex: v.ex + vOff.x, ez: v.ez + vOff.z, y0: v.y0, y1: v.y1, kind: vaultKind(v), air: v.air };
+      mine.y = pred.y || 0; mine.floorY = groundAt(mine.x, mine.z, mine.y, S.obsList); if (firing && gun && S.me[10] < 0) mine.shotT = .35; mine.wind = gAim ? 1 : 0; mine.healK = S.me[40];
     }
     if (mine) { view.x = mine.x; view.z = mine.z; }
     if (mine) mine.flags = mine.flags & ~LIT | (S.lamp && alive && !car ? LIT : 0); updateTorches(1 - skyLight(envState.hour, envState.weather)); updateGrass(rdt, view);
     updateVis(rdt, mine); updateMovables(rdt); updateKnocked(rdt);
     for (const c of S.charMap.values()) animChar(c, dt);
     applyVis(); updateFeet(rdt);
-    if (mine && alive && pred.roll > 0) mine.g.rotation.y = Math.atan2(pred.rdx, pred.rdz);
-    updateFx(dt);
+    updateFx(dt); updateWater(dt);
     const ZZ = S.ZONEZ || ZONES, zi = ZZ.findIndex(Z => view.z <= Z.z0 && view.z > Z.z1); if (zi >= 0 && zi !== S.sector) { S.sector = zi; if (zi > S.maxSector) { S.maxSector = zi; toast(`Setor ${zi + 1} · ${S.ZN[zi] || ZZ[zi].n}`); } }
     // luzes e câmera
     const s = Math.sin(S.aimAng), co = Math.cos(S.aimAng);
@@ -181,7 +188,9 @@ requestAnimationFrame(frame);
 
 /* ---------- entrar ---------- */
 try { $('name').value = localStorage.getItem('gtd-name') || ''; } catch (e) { }
+const editorPreview = new URLSearchParams(location.search).has('editorPreview');
 async function loadLevels() {
+  if (editorPreview) { const select=$('level-choice'); select.replaceChildren(new Option('Teste do editor', 'editor_preview')); select.disabled=true; return; }
   const response = await fetch('/api/levels'); if (!response.ok) throw new Error('N?o foi poss?vel carregar os levels');
   const data = await response.json(), select = $('level-choice'); select.replaceChildren();
   for (const level of [...data.procedural, ...data.files.filter(f => !f.invalid)]) select.add(new Option(level.name, level.id));
@@ -192,12 +201,14 @@ async function loadLevels() {
 }
 const noteTxt = isTouch ? 'Dica: no celular, segure o celular deitado ou em pé, os dois funcionam.' : 'Abra o mesmo link em outra aba ou aparelho para jogar junto.';
 $('go').disabled = true; document.querySelector('.note').textContent = 'Carregando modelos…';
-Promise.all([loadAssets(), loadStoryModels(), loadLevels()]).then(() => { $('go').disabled = false; document.querySelector('.note').textContent = noteTxt; }).catch(e => { console.error(e); document.querySelector('.note').textContent = 'Falha ao carregar modelos: ' + e.message; });
+if (editorPreview) { $('start').style.display = 'none'; $('net').textContent = 'Carregando mapa...'; $('net').style.display = 'block'; }
+Promise.all([loadAssets(), loadStoryModels(), loadLevels()]).then(() => { $('go').disabled = false; document.querySelector('.note').textContent = noteTxt; if (editorPreview) $('go').click(); }).catch(e => { console.error(e); const message = 'Falha ao carregar modelos: ' + e.message; document.querySelector('.note').textContent = message; if (editorPreview) $('net').textContent = message; });
 $('go').onclick = () => {
   S.myName = ($('name').value || '').trim() || 'Jogador ' + (Math.random() * 90 + 10 | 0);
   try { localStorage.setItem('gtd-name', S.myName); } catch (e) { }
-  S.wantLevel = $('level-choice').value; try { localStorage.setItem('gtd-modo', S.wantLevel); } catch (e) { }
+  if (editorPreview) { try { S.editorPreview = JSON.parse(sessionStorage.getItem('level-editor-preview')); if (!S.editorPreview) throw Error('Mapa de teste n?o encontrado.'); } catch (e) { const message='N?o foi poss?vel carregar o teste: '+e.message; document.querySelector('.note').textContent=message; $('net').textContent=message; $('net').style.display='block'; return; } }
+  S.wantLevel = $('level-choice').value; if (!editorPreview) try { localStorage.setItem('gtd-modo', S.wantLevel); } catch (e) { }
   initAudio(); $('start').style.display = 'none'; $('net').textContent = 'Conectando…'; $('net').style.display = 'block';
-  if (sock.connected) sock.emit('join', S.myName, S.wantLevel); else sock.connect();
+  if (sock.connected) sock.emit('join', S.myName, S.wantLevel, S.editorPreview); else sock.connect();
 };
 window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock, renderer, toScreen };

@@ -1,9 +1,9 @@
 // Rede: conexão Socket.IO, snapshots, predição do jogador local e eventos do servidor.
 import { S } from '../core/state.js';
-import { gunSfx, fleshSfx, whizSfx, reloadSfx, equipSfx, meleeSfx, hurtSfx, vestSfx } from '../audio/sfx.js';
+import { gunSfx, fleshSfx, whizSfx, reloadSfx, equipSfx, gearSfx, meleeSfx, hurtSfx, vestSfx, crashSfx, runOverSfx, throwSfx } from '../audio/sfx.js';
 import { io } from '/socket.io/socket.io.esm.min.js';
 import { Vector3 } from 'three';
-import { WD, WIDS, ORDER, stepPlayer, groundAt } from '/shared/core.js';
+import { WD, WIDS, ORDER, HANDS, handSlow, stepPlayer, applyMe, groundAt } from '/shared/core.js';
 import { $, R, PCOLS } from '../core/util.js';
 import { scorchMats } from '../render/textures.js';
 import { pf, ef } from '../render/lights.js';
@@ -18,14 +18,16 @@ import { syncProps, pushedLocal, bodies, bumpFx } from '../world/movables.js';
 import { syncDrive } from '../world/driving.js';
 import { openPart } from '../world/openables.js';
 import { gunPoint, makeChar, setKind, setGun, fireChar, playOnce, killChar, downChar, hitChar, dropHelmet } from '../characters/characterView.js';
+import { overWater } from '../fx/waterBlood.js';
 import { bulletHole, bloodSpray, clearMarks } from '../fx/marks.js';
-import { BODY_ZONES, muzzleY, propType } from '/shared/core.js';
+import { BODY_ZONES, muzzleY, propType, FALL } from '/shared/core.js';
 import { addOccluder } from '../world/occlusion.js';
 import { camKick } from '../world/worldAnim.js';
 import { boltFx } from '../fx/gunFx.js';
+import { bandaged } from '../characters/handheld.js';
 import { strike, takedown, pickUp, useHand, strikeTime } from '../characters/action.js';
-import { sparks, bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup, rockFx } from '../fx/effects.js';
-import { dv, pv, sound } from '../audio/audio.js';
+import { sparks, bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup, rockFx, splashFx, plopFx, landFx } from '../fx/effects.js';
+import { dv, pv } from '../audio/audio.js';
 import { toast } from '../ui/hud.js';
 import { speak, hush } from '../fx/comms.js';
 import { gesture } from '../characters/gestures.js';
@@ -35,10 +37,11 @@ import { unlocked, powerFx } from '../story/gadgets.js';
 /* ---------- rede ---------- */
 const sock = io({ autoConnect: false, transports: ['websocket', 'polling'] });
 let joined = false; S.myName = ''; S.snaps = []; let timeOff = null; S.me = null; S.pending = []; S.seq = 0; let rtt = 0;
-const pred = { x: 0, z: 76, roll: 0, rollCd: 0, rdx: 0, rdz: 1, r: .42 }, vOff = { x: 0, z: 0 }, view = { x: 0, z: 76 };
-sock.on('connect', () => { $('net').style.display = 'none'; if (S.myName) sock.emit('join', S.myName, S.wantLevel); });
+const pred = { x: 0, z: 76, jump: 0, r: .42 }, vOff = { x: 0, z: 0 }, view = { x: 0, z: 76 };
+sock.on('connect', () => { $('net').style.display = 'none'; if (S.myName) sock.emit('join', S.myName, S.wantLevel, S.editorPreview); });
 sock.on('disconnect', () => { $('net').textContent = 'Reconectando…'; $('net').style.display = 'block'; });
 bindStory(sock);
+sock.on('previewError', message => { $('net').textContent = 'Falha ao testar mapa: ' + message; $('net').style.display = 'block'; });
 sock.on('full', () => { $('net').textContent = 'Partida cheia (8 jogadores)'; $('net').style.display = 'block'; });
 sock.on('chunk', d => { if (joined) addChunk(d); });
 sock.on('init', d => {
@@ -68,18 +71,15 @@ sock.on('s', s => {
   for (const e of s.e) handleEvent(e);
   const m = s.me; const prevMe = S.me; S.me = m;
   if (m && prevMe && m[10] >= 0 && prevMe[10] < 0) { const w = m[9][m[8]] || m[9][0]; reloadSfx(ORDER[w[0]], WD[ORDER[w[0]]].rl); }
-  if (m && prevMe && m[8] !== prevMe[8] && m[9][m[8]]) equipSfx(ORDER[m[9][m[8]][0]]);
+  if (m && prevMe && m[39] !== prevMe[39] && !m[13] && !prevMe[13]) { const id = HANDS[m[39]]; if (WD[id]) equipSfx(id); else if (id !== 'fist') gearSfx(); }
   // reconciliação do próprio movimento
   if (m && !m[13]) {
     const ox = pred.x + vOff.x, oz = pred.z + vOff.z;
-    Object.assign(pred, { down: m[25], leg: m[26], x: m[1], z: m[2], roll: m[3], rollCd: m[4], rdx: m[5], rdz: m[6], vx: m[15], vz: m[16], sta: m[17], staD: m[18], ex: m[19], y: m[20], vy: m[21], slideCd: m[24] });
-    const v = m[22]; pred.vault = v ? { t: v[0], x0: v[1], z0: v[2], y0: v[3], x1: v[4], z1: v[5], y1: v[6], T: v[7] } : null;
-    pred.carry = m[28] && S.obsMap.get(m[28]) || null; pred.lift = m[30]; pred.busy = m[34] || 0; pred.push = m[29] ? m[29][0] : 0; pred.pushT = m[29] ? m[29][1] : 0;
-    const sl = m[23]; if (sl) { pred.slide = sl[0]; pred.sdx = sl[1]; pred.sdz = sl[2]; } else pred.slide = 0;
+    applyMe(pred, m, m[28] && S.obsMap.get(m[28]) || null);
     S.pending = S.pending.filter(p => p.s > m[0]);
-    const slow = WD[ORDER[(m[9][m[8]] || [0])[0]]].slow || 1; pred.slow = slow;
+    pred.slow = handSlow(HANDS[m[39]], m[40] >= 0);
     if (!syncDrive(m[27], pred)) { const B = bodies(); for (const p of S.pending) { stepPlayer(pred, p, p.dt, S.obsList, B); pushedLocal(pred.pushed); } }
-    vOff.x = ox - pred.x; vOff.z = oz - pred.z; if (Math.hypot(vOff.x, vOff.z) > 3 || pred.vault) vOff.x = vOff.z = 0;
+    vOff.x = ox - pred.x; vOff.z = oz - pred.z; if (Math.hypot(vOff.x, vOff.z) > 3) vOff.x = vOff.z = 0;
     if (prevMe && (prevMe[13] || !prevMe[27] !== !m[27])) { vOff.x = vOff.z = 0; }
   }
 });
@@ -87,8 +87,8 @@ sock.on('s', s => {
 function crashFx(x, z, v, id) {
   if (v) crashGlass(S.obsMap.get(id), x, z, v);
   const d = dv(x, z), mine = S.drive && S.drive.id === id; if (mine) S.shake = Math.min(1, S.shake + (v ? Math.min(.7, v * .06) : .2));
-  if (!v) { fleshSfx(d, pv(x)); sound([.7, 500, .45], d); return; }
-  sound([Math.min(1.4, .4 + v * .08), 1800, .4], d); sound([Math.min(1, v * .06), 600, .25], d);
+  if (!v) { fleshSfx(d, pv(x)); runOverSfx(d, pv(x)); return; }
+  crashSfx(v, d, pv(x));
   sparks(x, .6, z, R(-1, 1), R(-1, 1), Math.round(6 + v)); puff(x, .5, z, 6, C.dust0, C.dust1, .3, 1.4, .7, .4, 1.6);
 }
 let teamKills = 0;
@@ -107,7 +107,8 @@ function handleEvent(e) {
     // sai da ponta do cano que está na tela (a mesma do clarão, do 'f' logo antes); alvo colado no cano: só o impacto
     const tip = shotTip && Math.hypot(shotTip.x - sx, shotTip.z - sz) < 1.2 ? shotTip : null, mx = tip ? tip.x : sx, mz = tip ? tip.z : sz, sy = tip ? tip.y : my, len = Math.hypot(ex - mx, ez - mz) || 1, far = (ex - mx) * dx + (ez - mz) * dz > 0; S.FY = y; if (far) boltFx(mx, mz, ex, ez, sy, tw, ey);
     // marca e estilhaços no ponto exato do modelo, conforme o material (o chão depende da fase)
-    if (hit && hit !== 1) { const m = hit === 'floor' ? S.FLOOR : hit, dir = new Vector3(dx, (ey - sy) / len, dz).normalize(), h = bulletHole(ex, ey, ez, dir, m, hit === 'floor'), p = h && h.p; S.FY = groundAt(ex, ez, ey, S.obsList); impactFx(h ? h.m : m, p ? p.x : ex, p ? p.z : ez, dx, dz, p ? p.y : ey); S.FY = y; }
+    if (hit === 'floor' && overWater(ex, ez, 0)) plopFx(ex, ez, .1, 9);   // bala na água
+    else if (hit && hit !== 1) { const m = hit === 'floor' ? S.FLOOR : hit, dir = new Vector3(dx, (ey - sy) / len, dz).normalize(), h = bulletHole(ex, ey, ez, dir, m, hit === 'floor'), p = h && h.p; S.FY = groundAt(ex, ez, ey, S.obsList); impactFx(h ? h.m : m, p ? p.x : ex, p ? p.z : ez, dx, dz, p ? p.y : ey); S.FY = y; }
     // bala de outro passando perto de você: zunido
     if (dv(mx, mz) > 3 && S.me && !S.me[13]) { const lx = ex - mx, lz = ez - mz, L2 = lx * lx + lz * lz || 1, k = Math.max(0, Math.min(1, ((view.x - mx) * lx + (view.z - mz) * lz) / L2)), d = Math.hypot(mx + lx * k - view.x, mz + lz * k - view.z); if (d < 1.8 && k > .05 && k < .98) whizSfx(pv(mx + lx * k)); }
     // rastro de fumaça fino que fica pairando um instante no caminho da bala
@@ -157,10 +158,13 @@ function handleEvent(e) {
     if (e[3] === 2) { smashNear(c.x + Math.sin(c.ang), c.z + Math.cos(c.ang), Math.sin(c.ang), Math.cos(c.ang)); S.FY = c.y || 0; puff(c.x + Math.sin(c.ang) * .9, S.FY + 1, c.z + Math.cos(c.ang) * .9, 4, C.dust0, C.dust1, .3, 1, .6, .45, 1); }
   }
   else if (k === 'pu') { const c = S.charMap.get(e[1]); if (c) pickUp(c, e[2], e[3]); }
+  else if (k === 'hl') { const c = S.charMap.get(e[1]); if (c) { bandaged(c); c.pop = .06; label(e[2] > 0 ? '+' + e[2] : 'Curado', c, 0, 0, 1.2, 'heal'); } }   // curativo terminado
   else if (k === 'hd') { const c = S.charMap.get(e[1]); if (c) useHand(c, e[2], e[3], e[4]); }   // mão na porta, gaveta ou tampa
   else if (k === 'dr') openPart(e[1], e[2], !!e[3], !!e[4], e[5]);   // porta, gaveta, tampa: prop, parte, aberta, arrombada
   else if (k === 'cr') crashFx(e[1], e[2], e[3], e[4]);   // carro bateu (velocidade) ou atropelou alguém (0)
   else if (k === 'rk') rockFx(e[1], e[2], e[3], e[4], e[5], e[6]);
+  else if (k === 'sp') splashFx(e[1], e[2], e[3]);   // alguém caiu na água
+  else if (k === 'fl') { const c = S.charMap.get(e[1]); if (c && e[1] !== S.myChar) landFx(c.x, c.y || 0, c.z, e[2]); if (e[1] === S.myChar && e[2] >= FALL.hurt) toast('Queda feia: perna machucada'); }
   else if (k === 'bp') bumpFx(e[1], e[2], e[3], e[4], e[5]);   // objeto solto bateu
   else if (k === 'lk') unlocked(e[1]);
   else if (k === 'sx') powerFx(e[1], e[2]);
@@ -174,7 +178,7 @@ function handleEvent(e) {
   else if (k === 'f-') S.fireMap.delete(e[1]);
   else if (k === 'p+') addPickup(e[1], e[2], e[3], e[4], e[5] || 0, e[6] === undefined ? null : { x: e[6], z: e[7] });
   else if (k === 'p-') { const p = S.pickMap.get(e[1]); if (p) { puff(p.x, p.y + .3, p.z, 3, C.dust0, C.dust1, .2, .8, .5, .35, .6); S.world.remove(p.g); S.pickMap.delete(e[1]); } }
-  else if (k === 'g') { const c = S.charMap.get(e[1]); if (c) { sound([.3, 4000, 2], Math.hypot(c.x - view.x, c.z - view.z)); if (c.actN !== 'heave') playOnce(c, 'interact-right'); } }
+  else if (k === 'g') { const c = S.charMap.get(e[1]); if (c) { throwSfx(dv(c.x, c.z), pv(c.x)); if (c.actN !== 'heave') playOnce(c, 'interact-right'); } }
   else if (k === 'rm') { const c = S.charMap.get(e[1]); if (c) { S.world.remove(c.g); S.world.remove(c.blob); S.charMap.delete(e[1]); } }
   else if (k === 'end') { $('ovt').textContent = e[3]; $('ovs').textContent = e[2]; $('over').style.display = 'flex'; }
   S.FY = 0;

@@ -77,3 +77,80 @@ Fontes CC0 (Freesound), conforme o CREDITS.md original:
 - `wood_break.ogg`: egomassive, CC0, https://freesound.org/people/egomassive/sounds/536777/
 - `rpg_launch.ogg`: LeMudCrab, CC0, https://freesound.org/people/LeMudCrab/sounds/163458/
 (via pacote CC-Sounds, github.com/Fris0uman/CDDA-Soundpacks)
+
+## car/, doors/, ui/, voice/ e parte de world/
+Baixados direto do Freesound (prévia em alta qualidade), licença conferida na página de cada um. Cortados e normalizados; os loops de motor tiveram o tom nivelado e a emenda refeita.
+
+| Fonte | Autor | Licença | Usado em |
+|---|---|---|---|
+| [Wooden door open-close](https://freesound.org/people/Ryding/sounds/125958/) | Ryding | CC0 1.0 | doors/door_close_0, doors/door_open_0 |
+| [Kill Switch (Large Breaker Switch) .WAV](https://freesound.org/people/EchoCinematics/sounds/131599/) | EchoCinematics | CC0 1.0 | world/breaker |
+| [Clank Car Crash Collision](https://freesound.org/people/qubodup/sounds/151624/) | qubodup | CC0 1.0 | car/bump_1 |
+| [Light Hollow Wooden Door Open Close.wav](https://freesound.org/people/SpliceSound/sounds/153558/) | SpliceSound | CC0 1.0 | doors/cabinet_1 |
+| [Kicking/Forcing/Breaking Wooden Door](https://freesound.org/people/qubodup/sounds/160213/) | qubodup | CC0 1.0 | doors/kick_0 |
+| [Cash Register Fake.wav](https://freesound.org/people/CapsLok/sounds/184438/) | CapsLok | CC0 1.0 | doors/register |
+| [Car Crash](https://freesound.org/people/squareal/sounds/237375/) | squareal | CC0 1.0 | car/crash_0 |
+| [Motor Loop 2.wav](https://freesound.org/people/soundjoao/sounds/325810/) | soundjoao | CC0 1.0 | car/diesel_idle |
+| [auto, '74 vw bug, ext, contact mic on hood, idle, revs, accelerate, drive on tarmac road, various speeds.wav](https://freesound.org/people/be_a_hero_not_a_patriot/sounds/331707/) | be_a_hero_not_a_patriot | CC0 1.0 | car/car_drive |
+| [Fast Collision](https://freesound.org/people/qubodup/sounds/332056/) | qubodup | CC0 1.0 | car/bump_2 |
+| [Collision](https://freesound.org/people/qubodup/sounds/332058/) | qubodup | CC0 1.0 | car/bump_0 |
+| [Air Hiss](https://freesound.org/people/Jofae/sounds/367125/) | Jofae | CC0 1.0 | car/tire_hiss |
+| [Chime Notification](https://freesound.org/people/Jofae/sounds/380482/) | Jofae | CC0 1.0 | ui/note |
+| [Human_Male_Crazy Mumbles_1.wav](https://freesound.org/people/SilentStrikeZ/sounds/389642/) | SilentStrikeZ | CC0 1.0 | voice/mid |
+| [Human_Male_Mumble_Short_1.wav](https://freesound.org/people/SilentStrikeZ/sounds/389644/) | SilentStrikeZ | CC0 1.0 | voice/mid |
+| [Electricity](https://freesound.org/people/FlashTrauma/sounds/398274/) | FlashTrauma | CC0 1.0 | world/zap |
+| [sfx_thunder blast.wav](https://freesound.org/people/bajko/sounds/399656/) | bajko | CC0 1.0 | world/thunder_0, world/thunder_2 |
+| [acess denied buzz](https://freesound.org/people/Jacco18/sounds/419023/) | Jacco18 | CC0 1.0 | ui/bad |
+| [Crash.wav](https://freesound.org/people/CogFireStudios/sounds/420356/) | CogFireStudios | CC0 1.0 | car/crash_2 |
+| [Breaking through a wooden door.wav](https://freesound.org/people/ethanchase7744/sounds/441665/) | ethanchase7744 | CC0 1.0 | doors/kick_1 |
+| [Big Water Splash](https://freesound.org/people/qubodup/sounds/442773/) | qubodup | CC0 1.0 | world/splash_0 |
+| [Page Turn](https://freesound.org/people/qubodup/sounds/442857/) | qubodup | CC0 1.0 | ui/paper |
+| [Wooden Thud (Mono)](https://freesound.org/people/Breviceps/sounds/449955/) | Breviceps | CC0 1.0 | world/drop |
+| [file cabinet metal locker hit or close drawer metal impact.wav](https://freesound.org/people/kyles/sounds/452620/) | kyles | CC0 1.0 | doors/metal_0 |
+| [Feet Landing On Ground](https://freesound.org/people/elynch0901/sounds/464489/) | elynch0901 | CC0 1.0 | world/land_1 |
+| [Car_Door_Open_02.wav](https://freesound.org/people/BenDrain/sounds/488056/) | BenDrain | CC0 1.0 | car/door_open_1 |
+| [Car_Door_Open_01.wav](https://freesound.org/people/BenDrain/sounds/488057/) | BenDrain | CC0 1.0 | car/door_open_0 |
+| [cabinet_door_open 01.wav](https://freesound.org/people/ShadowSilhouette/sounds/489719/) | ShadowSilhouette | CC0 1.0 | doors/cabinet_0 |
+| [Small_Flashlight_Click_on_Fast.wav](https://freesound.org/people/Rudmer_Rotteveel/sounds/502506/) | Rudmer_Rotteveel | CC0 1.0 | ui/lamp_on |
+| [BODY FALL - V HVY - DIRT](https://freesound.org/people/leonelmail/sounds/504626/) | leonelmail | CC0 1.0 | car/body_hit |
+| [Soft UI Button Click](https://freesound.org/people/Jummit/sounds/528561/) | Jummit | CC0 1.0 | ui/move |
+| [Small Padlock Opening](https://freesound.org/people/Rudmer_Rotteveel/sounds/536414/) | Rudmer_Rotteveel | CC0 1.0 | world/unlock |
+| [Splash.ogg](https://freesound.org/people/egomassive/sounds/536740/) | egomassive | CC0 1.0 | world/splash_1 |
+| [Indistinct deep male mumble](https://freesound.org/people/dynamique/sounds/536967/) | dynamique | CC0 1.0 | voice/low |
+| [Balloon Pop](https://freesound.org/people/Lukeo135/sounds/563197/) | Lukeo135 | CC0 1.0 | car/tire_pop |
+| [Opening/closing a wooden drawer](https://freesound.org/people/fleurescence/sounds/573154/) | fleurescence | CC0 1.0 | doors/drawer |
+| [Opening/closing a wooden drawer](https://freesound.org/people/fleurescence/sounds/573159/) | fleurescence | CC0 1.0 | doors/drawer |
+| [Opening/closing a wooden drawer](https://freesound.org/people/fleurescence/sounds/573161/) | fleurescence | CC0 1.0 | doors/drawer |
+| [Car Crash (with Glass)](https://freesound.org/people/magnuswaker/sounds/592388/) | magnuswaker | CC0 1.0 | car/crash_1 |
+| [Wooden Door Open and Close](https://freesound.org/people/IENBA/sounds/607911/) | IENBA | CC0 1.0 | doors/door_close_1, doors/door_open_1 |
+| [Opening a steel padlock shackle with key turning noise](https://freesound.org/people/ani_music/sounds/632488/) | ani_music | CC0 1.0 | world/unlock_key |
+| [dumpster garbage bin lid heavy open thud2.flac](https://freesound.org/people/kyles/sounds/637510/) | kyles | CC0 1.0 | doors/metal_1 |
+| [water movements swimming around small splashes random.flac](https://freesound.org/people/kyles/sounds/637957/) | kyles | CC0 1.0 | world/stroke |
+| [Fridge Door Open & Close](https://freesound.org/people/The_Isot_is_Back/sounds/643537/) | The_Isot_is_Back | CC0 1.0 | doors/glass_close, doors/glass_open |
+| [Landing On The Ground [5]](https://freesound.org/people/SoundDesignForYou/sounds/646664/) | SoundDesignForYou | CC0 1.0 | world/land_0 |
+| [T4-19TD-2000-Engine-Loop.wav](https://freesound.org/people/grauxonen/sounds/679693/) | grauxonen | CC0 1.0 | car/diesel_drive |
+| [Short_Thunder_Deep.wav](https://freesound.org/people/SholeColtis/sounds/683420/) | SholeColtis | CC0 1.0 | world/thunder_1 |
+| [Flashlight Switch Click](https://freesound.org/people/Ralph0o7/sounds/690300/) | Ralph0o7 | CC0 1.0 | ui/lamp_off |
+| [Dragging on wood](https://freesound.org/people/Black0032/sounds/721414/) | Black0032 | CC0 1.0 | world/drag |
+| [Car Engine Start](https://freesound.org/people/yfjesse/sounds/734252/) | yfjesse | CC0 1.0 | car/car_idle, car/start |
+| [Walkie-talkie end of transmission](https://freesound.org/people/LukaCafuka/sounds/760245/) | LukaCafuka | CC0 1.0 | ui/radio_end |
+| [Car_Door_Closing_Dull_04](https://freesound.org/people/BlondPanda/sounds/778421/) | BlondPanda | CC0 1.0 | car/door_close_0 |
+| [Objective complete](https://freesound.org/people/Lyubomir_Ikonomov/sounds/787769/) | Lyubomir_Ikonomov | CC0 1.0 | ui/good |
+| [Fly-by whiz SFX (subsonic)](https://freesound.org/people/modusmogulus/sounds/789222/) | modusmogulus | CC0 1.0 | world/whiz |
+| [Female Gibberish](https://freesound.org/people/cloyen/sounds/800349/) | cloyen | CC0 1.0 | voice/fem |
+| [User Interface Elegant Wooden Confirmation Sound](https://freesound.org/people/qubodup/sounds/822568/) | qubodup | CC0 1.0 | ui/ok |
+| [Keypad](https://freesound.org/people/Ultra-Edward/sounds/840450/) | Ultra-Edward | CC0 1.0 | ui/key |
+| [Car Door Close 1](https://freesound.org/people/AardsReal/sounds/842579/) | AardsReal | CC0 1.0 | car/door_close_1 |
+| [Bag Handling.wav](https://freesound.org/people/suspensiondigital/sounds/389701/) | suspensiondigital | CC0 1.0 | world/gear |
+| [metal ladder.wav](https://freesound.org/people/alec_mackay/sounds/463649/) | alec_mackay | CC0 1.0 | world/rung (base do 767343) |
+| [Wrapping cloth](https://freesound.org/people/ChuckleNutsDev/sounds/718668/) | ChuckleNutsDev | CC0 1.0 | world/bandage |
+| [Climbing Metal Ladder hands and feet](https://freesound.org/people/DeqstersLab/sounds/767343/) | DeqstersLab | CC0 1.0 | world/rung |
+| [MetalFences.wav](https://freesound.org/people/sadc0415/sounds/236970/) | sadc0415 | CC0 1.0 | world/hit_chain |
+| [Metal Sheet Hit](https://freesound.org/people/Stereo%20Surgeon/sounds/262516/) | Stereo Surgeon | CC0 1.0 | world/hit_metal_0 |
+| [7_barrel03.wav](https://freesound.org/people/hellska/sounds/328924/) | hellska | CC0 1.0 | world/thud_metal_0 |
+| [Metal Pole Hit](https://freesound.org/people/Ev-Dawg/sounds/336000/) | Ev-Dawg | CC0 1.0 | world/hit_chain_0 |
+| [Steel_Sheet_Banging.wav](https://freesound.org/people/mickyman5000/sounds/340495/) | mickyman5000 | CC0 1.0 | world/hit_sheet, world/thud_metal_2 |
+| [bullet hits the car](https://freesound.org/people/BorekPL/sounds/399550/) | BorekPL | CC0 1.0 | world/hit_sheet |
+| [Hard metal impact](https://freesound.org/people/ronnyver/sounds/488589/) | ronnyver | CC0 1.0 | world/thud_metal_1 |
+| [Hit on metal.wav](https://freesound.org/people/yummy9987/sounds/494928/) | yummy9987 | CC0 1.0 | world/hit_metal |
+| [Metal Plate Hit 6](https://freesound.org/people/loganzsound/sounds/784157/) | loganzsound | CC0 1.0 | world/hit_metal_1 |

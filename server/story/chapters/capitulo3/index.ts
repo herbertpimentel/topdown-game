@@ -4,7 +4,7 @@ export default {
   id: 'capitulo3', n: "A estação de bombeamento", level,
   ending: "O registro aponta para o abrigo da escola e confirma o perigo da água.",
   npcs: {
-    guia: { n: "Marta", voice: 'soldado', look: { skin: 3, hair: 'buzz', top: 'tee', pants: 'jeans' } },
+    guia: { n: "Marta", voice: 'mulher', look: { skin: 3, hair: 'buzz', top: 'tee', pants: 'jeans' } },
     contato: { n: "Rui", voice: 'policia', look: { skin: 2, hair: 'bun', top: 'tee', pants: 'jeans' } }
   },
   items: { registro: { n: "Registro da estação", d: "Bomba sul isolada. Amostra recolhida por Bia para análise no abrigo da escola. Evitar a água da praça.", m: 'bilhete' } },

@@ -43,7 +43,7 @@ A('ManterProntidao', { states: PRONTO, prio: 5, tasks: [['OlharEmVolta', { t: [1
 A('ReagirAoContato', { states: [S.COMBAT], prio: 100, when: ['INIMIGO_NOVO', 'INIMIGO_CONHECIDO', 'INIMIGO_VISIVEL'], unless: ['RECARREGANDO'], tasks: [['Falar', { cat: 'contato', se: 'INIMIGO_VISIVEL' }], ['EsperarReacao']], interrupt: [...URGENTE, 'FERIDO'], cooldown: 8, minT: Infinity });
 A('Engajar', { states: [S.COMBAT], prio: 46, when: ['INIMIGO_CONHECIDO', 'INIMIGO_VISIVEL', 'ARMADO'], unless: ['RECARREGANDO'], slots: ['ataque'], bonus: { ARMA_DE_INVESTIDA: 22, INIMIGO_PERTO: 8, SUPRIMIDO: -14, VIDA_BAIXA: -10, NO_ALTO: 20 }, tasks: [['Engajar', { t: [1.5, 4] }]], interrupt: [...URGENTE, 'RECARREGANDO', 'SUPRIMIDO'], minT: 1.2 });
 A('TomarCobertura', {
-  states: [S.COMBAT], prio: 50, when: ['INIMIGO_CONHECIDO'], unless: ['EM_COBERTURA', 'NO_ALTO'], bonus: { SUPRIMIDO: 18, VIDA_BAIXA: 12, FERIDO: 10, ARMA_DE_INVESTIDA: -20 },
+  states: [S.COMBAT], prio: 50, when: ['INIMIGO_CONHECIDO'], unless: ['EM_COBERTURA', 'NO_ALTO'], bonus: { SUPRIMIDO: 18, VIDA_BAIXA: 12, FERIDO: 10, TIRO_PERTO: 10, ARMA_DE_INVESTIDA: -20 },
   tasks: [['AcharCobertura'], ['Falar', { cat: 'cobertura' }], ['PedirCaminho', { to: 'cobertura' }], ['Andar', { sp: 'run', near: .35, shoot: .1 }], ['Esconder', { t: [.4, 1] }]], interrupt: URGENTE, maxT: 8, minT: 2, retry: 5
 });
 A('AtacarDaCobertura', {

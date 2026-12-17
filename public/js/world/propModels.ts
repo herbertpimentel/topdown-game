@@ -5,14 +5,15 @@
 //   grid   módulos lado a lado (plataforma, degrau)
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { PI, TAU, defOf, defId } from '/shared/core.js';
-import { ringGeo } from '../render/materials.js';
+import { PI, TAU, defOf, defId, cableEnds, cableY, LADDER } from '/shared/core.js';
+import { ringGeo, mat } from '../render/materials.js';
 import { wAdd, cube } from './worldState.js';
 import { put, row, grid, any, yawOf } from './place.js';
 import { attachSockets } from './sockets.js';
 import { buildBlock } from './buildings.js';
 import { setupCar } from './vehicles.js';
 import { movePart } from './openables.js';
+import { buildWater } from './water.js';
 import { has, names, sizeOf, pickTint, partPose, nodeOf } from '../assets/library.js';
 
 const H = PI / 2;
@@ -28,6 +29,8 @@ function closest(dir, o) {
   return names(dir).sort((a, b) => far(a) - far(b))[0];
 }
 
+// peça feita aqui mesmo (travessias não têm FBX): malha própria, descartada junto com a fase
+const own = (geo, m, L, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; q.userData.baked = 1; wAdd(q); L.push(q); return q; };
 const BUILD = {
   wall: (o, L) => line(o.m === 'solid' ? 'estrutura/muro' : 'estrutura/parede', o, L),
   cwall: (o, L) => line('estrutura/concreto', o, L),
@@ -40,6 +43,30 @@ const BUILD = {
   plat: (o, L) => grid('estrutura/plataforma', o.x, o.y0, o.z, o.w, o.h - o.y0, o.d, L),
   porch: (o, L) => grid('estrutura/degrau', o.x, o.y0, o.z, o.w, o.h - o.y0, o.d, L),
   stairs: (o, L) => one('estrutura/escada', o, L, { yaw: o.ax === 'z' ? (o.dir > 0 ? 0 : PI) : o.dir * H }),   // o modelo sobe para +z
+  water: (o, L) => buildWater(o, L),
+  beam(o, L) {   // tábua, ou perfil de aço em I. O que conta é o topo, onde se pisa
+    const hz = o.w >= o.d, len = hz ? o.w : o.d, wd = hz ? o.d : o.w, h = o.h - o.y0, part = (l, a, b, y, c, at = 0) => own(new THREE.BoxGeometry(hz ? l : a, b, hz ? a : l), mat(c), L, o.x + (hz ? at : 0), o.y0 + y, o.z + (hz ? 0 : at));
+    if (o.m === 'wood') { part(len, wd, h, h / 2, '#a8763f'); for (const k of [-1, 1]) part(.08, wd + .02, h + .02, h / 2, '#6f7173', k * (len / 2 - .12)); return; }
+    const t = Math.min(.06, h * .3); part(len, wd, t, h - t / 2, '#c9962e'); part(len, wd * .22, h - t * 2, h / 2, '#8a6420'); part(len, wd, t, t / 2, '#b08226');
+  },
+  post(o, L) {
+    const r = Math.min(o.w, o.d) / 2, h = o.h - o.y0; own(new THREE.CylinderGeometry(r * .62, r * .75, h, 12), mat('#5b5046'), L, o.x, o.y0 + h / 2, o.z); own(new THREE.BoxGeometry(r * 3, .08, r * 3), mat('#6f7173'), L, o.x, o.y0 + .04, o.z);
+    own(new THREE.CylinderGeometry(r * .95, r * .95, .14, 12), mat('#c9962e'), L, o.x, o.h - .28, o.z); own(new THREE.SphereGeometry(r * .7, 12, 8), mat('#6f7173'), L, o.x, o.h, o.z);
+  },
+  cable(o, L) {
+    const E = cableEnds(o), n = Math.max(6, Math.ceil(E.L)), P = []; for (let i = 0; i <= n; i++) { const s = E.L * i / n; P.push(new THREE.Vector3(E.ax + E.dx * s, cableY(E, s), E.az + E.dz * s)); }
+    own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), n * 3, E.ay - E.by > .04 * E.L ? .028 : .038, 6), mat(E.ay - E.by > .04 * E.L ? '#2c2f33' : '#b08a52'), L);   // tirolesa de aço; travessia reta de corda
+    for (const p of [P[0], P[n]]) own(new THREE.SphereGeometry(.08, 10, 8), mat('#6f7173'), L, p.x, p.y, p.z);
+  },
+  ladder(o, L) {   // dois montantes que passam do alto (para as mãos), degraus a cada 30 cm e suportes na parede
+    const s = o.dir < 0 ? -1 : 1, ax = o.ax === 'x', W = (ax ? o.d : o.w) / 2, y0 = o.y0 || 0, H2 = o.h - y0, up = .85, steel = mat('#c9962e'), dark = mat('#5d6268'), at = (a, f) => ax ? [o.x + f * s, o.z + a] : [o.x + a, o.z + f * s];   // a: de lado; f: para a frente
+    const bar = (geo, m, a, y, f) => { const [x, z] = at(a, f), q = own(geo, m, L, x, y, z); if (ax) q.rotation.y = H; return q; };
+    for (const k of [-1, 1]) {
+      bar(new THREE.BoxGeometry(.05, H2 + up, .07), steel, k * W, y0 + (H2 + up) / 2, 0); bar(new THREE.BoxGeometry(.05, .05, .3), steel, k * W, o.h + up, -.13);   // a curva do corrimão, para o lado do piso
+      for (let y = y0 + .5; y < o.h; y += 1.5) bar(new THREE.BoxGeometry(.04, .04, .14), dark, k * W, y, -.08);
+    }
+    const r = new THREE.CylinderGeometry(.02, .02, W * 2, 8).rotateZ(H); for (let y = y0 + LADDER.rung; y < o.h + .01; y += LADDER.rung) bar(r, dark, 0, y, 0);
+  },
   pillar: (o, L) => one('estrutura/pilar', o, L),
   door(o, L) {   // dobradiça no -x do modelo: gira o modelo para ela cair no lado certo, e abre para longe de quem empurra (o.dir: 1 ou -1 no eixo da espessura)
     const hz = o.w > o.d, left = o.hinge < 0, len = hz ? o.w : o.d, yaw = hz ? (left ? 0 : PI) : left ? -H : H, g = one(len > 1.5 ? 'estrutura/porta_2m' : 'estrutura/porta_1m', o, L, { yaw });

@@ -205,6 +205,8 @@ Todos ficam no arquétipo. Os valores abaixo são os do `soldier`.
 
 Chuva, neblina e tempestade reduzem visão e audição (`MURK` e `DAMP` em `Senses.js`). O alcance de cada som é definido por quem o produz (tiro, porta, explosão, passos) no `AwarenessSystem`.
 
+**Bala batendo** (`IMPACT` em `shared/stealth.js`): todo tiro que acerta algo faz um segundo som, no ponto do impacto, com alcance pelo material (metal 13 m, vidro 13 m, madeira 9 m, chão 7 m...). A até 5 m e sem parede no meio, o NPC entende como perigo (`TIRO_PERTO`): sai da calma, fica acuado e procura abrigo, com uma ideia imprecisa de onde veio. Mais longe, é um barulho a investigar. Infectado só é atraído, e bala do próprio lado não assusta.
+
 ## Depuração
 
 A depuração não existe em produção: só funciona com `DEV=1` ou `AI_DEBUG=1` no servidor.

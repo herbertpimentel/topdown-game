@@ -5,7 +5,7 @@ export default {
   ending: "Tião lê o bilhete: Bia estava viva e seguia para a estação.",
   npcs: {
     guia: { n: "Tião", voice: 'soldado', look: { skin: 3, hair: 'buzz', top: 'tee', pants: 'jeans' } },
-    contato: { n: "Marta", voice: 'policia', look: { skin: 2, hair: 'bun', top: 'tee', pants: 'jeans' } }
+    contato: { n: "Marta", voice: 'mulher', look: { skin: 2, hair: 'bun', top: 'tee', pants: 'jeans' } }
   },
   items: { bilhete: { n: "Bilhete de Bia", d: "Pai, a água da praça está contaminada. Vou procurar a estação de bombeamento. Não me siga pela avenida.", m: 'bilhete' } },
   docs: {}, props: { mesa_banca: { gaveta_1: { do: [['give', 'bilhete']] } } }, puzzles: {},

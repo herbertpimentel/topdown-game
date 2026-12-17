@@ -4,8 +4,8 @@ export default {
   id: 'capitulo5', n: "Caminho de volta", level,
   ending: "Com a rota em mãos, o grupo acompanha Bia de volta à clínica.",
   npcs: {
-    guia: { n: "Bia", voice: 'soldado', look: { skin: 3, hair: 'buzz', top: 'tee', pants: 'jeans' } },
-    contato: { n: "Marta", voice: 'policia', look: { skin: 2, hair: 'bun', top: 'tee', pants: 'jeans' } }
+    guia: { n: "Bia", voice: 'mulher', look: { skin: 3, hair: 'buzz', top: 'tee', pants: 'jeans' } },
+    contato: { n: "Marta", voice: 'mulher', look: { skin: 2, hair: 'bun', top: 'tee', pants: 'jeans' } }
   },
   items: { mapa: { n: "Mapa de serviço", d: "Um trajeto pelo pátio de manutenção contorna a avenida e termina perto da Clínica Boa Vista.", m: 'bilhete' } },
   docs: { aviso: { n: 'Recado da manutenção', t: 'O código do escritório é o ano em que a Clínica Boa Vista foi inaugurada. Está na foto da recepção: 1987.' } },

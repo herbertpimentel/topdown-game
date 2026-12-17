@@ -15,7 +15,7 @@ const vu = pace(UP), vc = pace(CR), vp = pace(PR);
 check('rasteja mais devagar que agachado, que é mais devagar que de pé', vp > .5 && vp < vc * .75 && vc < vu * .75, `${vu.toFixed(1)} / ${vc.toFixed(1)} / ${vp.toFixed(1)} m/s`);
 clear(); step(PR, 3); check('deitar também conta como agachado', c.prone && c.crouch); step(CR, 1); check('volta a agachar', !c.prone && c.crouch);
 step({ pr: true }, 1); check('deitar sem agachar não vale', !c.prone);
-clear(); step(PR, 3); step({ ...PR, r: true, mx: 1 }, 2); check('rolar levanta do chão', !c.prone && c.roll > 0);
+clear(); step(PR, 3); step({ ...PR, r: true, mx: 1 }, 2); check('deitado não salta', c.prone && !(c.jump > 0)); clear(); step({ r: true, mx: 1 }, 2); check('de pé, salta', c.jump > 0 && c.y > 0);
 clear(); c.down = true; step(PR, 2); check('ferido no chão não é deitado', !c.prone); c.down = false;
 
 /* ---------- corpo e balas ---------- */

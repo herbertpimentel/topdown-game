@@ -1,7 +1,8 @@
 // Carregar, arremessar, empurrar e escalar: regras, consequências e a predição do cliente.
 import { World } from '../server/World.js';
 import { makeGame, buildObs0, check, done } from './helpers.mjs';
-import { findVault, climbReach, stepPlayer, VAULT_T } from '../shared/movement.js';
+import { stepPlayer } from '../shared/movement.js';
+import { findVault, climbReach, VAULT_T } from '../shared/traverse.js';
 import { canCarry, canPush, findCarry, pushSpeed, blocker } from '../shared/carry.js';
 const PI = Math.PI;
 
@@ -19,7 +20,7 @@ const BARREL = ['barrel', 0, 1, .68, .68, 1], BOX = ['crate', 0, 1.2, 1.3, 1.3, 
   const T = arena(BOX), [o] = T.o; check('caixote pequeno dá para carregar, o grande só empurrar', canCarry(o) && !canCarry(arena(BIG).o[0]) && canPush(arena(BIG).o[0]));
   check('peça do roteiro não sai do lugar', !canPush({ ...o, sid: 'x' }) && !canPush({ ...o, fixed: 1 }));
   T.e(1); check('E pega', T.c.carry === o && o.held === T.c.id); T.s({ mz: 1, sp: true, r: true }, 30);
-  check('anda mais devagar, sem correr nem rolar', T.c.z > 1.8 && T.c.z < 3.5 && !T.c.sprint && !(T.c.roll > 0), T.c.z.toFixed(2)); check('o objeto vai junto', Math.abs(o.z - T.c.z - 1.1) < .05 && o.y0 > .5);
+  check('anda mais devagar, sem correr nem saltar', T.c.z > 1.8 && T.c.z < 3.5 && !T.c.sprint && !(T.c.jump > 0), T.c.z.toFixed(2)); check('o objeto vai junto', Math.abs(o.z - T.c.z - 1.1) < .05 && o.y0 > .5);
   T.g.action(T.p, { k: 'gr', x: 0, z: 5 }); T.g.action(T.p, { k: 'ml' }); check('mãos ocupadas: sem granada nem soco', !T.W.grenades.length && T.p.melCd <= 0);
   T.e(); T.s({}, 3); check('E solta no chão', !T.c.carry && o.held === 0 && o.y0 === 0 && !T.W.loose.size && !blocker(o, o.x, o.z, 0, T.W.obs)); check('solto, volta a bloquear', T.s({ mz: 1, c: true }, 40) || Math.abs(o.z - .65 - T.c.z - .42) < .02);
 }

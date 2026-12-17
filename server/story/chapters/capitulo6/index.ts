@@ -4,8 +4,8 @@ export default {
   id: 'capitulo6', n: "A porta aberta", level,
   ending: "Tião reencontra Bia. Na clínica, Lúcia guarda a amostra: ainda há perguntas sobre a água.",
   npcs: {
-    guia: { n: "Bia", voice: 'soldado', look: { skin: 3, hair: 'buzz', top: 'tee', pants: 'jeans' } },
-    contato: { n: "Dona Lúcia", voice: 'policia', look: { skin: 2, hair: 'bun', top: 'tee', pants: 'jeans' } },
+    guia: { n: "Bia", voice: 'mulher', look: { skin: 3, hair: 'buzz', top: 'tee', pants: 'jeans' } },
+    contato: { n: "Dona Lúcia", voice: 'mulher', look: { skin: 2, hair: 'bun', top: 'tee', pants: 'jeans' } },
     tiao: { n: 'Tião', voice: 'soldado', look: { skin: 4, hair: 'buzz', hat: 'cap', top: 'tank', pants: 'cargo' } }
   },
   items: { amostra: { n: "Amostra de água", d: "O frasco recolhido na estação, trazido por Bia para a clínica.", m: 'remedio' } },

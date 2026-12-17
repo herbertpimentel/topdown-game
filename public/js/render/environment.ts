@@ -5,7 +5,7 @@ import { R, isTouch } from '../core/util.js';
 import { renderer, scene } from './renderer.js';
 import { sun, SUN_DIR, spot, head2, lamp, mates } from './lights.js';
 import { SM, C } from './particles.js';
-import { sound } from '../audio/audio.js';
+import { thunderSfx } from '../audio/sfx.js';
 
 /* ---------- ambiente: hora do dia e clima ---------- */
 // Presets por hora; entre eles tudo é interpolado, então dá para girar o relógio ou mudar o clima em tempo real.
@@ -51,7 +51,7 @@ function updateEnv(dt, cx, cz) {
   for (const key of ['hemi', 'sunI', 'fogN', 'fogF', 'exp', 'torch', 'rain']) envCur[key] += ((T[key] || 0) - (envCur[key] || 0)) * k;
   envCur.dir.lerp(T.dir, k).normalize();
   // relâmpago na tempestade
-  if (T.lightning) { boltT -= dt; if (boltT <= 0) { boltT = R(4, 11); flashT = .35; setTimeout(() => sound([.9, 300, .35], 30), R(300, 1400)); } }
+  if (T.lightning) { boltT -= dt; if (boltT <= 0) { boltT = R(4, 11); flashT = .35; setTimeout(thunderSfx, R(300, 1400)); } }
   flashT = Math.max(0, flashT - dt); const fl2 = flashT > 0 ? (Math.sin(flashT * 60) > 0 ? 2.5 : .8) * (flashT / .35) : 0;
   hemi.color.copy(envCur.sky); hemi.groundColor.copy(envCur.gnd); hemi.intensity = envCur.hemi + fl2;
   sun.color.copy(envCur.sun); sun.intensity = envCur.sunI; SUN_DIR.copy(envCur.dir);

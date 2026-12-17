@@ -5,7 +5,7 @@ import * as THREE from 'three';
 /* ---------- tranco do tiro: molas amortecidas por região ---------- */
 // cada mola: valor e velocidade. O tiro dá um impulso; a mola volta sozinha (os músculos segurando o corpo).
 const K = 170, DAMP = 13;
-function spring(o, k, dt) { o.v += (-K * o.x - DAMP * o.v) * dt; o.x += o.v * dt; }
+function spring(o, k, dt) { const n = Math.ceil(dt * 60) || 1, h = dt / n; for (let i = 0; i < n; i++) { o.v += (-K * o.x - DAMP * o.v) * h; o.x += o.v * h; } }   // em pedaços: com poucos quadros por segundo a mola disparava
 const blank = () => ({ pitch: { x: 0, v: 0 }, roll: { x: 0, v: 0 }, yaw: { x: 0, v: 0 }, head: { x: 0, v: 0 }, dip: { x: 0, v: 0 }, leg: { x: 0, v: 0 }, legI: 0 });
 
 // zone: 'head' | 'chest' | 'belly' | 'legs' | null (explosão, golpe); lx/lz: direção do tiro no espaço do personagem

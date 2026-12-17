@@ -25,7 +25,7 @@ export class Nav {
     const g = this.g; g.fill(3);   // 0 livre, 1 parede, 2 porta fechada, 3 fora do mapa
     const i0 = PAD / CELL, i1 = nx - PAD / CELL, j0 = PAD / CELL, j1 = nz - PAD / CELL; for (let j = j0; j < j1; j++) g.fill(0, j * nx + i0, j * nx + i1);
     for (const o of this.W.obs) {
-      if (!blocksAt(o, 0)) continue; const v = o.t === 'door' ? 2 : 1;
+      if (!blocksAt(o, 0) && o.t !== 'water') continue; const v = o.t === 'door' ? 2 : 1;
       const a = Math.max(0, Math.ceil((o.x - o.w / 2 - R - this.x0) / CELL - .5)), b = Math.min(nx - 1, Math.floor((o.x + o.w / 2 + R - this.x0) / CELL - .5));
       const c = Math.max(0, Math.ceil((o.z - o.d / 2 - R - this.z0) / CELL - .5)), d = Math.min(nz - 1, Math.floor((o.z + o.d / 2 + R - this.z0) / CELL - .5));
       for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { if (o.yaw !== undefined && boxDist(o, this.x0 + (i + .5) * CELL, this.z0 + (j + .5) * CELL) > R) continue; const k = i + j * nx; if (g[k] !== 1) g[k] = v; }

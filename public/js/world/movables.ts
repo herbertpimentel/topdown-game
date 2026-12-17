@@ -6,10 +6,11 @@ import { PI, angDiff, setBase, turnProp, holdSpot, carryW, liftTime, clamp } fro
 import { holdY } from '../characters/load.js';
 import { R } from '../core/util.js';
 import { C } from '../render/particles.js';
-import { puff } from '../fx/effects.js';
+import { overWater } from '../fx/waterBlood.js';
+import { puff, plopFx } from '../fx/effects.js';
 import { marksOn } from '../fx/marks.js';
-import { impactSfx } from '../audio/sfx.js';
-import { dv, pv, sound } from '../audio/audio.js';
+import { thudSfx, dragSfx, dropSfx } from '../audio/sfx.js';
+import { dv, pv } from '../audio/audio.js';
 import { roomOf } from './roofs.js';
 
 const movers = new Set(), H = PI / 2;
@@ -69,11 +70,11 @@ export function updateMovables(dt) {
     // a caixa da oclusão e o ambiente a que o objeto pertence acompanham
     if (o.occ) { const b = o.boxAt, d = new THREE.Vector3(v.x - b.x, v.y - b.y, v.z - b.z); if (d.lengthSq() > 1e-6) { for (const q of o.occ) { q.box.translate(d); if (q.room) q.room = roomOf(o) || null; } o.boxAt = { x: v.x, y: v.y, z: v.z }; } }
     // arrastando no chão: raspa e levanta poeira
-    if (!o.held && !o.ease && mv > .004 && (o.scrape = (o.scrape || 0) + mv) > .32) { o.scrape = 0; sound([.28, R(260, 420), .35], dv(v.x, v.z)); puff(v.x + R(-.5, .5) * o.w, v.y + .08, v.z + R(-.5, .5) * o.d, 1, C.dust0, C.dust1, .2, .8, .6, .3, .4); }
+    if (!o.held && !o.ease && mv > .004 && (o.scrape = (o.scrape || 0) + mv) > .32) { o.scrape = 0; dragSfx(dv(v.x, v.z), pv(v.x)); puff(v.x + R(-.5, .5) * o.w, v.y + .08, v.z + R(-.5, .5) * o.d, 1, C.dust0, C.dust1, .2, .8, .6, .3, .4); }
   }
   for (const q of S.fireMap.values()) { const o = q.o && S.obsMap.get(q.o); if (o && o.rig) { q.x = o.vis.x; q.z = o.vis.z; } }   // o fogo anda com o objeto
 }
 // bateu no chão ou em alguma coisa
 export function bumpFx(id, x, z, v, y) {
-  const o = S.obsMap.get(id), d = dv(x, z); impactSfx(o ? o.m : 'wood', d, pv(x)); sound([Math.min(1, v * .08), 420, .4], d); if (v > 3) puff(x, y + .1, z, 4, C.dust0, C.dust1, .3, 1.2, .8, .4, 1.2);
+  const o = S.obsMap.get(id), d = dv(x, z); if (overWater(x, z, y, o)) return plopFx(x, z, o ? Math.max(o.w, o.d) / 2 : .4, v); thudSfx(o ? o.m : 'wood', d, pv(x)); dropSfx(v, d, pv(x)); if (v > 3) puff(x, y + .1, z, 4, C.dust0, C.dust1, .3, 1.2, .8, .4, 1.2);
 }

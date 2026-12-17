@@ -23,22 +23,15 @@
     "z1": 32
   },
   "start": {
-    "x": 0,
-    "z": 24
+    "x": 11.321,
+    "z": 24.911,
+    "y": -0.25
   },
   "exit": {
     "x": 0,
     "z": -1000000
   },
   "place": [
-    [
-      "fence",
-      0,
-      30,
-      {
-        "w": 48
-      }
-    ],
     [
       "building",
       -21,
@@ -50,7 +43,7 @@
     ],
     [
       "building",
-      -16.6,
+      -17,
       -13,
       {
         "w": 14.8,
@@ -86,8 +79,8 @@
     ],
     [
       "building",
-      21,
-      21.5,
+      21.088159123091486,
+      21.82368175381703,
       {
         "w": 6,
         "d": 17
@@ -640,7 +633,7 @@
     ],
     [
       "car",
-      -4,
+      -3,
       10,
       {
         "rot": 1
@@ -648,8 +641,13 @@
     ],
     [
       "wreck_cold",
-      5,
-      18
+      4.132,
+      18,
+      {
+        "rot": 1,
+        "angle": 74,
+        "d": 4
+      }
     ],
     [
       "car",
@@ -702,7 +700,7 @@
     [
       "hydrant",
       7,
-      3
+      4
     ],
     [
       "manhole",
@@ -792,16 +790,6 @@
     ],
     [
       "spot",
-      13,
-      17,
-      {
-        "id": "frente_oficina",
-        "w": 12,
-        "d": 7
-      }
-    ],
-    [
-      "spot",
       4.8,
       -17,
       {
@@ -811,24 +799,300 @@
       }
     ],
     [
-      "spot",
-      0,
-      22,
+      "police",
+      3.504,
+      11.933,
       {
-        "id": "rua",
-        "w": 24,
-        "d": 8
+        "ang": -0.907571
       }
     ],
     [
-      "spot",
+      "fence",
+      -16,
+      29.965
+    ],
+    [
+      "fence",
+      -12,
+      29.965,
+      {}
+    ],
+    [
+      "fence",
+      -8,
+      29.965,
+      {}
+    ],
+    [
+      "fence",
+      -4,
+      29.965,
+      {}
+    ],
+    [
+      "fence",
       0,
-      15,
-      {
-        "id": "arredores",
-        "w": 48,
-        "d": 32
-      }
+      29.965,
+      {}
+    ],
+    [
+      "fence",
+      4,
+      29.965,
+      {}
+    ],
+    [
+      "fence",
+      8,
+      29.965,
+      {}
+    ],
+    [
+      "fence",
+      12,
+      29.965,
+      {}
+    ],
+    [
+      "fence",
+      16,
+      29.965,
+      {}
     ]
-  ]
+  ],
+  "editor": {
+    "version": 2,
+    "baseCount": 97,
+    "buildings": [],
+    "layers": [
+      {
+        "id": "c42773a4-647d-4523-8fc0-32fba385c5fb",
+        "name": "Camada 2",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "default",
+        "name": "LABELS",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "b3b1201d-7150-43e1-97b0-d1f5c7531ef0",
+        "name": "areas",
+        "visible": true,
+        "locked": false
+      }
+    ],
+    "activeLayer": "default",
+    "baseLayers": [
+      "b3b1201d-7150-43e1-97b0-d1f5c7531ef0",
+      "b3b1201d-7150-43e1-97b0-d1f5c7531ef0",
+      "b3b1201d-7150-43e1-97b0-d1f5c7531ef0",
+      "b3b1201d-7150-43e1-97b0-d1f5c7531ef0",
+      "b3b1201d-7150-43e1-97b0-d1f5c7531ef0",
+      "b3b1201d-7150-43e1-97b0-d1f5c7531ef0",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default"
+    ],
+    "baseRepeats": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        "offsetX": 4,
+        "offsetY": 2.3,
+        "offsetZ": 0.4,
+        "countX": 9,
+        "countY": 1,
+        "countZ": 1
+      }
+    ],
+    "markerLayers": {
+      "start": "c42773a4-647d-4523-8fc0-32fba385c5fb",
+      "exit": "default"
+    }
+  }
 }

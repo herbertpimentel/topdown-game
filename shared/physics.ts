@@ -19,14 +19,26 @@ export function topAt(o, x, z) {
   const k = o.ax === 'z' ? (o.dir > 0 ? (z - (o.z - o.d / 2)) / o.d : ((o.z + o.d / 2) - z) / o.d) : (o.dir > 0 ? (x - (o.x - o.w / 2)) / o.w : ((o.x + o.w / 2) - x) / o.w);
   return Math.max(0, Math.min(1, k)) * o.h;
 }
+// água: superfície um pouco abaixo do chão. float: quanto o corpo afunda nadando (a cabeça fica de fora); deep: a partir
+// daqui não dá pé. low: quem está ferido ou deitado boia
+export const WATER = { level: -.15, float: 1.2, low: .25, deep: 1.1, drag: .6 };
+export const waterAt = (x, z, obs) => obs.find(o => o.t === 'water' && inBox(o, x, z)) || null;
+export const isDeep = o => !!o && WATER.level - o.y0 > WATER.deep;
+// 0 no seco; dentro da água (sem nada embaixo dos pés) devolve o fundo, que é negativo
 export function groundAt(x, z, y, obs, m = .12) {
-  let g = 0;
+  let g = 0, wet = 0;
   for (const o of obs) {
-    if (o.open || o.dead || o.held || o.t === 'door') continue;
+    if (o.open || o.dead || o.held || o.t === 'door' || PROPS[o.t]?.ghost) continue;
+    if (o.t === 'water') { if (inBox(o, x, z)) wet = o.y0; continue; }
     if (!inBox(o, x, z, m)) continue;
     const t = topAt(o, x, z); if (t <= y + STEP && t > g) g = t;
   }
-  return g;
+  return g || wet;
+}
+// o ponto (x, z) na altura y: 0 no seco (ou em cima de algo que cobre a água), 1 na superfície, 2 submerso
+export function wetAt(x, z, y, obs) {
+  if (y > 1 || !waterAt(x, z, obs) || groundAt(x, z, y, obs, 0) >= 0) return 0;
+  return y < WATER.level - .3 ? 2 : 1;
 }
 // empurra um círculo (personagem) para fora dos props
 export function collide(p, r, obs) {
@@ -46,16 +58,41 @@ export function collide(p, r, obs) {
     }
   }
 }
-// gravidade e degraus: sobe o que cabe no passo, cai do que não tem chão embaixo
+// borda da água: abaixo do nível do chão não se atravessa o barranco. Devolve true se segurou
+export function bank(c, r, obs) {
+  const y = c.y || 0; if (y > -.1) return false;
+  let w = null, bd = Infinity; const W = obs.filter(o => o.t === 'water'), wet = (x, z) => W.some(o => inBox(o, x, z));
+  for (const o of W) { const d = boxDist(o, c.x, c.z); if (d < bd) { bd = d; w = o; } } if (!w) return false;
+  // a folga cresce com a profundidade: quem cai rente à borda é afastado aos poucos, sem salto
+  r *= Math.min(1, (-y - .1) / .7); const x0 = w.x - w.w / 2, x1 = w.x + w.w / 2, z0 = w.z - w.d / 2, z1 = w.z + w.d / 2, ox = c.x, oz = c.z, cx = Math.max(x0 + .01, Math.min(x1 - .01, ox)), cz = Math.max(z0 + .01, Math.min(z1 - .01, oz));
+  if (ox < x0 + r && !wet(x0 - .05, cz)) c.x = x0 + r; else if (ox > x1 - r && !wet(x1 + .05, cz)) c.x = x1 - r;
+  if (oz < z0 + r && !wet(cx, z0 - .05)) c.z = z0 + r; else if (oz > z1 - r && !wet(cx, z1 + .05)) c.z = z1 - r;
+  return c.x !== ox || c.z !== oz;
+}
+// gravidade e degraus: sobe o que cabe no passo, cai do que não tem chão embaixo. Deixa no personagem:
+//   gy    altura do último chão em que pisou       fell   ao pousar, quantos metros caiu (quem chama zera)
+//   swim  boiando em água funda                   wade   com água pela cintura ou menos, com os pés no fundo
 export function vstep(c, dt, obs) {
-  const y = c.y || 0, g = groundAt(c.x, c.z, y, obs);
-  if (y > g + .02) { c.vy = (c.vy || 0) - G * dt; c.y = y + c.vy * dt; if (c.y <= g) { c.land = -c.vy; c.y = g; c.vy = 0; } }
-  else { c.y = g; c.vy = 0; }
+  const y = c.y || 0, g = groundAt(c.x, c.z, y, obs), deep = g < WATER.level - WATER.deep; c.swim = c.wade = false;
+  if (c.gy === undefined) c.gy = y;
+  if (deep && !c.dead) {
+    const f = WATER.level - (low(c) ? WATER.low : WATER.float), up = Math.max(-1.1, f);
+    if (y <= f + .02 || c.vy < 0 && y + c.vy * dt <= f) {   // empuxo: afunda com o embalo da queda e volta à tona balançando
+      if (c.gy > -.5) c.splash = Math.max(0, -(c.vy || 0)); c.gy = f;
+      c.vy = (c.vy || 0) + ((f - y) * 26 - c.vy * 6) * dt; c.y = Math.max(g + .1, y + c.vy * dt); if (Math.abs(c.vy) < .02 && Math.abs(f - c.y) < .01) { c.y = f; c.vy = 0; }
+      c.swim = !low(c) && c.y < up + .6; return;
+    }
+  }
+  if (y > g + .02) { c.vy = (c.vy || 0) - G * dt; c.y = y + c.vy * dt; if (c.y <= g) { c.fell = Math.max(0, c.gy - g); c.y = g; c.vy = 0; c.gy = g; } }
+  else { if (c.vy < -1) c.fell = Math.max(0, c.gy - g); c.y = g; c.vy = 0; c.gy = g; }   // o passo anterior parou a menos de 2 cm do chão: também é pouso
+  c.wade = g < -.2 && c.y < g + .05;
 }
 // movimento simples (NPCs): direção normalizada x velocidade, com colisão e gravidade
 export function move(c, mx, mz, sp, dt, obs) {
   const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
-  c.x += mx * sp * dt; c.z += mz * sp * dt; collide(c, c.r || .42, obs); vstep(c, dt, obs);
+  c.x += mx * sp * dt; c.z += mz * sp * dt; collide(c, c.r || .42, obs);
+  const x = c.x, z = c.z; if (bank(c, c.r || .42, obs) && m > .1) { c.x = x + mx * .5; c.z = z + mz * .5; c.y = 0; c.vy = 0; }   // NPC que caiu na água sobe sozinho quando chega à borda
+  vstep(c, dt, obs);
 }
 // linha de visão na altura dos olhos
 export function los(ax, az, bx, bz, obs, ay = 0, by = ay, eye = 1.3, eyeB = eye) {
@@ -83,7 +120,7 @@ export function slabCross(o, t0, t1, h0, m) {
 /* ---------- cobertura e linha de tiro ---------- */
 // Prop baixo: quem está de pé atira e é atingido por cima dele; agachado atrás, fica protegido.
 export const isLow = (o, y = 0) => canVault(o) && o.h - y <= 1.7 && o.h > y && (o.y0 || 0) <= y + .1;
-export const covered = c => !!c.crouch && !(c.peek > 0) && !(c.roll > 0);
+export const covered = c => !!c.crouch && !(c.peek > 0) && !(c.jump > 0);
 // a bala sai do peito de A e vai até o peito de B; o prop só bloqueia se a bala cruza a altura dele.
 // As facilidades de abrigo baixo não valem para quem atira rente ao chão ou mira no próprio prop (fromLow)
 // nem para tiro mirado abaixo da cintura (atLow): aí vale a geometria.

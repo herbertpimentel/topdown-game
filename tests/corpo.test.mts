@@ -5,7 +5,7 @@ import { stepPlayer } from '../shared/movement.js';
 
 const { g, p, step } = makeGame('galpao'), c = p.char, W = g.world, A = g.ai; let log = []; g.director.t = 1e9;
 const em = W.emit.bind(W); W.emit = (...e) => { log.push(e); em(...e); };
-const clear = (mel = 'fist') => { W.chars.splice(0, W.chars.length, c); W.obs.length = 0; W.pickups.clear(); A.reset(1); log = []; Object.assign(c, { x: 0, z: 0, y: 0, vx: 0, vz: 0, hp: 100, dead: false, down: false, busy: 0, ang: 0, mel, crouch: false }); p.melCd = 0; p.comboT = -9; };
+const clear = (mel = 'fist') => { W.chars.splice(0, W.chars.length, c); W.obs.length = 0; W.pickups.clear(); A.reset(1); log = []; Object.assign(c, { x: 0, z: 0, y: 0, vx: 0, vz: 0, hp: 100, dead: false, down: false, busy: 0, ang: 0, mel, crouch: false }); p.inventory.hand = mel; p.melCd = 0; p.comboT = -9; };
 const of = k => log.filter(e => e[0] === k), foe = (z = 1.2, hp = 1000) => { const e = A.spawn('militia', { x: 0, z, ang: 0, hp, w: 'rifle' }); return e; }, still = e => { e.ai.idle = false; e.ai.stun = 99; };
 const hit = (kick = false) => { p.melCd = 0; g.combat.melee(p, kick); };
 

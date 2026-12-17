@@ -23,8 +23,8 @@ export function refreshLevels() {
 refreshLevels();
 
 export class World {
-  constructor(levelName, seed = Math.random() * 1e9 | 0) {
-    const L = this.level = LEVELS[levelName](seed);
+  constructor(levelName, seed = Math.random() * 1e9 | 0, levelFactory = null) {
+    const L = this.level = (levelFactory || LEVELS[levelName])(seed);
     this.name = levelName; L.start = L.start || START;
     this.obs = L.obs.map(o => setupInteract({ ...o }));         // props (obstáculos), com o estado do que abre
     this.pickups = new Map(L.pickups.map(p => [p.id, { ...p }])); // Collectables no chão
