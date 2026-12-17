@@ -4,7 +4,7 @@ import { STATE, EV, RUNNING, DONE, FAILED, defineCondition, defineTask, defineSc
 import { Memory } from '../server/ai/core/Memory.js';
 import { Slots } from '../server/ai/core/Slots.js';
 import { Channel } from '../server/ai/core/Comms.js';
-import { PACKS } from '../server/ai/schedules/index.js';
+import { PACKS } from '../shared/npcs.js';
 import { throwClear } from '../server/ai/Tactics.js';
 import { archetype } from '../server/ai/index.js';
 import { defineNpc } from '../shared/npcs.js';

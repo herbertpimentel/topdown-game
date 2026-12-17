@@ -1,7 +1,9 @@
 // Sistema de IA da partida: dá mente aos NPCs, forma os esquadrões e guarda o que eles compartilham
 // (navegação, pontos, encontros, canais de fala). Também registra condições, tarefas e agendas.
 import { rng } from '../../shared/math.js';
-import { npcDef } from '../../shared/npcs.js';
+import { npcDef, PACKS } from '../../shared/npcs.js';
+import { isEngineClass, schedulesOf, unitOf } from '../../shared/classes.js';
+import { can } from '../../shared/abilities.js';
 import { rollWeapon, npcWeapon } from '../../shared/weapons.js';
 import { VEST } from '../../shared/wounds.js';
 import { TEAM } from '../entities/Character.js';
@@ -12,7 +14,7 @@ import './conditions.js';
 import './tasks/move.js';
 import './tasks/gun.js';
 import './tasks/bite.js';
-import { PACKS } from './schedules/index.js';
+import './schedules/index.js';
 import { VOICES } from './voices.js';
 import { NpcBrain } from './NpcBrain.js';
 import { Nav } from './Nav.js';
@@ -24,12 +26,11 @@ validate();
 export { NpcBrain, PACKS };
 const GESTURES = { sinal: 1, chamar: 2, arremesso: 3 };
 
-// arquétipo pronto para uso: pacotes viram lista de agendas, voz vira falas
-const ready = new Map();
+// arquétipo do motor pronto para uso: pacotes viram lista de agendas, voz vira falas. Classe e personagem do projeto: AiSystem.unit
+const ready = new Map(), voiced = d => ({ ...d, lines: d.voice ? VOICES[d.voice] : null });
 export function archetype(name) {
-  let d = ready.get(name); if (d) return d; const a = npcDef(name);
-  const schedules = [...new Set(a.behaviors.flatMap(b => { if (!PACKS[b]) throw new Error(`pacote desconhecido em ${name}: ${b}`); return PACKS[b]; }))];
-  ready.set(name, d = { ...a, schedules, lines: a.voice ? VOICES[a.voice] : null }); return d;
+  let d = ready.get(name); if (d) return d; const a = npcDef(name); schedulesOf(a);   // pacote que não existe: avisa já
+  d = isEngineClass(name) ? unitOf(name).npc : { ...a, schedules: schedulesOf(a) }; ready.set(name, d = voiced(d)); return d;
 }
 
 export class AiSystem {
@@ -42,22 +43,30 @@ export class AiSystem {
   get W() { return this.game.world; }
 
   /* ---------- criação ---------- */
+  // quem é "arch" neste projeto: classe (do motor ou do projeto) ou personagem ('@id'). { role, kit, npc (arquétipo já ajustado), look }
+  unit(arch) { const U = this.game.content?.unit ? this.game.content.unit(arch) : isEngineClass(arch) ? unitOf(arch) : null; if (U && U.npc && !U.ready) U.ready = voiced(U.npc); return U; }
+  def(arch) { return this.unit(arch)?.ready || archetype(arch); }
   // NPC a partir do arquétipo. e: { x, z, y, hp, ang, arch, w (arma) }; opt.sector limita as armas pesadas
   spawn(arch, e, { sector = 9 } = {}) {
-    const d = archetype(arch), B = d.body, c = this.W.spawnChar(TEAM.ENEMY, 'enemy', e.x, e.z, e.hp || B.hp);
-    c.arch = arch; c.ang = e.ang || 0; c.y = e.y || 0; c.ai.idle = true; c.side = d.faction; c.inf = !!d.inf; c.skin = B.skin; if (B.vest) c.vest = VEST.hp; if (B.helmet) c.helmet = 1; if (B.speed) c.spd = B.speed[0] + this.R() * (B.speed[1] - B.speed[0]);
+    const U = this.unit(arch); if (U && !U.npc) return this.game.spawnNeutral(U, e);
+    const d = this.def(arch), B = d.body, c = this.W.spawnChar(TEAM.ENEMY, 'enemy', e.x, e.z, e.hp || B.hp);
+    if (U) this.game.equipKit(c, U, 0); c.arch = arch; c.ang = e.ang || 0; c.y = e.y || 0; c.ai.idle = true; c.side = d.faction; c.inf = !!d.inf; c.skin = B.skin; if (B.vest) c.vest = VEST.hp; if (B.helmet) c.helmet = 1; if (B.speed) c.spd = B.speed[0] + this.R() * (B.speed[1] - B.speed[0]);
     if (d.arsenal) this.game.arm(c, e.w || rollWeapon(d.arsenal, sector, this.R()));
     c.brain = this.game.brains[d.inf ? 'infected' : 'gunman']; return c;
   }
   // nasce tudo de uma fase ou setor: NPCs, esquadrões, pontos e encontros
   populate(L) {
     const sector = L.plan ? L.plan.i : 9, list = L.enemies.map(e => ({ ...e, arch: e.arch || (e.inf ? 'infected' : 'soldier') }));
+    for (const e of list) if (e.arch !== 'soldier' && !this.unit(e.arch)) { console.error(`${this.game.content?.project}: a classe ou personagem "${e.arch}" não existe; usando ${e.inf ? 'infected' : 'militia'}`); e.arch = e.inf ? 'infected' : 'militia'; }
+    // civis e aliados postos no mapa não entram em esquadrão
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].arch !== 'soldier' && !this.unit(list[i].arch).npc) this.spawn(list[i].arch, list.splice(i, 1)[0]);
+    for (const e of list) e.inf = !!this.def(e.arch).inf;
     for (const p of L.points || []) this.points.add(p);
     // quem a fase não agrupou: os que nascem perto e são do mesmo tipo formam esquadrão
     const loose = list.filter(e => !e.inf && !e.sq), groups = new Map(); let n = 0;
     for (const e of list) if (e.sq) { if (!groups.has(e.sq)) groups.set(e.sq, []); groups.get(e.sq).push(e); }
     while (loose.length) {
-      const g = [loose.shift()], J = npcDef(g[0].arch).squad; if (J) for (let i = 0; i < g.length; i++) for (let k = 0; k < loose.length && g.length < J.max; k++) if (loose[k].arch === g[0].arch && Math.hypot(loose[k].x - g[i].x, loose[k].z - g[i].z) < J.join) g.push(loose.splice(k--, 1)[0]);
+      const g = [loose.shift()], J = this.def(g[0].arch).squad; if (J) for (let i = 0; i < g.length; i++) for (let k = 0; k < loose.length && g.length < J.max; k++) if (loose[k].arch === g[0].arch && Math.hypot(loose[k].x - g[i].x, loose[k].z - g[i].z) < J.join) g.push(loose.splice(k--, 1)[0]);
       groups.set('auto' + n++, g);
     }
     for (const e of list) if (e.inf) this.spawn(e.arch, e, { sector });
@@ -69,10 +78,10 @@ export class AiSystem {
   }
   mindOf(c) {
     if (c.mind) return c.mind; if (!(c.brain instanceof NpcBrain) || c.dead) return null;
-    const d = archetype(c.arch || (c.inf ? 'infected' : c.brain.arch)), W = this.W, m = new Mind(c, d, (this.seed + Math.imul(c.id, 0x9e3779b1)) >>> 0, () => W.t, (who, line) => this.speak(who, line));
+    const d = this.def(c.arch || (c.inf ? 'infected' : c.brain.arch)), W = this.W, m = new Mind(c, d, (this.seed + Math.imul(c.id, 0x9e3779b1)) >>> 0, () => W.t, (who, line) => this.speak(who, line));
     c.mind = m; m.W = W; m.game = this.game; m.brain = c.brain; m.nav = this.nav; m.points = this.points; m.avoid = []; m.heard = this.game.awareness.seq; m.cover = m.flank = m.point = null;
     m.leaveCover = () => { if (m.cover) { m.cover = null; this.points.unclaim(m.id); } };
-    m.gesture = g => W.emit('an', c.id, GESTURES[g] || g);
+    m.gesture = g => { if (can(c, 'gestos')) W.emit('an', c.id, GESTURES[g] || g); };
     // não consegue chegar: avisa o grupo, evita o lugar e diz em voz alta quando era importante
     m.noPath = (to, q) => { m.avoid.push({ x: q.x, z: q.z, until: m.now + 8 }); m.signal('SEM_CAMINHO'); m.emit(EV.NO_PATH, { x: q.x, z: q.z, destino: to }); if (to === 'cobertura') m.leaveCover(); if (to === 'inimigo' || to === 'ultima' || to === 'suspeita') m.say('sem_caminho'); };
     const end = m.onScheduleEnd; m.onScheduleEnd = () => { end.call(m); if (m.point) { this.points.vacate(m.point, m.id); m.point = null; } m.path = null; };
@@ -84,7 +93,7 @@ export class AiSystem {
     for (const m of ms) s.add(m); this.squads.push(s); return s;
   }
   // fala: balão, rádio e gesto no cliente. line null = calou
-  speak(m, line) { const W = this.W; if (!line) { W.emit('bx', m.id); return; } m.npc.bark = line.dur; W.emit('b', m.id, line.text, line.radio ? 1 : 0, line.dur, m.def.voice); if (line.gesture) W.emit('an', m.id, line.gesture); }
+  speak(m, line) { const W = this.W; if (!line) { W.emit('bx', m.id); return; } m.npc.bark = line.dur; W.emit('b', m.id, line.text, line.radio ? 1 : 0, line.dur, m.def.voice); if (line.gesture && can(m.npc, 'gestos')) W.emit('an', m.id, line.gesture); }
 
   /* ---------- tick ---------- */
   update(dt) {

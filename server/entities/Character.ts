@@ -28,7 +28,7 @@ export class Character {
     // estado de ação e fala
     this.car = null;      // prop que está dirigindo (ver VehicleSystem)
     this.vault = null;    // subindo em algo, no cabo, na escada vertical, nadando, na viga (shared/traverse.js e movement.js)
-    this.zip = this.lad = null; this.swim = this.wade = this.bal = false; this.gy = undefined; this.fell = 0; this.splash = 0;
+    this.zip = this.lad = null; this.swim = this.wade = this.sunk = this.bal = false; this.air = 1; this.gy = undefined; this.fell = 0; this.splash = 0;
     this.lift = 0;        // tempo que falta para tirar do chão algo pesado
     this.carry = null;    // prop nas mãos (ver CarrySystem)
     this.bark = 0; this.jump = 0; this.jumpCd = 0; this.act = 0; this.actT = 0;

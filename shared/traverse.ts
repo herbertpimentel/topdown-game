@@ -3,6 +3,7 @@
 import { PI, clamp, boxDist, rayBox, inBox, toLocal, toWorld } from './math.js';
 import { LIMP } from './wounds.js';
 import { propType } from './props.js';
+import { can, val } from './abilities.js';
 import { G } from './config.js';
 import { STEP, BODY, WATER, passable, canVault, blocksAt, topAt, groundAt, waterAt } from './physics.js';
 
@@ -20,7 +21,7 @@ const vaultTime = (kind, rise) => kind === 0 ? VAULT_T : kind === 1 ? .5 + .15 *
 export const HANG_K = { crouch: .1, jump: .28, hang: .4, pull: .74 };
 const OFF = .32;                  // distância do corpo até a parede
 // até que altura p consegue subir agora
-export const climbReach = p => p.carry ? 0 : p.ex || (p.sta ?? 1) < CLIMB.cost || (p.leg || 0) > LIMP.noSprint ? VAULT_MAX : CLIMB.max;
+export const climbReach = p => { const max = val(p, 'escalar', 'altura', CLIMB.max); return p.carry || !can(p, 'escalar') ? 0 : p.ex || (p.sta ?? 1) < val(p, 'escalar', 'custo', CLIMB.cost) || (p.leg || 0) > LIMP.noSprint ? Math.min(max, VAULT_MAX) : max; };
 
 // ponto da borda do prop mais perto de p, e para onde fica a parede vista dele (ângulo)
 function edgeOf(o, p, dx, dz) {
@@ -92,7 +93,7 @@ export function cableEnds(o) {
 export const cableY = (E, s) => { const t = clamp(s / E.L, 0, 1); return mix(E.ay, E.by, t) - Math.min(.35, E.L * .012) * 4 * t * (1 - t); };
 // cabo ao alcance das mãos: { o, s, x, y, z } ou null
 export function findCable(p, obs) {
-  if (p.carry || p.down) return null; const y = p.y || 0;
+  if (p.carry || p.down || !can(p, 'tirolesa')) return null; const y = p.y || 0;
   for (const o of obs) {
     if (o.t !== 'cable') continue; const E = cableEnds(o), s = clamp((p.x - E.ax) * E.dx + (p.z - E.az) * E.dz, ZIP.end, E.L - ZIP.end), x = E.ax + E.dx * s, z = E.az + E.dz * s, h = cableY(E, s);
     if (Math.hypot(x - p.x, z - p.z) < ZIP.reach && h - y > ZIP.low && h - y < ZIP.high) return { o, E, s, x, y: h, z };
@@ -106,7 +107,7 @@ export function stepZip(p, mx, mz, dt, obs) {
   const E = cableEnds(o), slope = (E.ay - E.by) / E.L, along = mx * E.dx + mz * E.dz;
   if (slope < .04) q.v += (along * ZIP.hand - q.v) * (1 - Math.exp(-7 * dt));
   else if (along < -.3 && q.v < 1.2) q.v += (-ZIP.up * Math.min(1, .25 / slope) - q.v) * (1 - Math.exp(-6 * dt));
-  else q.v = Math.min(ZIP.max, q.v + (G * slope * 1.15 - q.v * .12 - (along < -.3 ? 9 : 0)) * dt);
+  else q.v = Math.min(val(p, 'tirolesa', 'velocidade', ZIP.max), q.v + (G * slope * 1.15 - q.v * .12 - (along < -.3 ? 9 : 0)) * dt);
   if (Math.abs(q.v) > .25) q.f = q.v > 0 ? 1 : -1;
   const s = clamp(q.s + q.v * dt, ZIP.end, E.L - ZIP.end), x = E.ax + E.dx * s, z = E.az + E.dz * s, feet = cableY(E, s) - ZIP.hang, g = groundAt(x, z, feet, obs), y = Math.max(feet, g);
   if (obs.some(k => k !== o && blocksAt(k, y) && boxDist(k, x, z) < .25)) { q.v *= -.2; return Math.abs(q.v) < .4 ? null : true; }   // algo no caminho: para ali
@@ -128,7 +129,7 @@ function ladderTop(o, F, obs) {
 }
 // escada ao alcance: { o, F, top (1: pelo alto) } ou null
 export function findLadder(p, obs) {
-  if (p.carry || p.down) return null; const y = p.y || 0; let best = null, bd = Infinity;
+  if (p.carry || p.down || !can(p, 'escada')) return null; const y = p.y || 0; let best = null, bd = Infinity;
   for (const o of obs) {
     if (o.t !== 'ladder' || o.dead) continue; const F = ladderFrame(o), dx = p.x - o.x, dz = p.z - o.z, a = dx * F.fx + dz * F.fz, side = Math.abs(dx * F.fz - dz * F.fx), d = Math.hypot(a, side); if (side > LADDER.reach || d >= bd) continue;
     const top = Math.abs(y - o.h) < .5 && a < .3 && a > -1.2 && ladderTop(o, F, obs); if (!top && !(a > 0 && a < 1.05 && y > F.y0 - 1.6 && y < o.h - .4)) continue;
@@ -141,7 +142,7 @@ export const mountLadder = (p, q) => ({ x0: p.x, z0: p.z, y0: p.y || 0, x1: q.F.
 // um passo na escada: andar contra ela sobe, para longe desce. Devolve false (soltou), a subida final (igual à de uma beirada) ou true
 export function stepLadder(p, mx, mz, fast, dt, obs) {
   const q = p.lad, o = obs.find(k => k.id === q.id && k.t === 'ladder' && !k.dead); if (!o) return false;
-  const F = ladderFrame(o), a = -(mx * F.fx + mz * F.fz), want = a > .3 ? LADDER.up * (fast && !p.ex ? LADDER.fast : 1) * (1 - LIMP.slow * (p.leg || 0)) : a < -.3 ? -(fast ? LADDER.slide : LADDER.down) : 0;
+  const up = val(p, 'escada', 'velocidade', LADDER.up), k = up / LADDER.up, F = ladderFrame(o), a = -(mx * F.fx + mz * F.fz), want = a > .3 ? up * (fast && !p.ex ? LADDER.fast : 1) * (1 - LIMP.slow * (p.leg || 0)) : a < -.3 ? -(fast ? LADDER.slide : LADDER.down) * k : 0;
   q.v += (want - q.v) * (1 - Math.exp(-14 * dt)); if (Math.abs(q.v) < .01) q.v = 0;
   const e = q.in < .18 ? dt / Math.max(dt, .18 - q.in) : 1; q.in += dt; p.x += (F.x - p.x) * e; p.z += (F.z - p.z) * e; p.vx = p.vz = p.vy = 0;
   const y0 = p.y || 0, g = groundAt(F.x, F.z, y0, obs), top = Math.max(g, o.h - LADDER.top); let y = y0 + q.v * dt;
@@ -171,8 +172,8 @@ export function beamAt(p, obs) {
 // ângulo obrigatório enquanto sobe, desliza no cabo, está na escada ou nada; undefined = livre (a mira manda), null = continua como está
 export function faceLock(p, obs) {
   if (p.vault) return p.vault.f; if (p.zip) return zipFace(p, obs); if (p.lad) { const o = obs.find(k => k.id === p.lad.id); return o ? ladderFrame(o).f : null; }
-  if (p.swim) return Math.hypot(p.vx || 0, p.vz || 0) > .5 ? Math.atan2(p.vx, p.vz) : null;
+  if (p.swim || p.sunk) return Math.hypot(p.vx || 0, p.vz || 0) > .5 ? Math.atan2(p.vx, p.vz) : null;
   return undefined;
 }
 // mãos ocupadas com a travessia: não atira, não bate, não arremessa
-export const handsFull = p => !!(p.vault || p.zip || p.swim || p.lad);
+export const handsFull = p => !!(p.vault || p.zip || p.swim || p.sunk || p.lad);

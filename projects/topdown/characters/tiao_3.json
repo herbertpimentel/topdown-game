@@ -1,6 +1,7 @@
 {
   "id": "tiao_3",
   "name": "Tião",
+  "class": "civilian",
   "playable": false,
   "voice": "soldado",
   "look": {

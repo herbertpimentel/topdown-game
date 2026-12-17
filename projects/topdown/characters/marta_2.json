@@ -1,6 +1,7 @@
 {
   "id": "marta_2",
   "name": "Marta",
+  "class": "civilian",
   "playable": false,
   "voice": "mulher",
   "look": {

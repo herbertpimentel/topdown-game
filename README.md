@@ -1,6 +1,6 @@
 # topdown-game
 
-IDE e motor para criar jogos top-down co-op online (three.js + Node + Socket.IO) com servidor autoritário. Cada projeto é um jogo, com levels, personagens, histórias e assets próprios; as mecânicas de jogador e NPC são do motor, iguais em todos.
+IDE e motor para criar jogos top-down co-op online (three.js + Node + Socket.IO) com servidor autoritário. Cada projeto é um jogo, com levels, classes, personagens, histórias e assets próprios; as mecânicas de jogador e NPC são do motor, ligadas e ajustadas por classe em cada projeto.
 
 ## Rodar local
 ```
@@ -15,13 +15,14 @@ As fontes do servidor, cliente, código compartilhado, ferramentas e testes fica
 Esta é uma migração inicial: o compilador usa `noCheck` para emitir o código legado. Ainda é necessário adicionar tipos e corrigir os diagnósticos antes de ativar a verificação de tipos para todo o projeto.
 
 ## Projetos
-A tela inicial lista os projetos. Abrir um mostra as cinco seções dele: visão geral, levels, personagens, histórias e assets. Tudo fica em arquivos, prontos para o git:
+A tela inicial lista os projetos. Abrir um mostra as seis seções dele: visão geral, levels, classes, personagens, histórias e assets. Tudo fica em arquivos, prontos para o git:
 
 ```
 projects/<id>/
   project.json       nome, descrição e por onde o jogo começa
   levels/*.json      mapas (docs/LEVELS.md)
-  characters/*.json  aparência, voz e se é jogável
+  classes/*.json     o que cada tipo de personagem sabe fazer (docs/HABILIDADES.md)
+  characters/*.json  classe, aparência, voz, se é jogável e o que muda em relação à classe
   stories/*.json     elenco, missões, diálogos e enigmas (docs/HISTORIA.md)
   assets/            modelos só deste jogo; com o nome de um do motor, troca aquele modelo (docs/ASSETS.md)
 ```
@@ -53,11 +54,11 @@ Além dos carros há fusca, kombi, picape, furgão, caminhão-baú e caminhão d
 - **Tirolesa e corda**: Espaço agarra o cabo e Espaço solta. Inclinado, desce sozinho (para trás freia); reto, anda-se com uma mão depois da outra.
 - **Escada vertical**: Espaço agarra, de baixo ou do alto. Andar contra ela sobe, para longe desce; Shift sobe mais depressa (gasta fôlego) e escorrega na descida. Espaço de novo pula para trás. As mãos ficam ocupadas.
 - **Viga**: em cima de algo estreito e alto o personagem anda devagar, de braços abertos. Só cai de lado quem insiste em andar para o lado.
-- **Nadar**: em água funda. Shift nada depressa e gasta fôlego; Espaço na borda sai da água. No raso, anda-se devagar. Na água não dá para atirar.
+- **Nadar**: em água funda. Shift nada depressa e gasta fôlego; Espaço na borda sai da água. No raso, anda-se devagar. Na água não dá para atirar. Quem não sabe nadar (habilidade desligada na classe) boia, se afoga ou afunda, conforme o escolhido na IDE; a barra embaixo do personagem mostra o ar que resta.
 
 O level `travessia` é uma pista com tudo isso; as escadas verticais estão em `escadas`.
 
-O ajuste fica em `CARRY` e `PUSH` (`shared/carry.js`) em `JUMP` e `SWIM` (`shared/movement.js`), em `CLIMB`, `ZIP`, `LADDER` e `BEAM` (`shared/traverse.js`), em `WATER` (`shared/physics.js`) e em `FALL` (`shared/wounds.js`).
+O ajuste fica em `CARRY` e `PUSH` (`shared/carry.js`) em `JUMP`, `SWIM` e `DROWN` (`shared/movement.js`), em `CLIMB`, `ZIP`, `LADDER` e `BEAM` (`shared/traverse.js`), em `WATER` (`shared/physics.js`) e em `FALL` (`shared/wounds.js`).
 
 ## Inventário
 Só se usa o que está **equipado**: arma de fogo atira, arma branca bate, kit médico cura, granada, pedra, garrafa e lata se arremessam. Soco (F) e chute (V) valem sempre.
@@ -89,7 +90,7 @@ Ajuste: `PRONE` e `CROUCH` (`shared/movement.js`), `senses.prone` e `backProne` 
 Ajuste: `HIDE`, `LAMP` e `THROWS` (`shared/stealth.js`).
 
 ## Corpo a corpo
-- **Golpes**: F emenda três (jab, cruzado e gancho), e o terceiro é o forte. V é o chute: atordoa, empurra e arromba porta.
+- **Golpes**: F emenda três (jab, cruzado e gancho), e o terceiro é o forte. V é o chute: atordoa, empurra e arromba porta na hora. Os outros golpes também derrubam a porta, aos poucos.
 - **Faca, taco e cano de ferro**: ficam no chão ou em armários, gavetas e lixeiras. Equipada, o clique ou F bate com ela, e pegar outra deixa a antiga no lugar. A faca é rápida e silenciosa; taco e cano acertam em arco e derrubam no golpe forte.
 - **Abate**: F ou E perto de um inimigo desprevenido. Os dois ficam presos no gesto, que muda com a arma; se você cair no meio, ele se solta.
 - **Pegar do chão**: E perto do item. O personagem se abaixa e leva junto o que estiver colado. Passar por cima não pega.

@@ -8,6 +8,7 @@ import { REVIVE_HP } from '../../shared/wounds.js';
 import { findCarry } from '../../shared/carry.js';
 import { GRAB, partFirst } from '../../shared/melee.js';
 import { round2 as r2 } from '../../shared/math.js';
+import { can, val } from '../../shared/abilities.js';
 import { findPart, partBox, isOpen, defOf, defId } from '../../shared/interactables.js';
 
 // ao alcance e sem parede no meio
@@ -17,17 +18,17 @@ const near = (g, c, o, r) => Math.hypot(o.x - c.x, o.z - c.z) < r && los(c.x, c.
 const INTERACTIONS = [
   { // levantar quem está caído (colega, aliado ou civil ferido)
     name: 'revive',
-    find: (g, c) => g.world.chars.find(o => o !== c && o.down && !o.dead && !o.npc && o.team !== 'e' && near(g, c, o, 1.9)),
-    use(g, p, o) { g.damage.revive(o, REVIVE_HP); g.bark(o, 'Valeu!', 0); p.toast('Levantou o ferido'); }
+    find: (g, c) => can(c, 'levantar') && g.world.chars.find(o => o !== c && o.down && !o.dead && !o.npc && o.team !== 'e' && near(g, c, o, 1.9)),
+    use(g, p, o) { g.damage.revive(o, Math.min(o.max, val(p.char, 'levantar', 'vida', REVIVE_HP))); g.bark(o, 'Valeu!', 0); p.toast('Levantou o ferido'); }
   },
   { // abate silencioso: inimigo desprevenido ao alcance (não faz barulho)
     name: 'takedown',
-    find: (g, c) => g.world.chars.find(e => e.team === 'e' && !e.dead && e.ai.idle && !e.grabbed && near(g, c, e, GRAB.reach)),
+    find: (g, c) => can(c, 'abate') && g.world.chars.find(e => e.team === 'e' && !e.dead && e.ai.idle && !e.grabbed && near(g, c, e, GRAB.reach)),
     use: (g, p, e) => g.combat.takedown(p, e)
   },
   { // recrutar civil: vira aliado que segue e atira
     name: 'recruit',
-    find: (g, c) => g.world.chars.find(n => g.mode.recruitable(n) && !n.dead && !n.down && near(g, c, n, 2.4)),
+    find: (g, c) => can(c, 'recrutar') && g.world.chars.find(n => g.mode.recruitable(n) && !n.dead && !n.down && near(g, c, n, 2.4)),
     use(g, p, n) { g.makeAlly(n, p); g.bark(n, 'Tô contigo!', 0); p.toast('Aliado recrutado'); }
   },
   { // item do chão: abaixa e pega

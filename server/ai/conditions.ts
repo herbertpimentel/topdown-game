@@ -2,6 +2,7 @@
 import { GR } from '../../shared/config.js';
 import { npcWeapon } from '../../shared/weapons.js';
 import { covered } from '../../shared/physics.js';
+import { can } from '../../shared/abilities.js';
 import { defineCondition as C, defineSignal as S, STATE } from './core/registry.js';
 import { STALE } from './core/Memory.js';
 import { coverValid, throwClear } from './Tactics.js';
@@ -29,7 +30,7 @@ C('FORA_DO_ALCANCE', m => !!foe(m) && !m.npc.inf && dist(m, m.enemy) > npcWeapon
 C('INIMIGO_ABRIGADO', m => !!human(m) && m.enemy.visible && covered(m.enemy.ch));
 C('PRESA_AO_ALCANCE', m => !!foe(m)?.visible && inReach(m.npc, m.enemy.ch));
 /* ---------- arma e corpo ---------- */
-C('ARMADO', m => !m.npc.inf && !m.npc.disarmed);
+C('ARMADO', m => !m.npc.inf && !m.npc.disarmed && can(m.npc, 'atirar'));
 C('DESARMADO', m => !!m.npc.disarmed);
 C('RECARREGANDO', m => m.npc.rl > 0);
 C('ARMA_DE_INVESTIDA', m => !!m.npc.weapon && (npcWeapon(m.npc.weapon).rush || 0) > 0);

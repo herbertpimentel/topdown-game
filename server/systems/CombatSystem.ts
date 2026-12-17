@@ -9,6 +9,7 @@ import { MELEE, KICK, MIDS, COMBO, GRAB } from '../../shared/melee.js';
 import { DRIVE } from '../../shared/vehicle.js';
 import { propType } from '../../shared/props.js';
 import { boxDist } from '../../shared/math.js';
+import { can, val } from '../../shared/abilities.js';
 
 export class CombatSystem {
   constructor(game) { this.game = game; }
@@ -60,10 +61,11 @@ export class CombatSystem {
     return best;
   }
   // altura da mira: o jogador escolhe com o cursor no corpo (sem cursor, peito); NPCs miram no tronco, às vezes na perna ou na cabeça
-  aimHeight(c) { return c.pid ? (c.aimH ?? AIM_DEFAULT) : AIM_DEFAULT + rand(-.42, .34); }
+  aimHeight(c) { return c.pid ? (can(c, 'mirar') && c.aimH || AIM_DEFAULT) : AIM_DEFAULT + rand(-.42, .34); }
   fire(c, wd, wid, extra = 0) {
     const W = this.W, G = this.game, oy = c.y || 0; c.peek = .5;
     const a = c.ang, s = Math.sin(a), co = Math.cos(a), [mx, mz] = muzzleAt(c.x, c.z, a, wd);
+    const power = val(c, 'atirar', 'dano', 1), steady = val(c, 'atirar', 'dispersao', 1);
     if (c.down) extra += .1;   // ferido no chão: menos preciso
     const firm = c.prone ? .55 : 1;   // deitado de propósito, com os cotovelos apoiados: mais firme
     W.emit('f', c.id, WIDS.indexOf(wid), r2(mx), r2(mz), r2(a), r2(oy));
@@ -73,22 +75,22 @@ export class CombatSystem {
       G.explosions.fireRocket(c, c.x + (mx - c.x) * k, c.z + (mz - c.z) * k, s, co);
     }
     else for (let i = 0; i < wd.pel; i++) {
-      const spr = (wd.sp + extra + (c.bloom || 0)) * (wd.pel > 1 ? 1 : firm), aa = a + (Math.random() - .5) * 2 * spr, dx = Math.sin(aa), dz = Math.cos(aa);
+      const spr = steady * (wd.sp + extra + (c.bloom || 0)) * (wd.pel > 1 ? 1 : firm), aa = a + (Math.random() - .5) * 2 * spr, dx = Math.sin(aa), dz = Math.cos(aa);
       const aim = { h: this.lastAimH = this.aimHeight(c), nv: (Math.random() - .5) * 2 * (.004 + spr * .6), free: c.pid ? c.aimP : null }, y0 = oy + muzzleY(c);
       let ox = c.x, oz = c.z, oh = y0, left = wd.pierce || 1, trav = 0, ex = ox, ez = oz, hit = 0, ey = y0; const skip = new Set();
       for (; ;) {
         const h = this.cast(ox, oz, dx, dz, (wd.range || 42) - trav, c, skip, oy, oh, aim); ex = ox + dx * h.t; ez = oz + dz * h.t; ey = h.y;
         if (h.c && h.c.car && Math.random() < DRIVE.cover) {   // a lataria segurou: a bala para onde entrou no carro (porta, vidro, farol)
-          const t0 = Math.min(h.t, raySpan(ox, oz, dx, dz, h.c.car)[0]); ex = ox + dx * t0; ez = oz + dz * t0; ey = Math.min(oh + (h.y - oh) * t0 / Math.max(h.t, 1e-3), h.c.car.h - .05); hit = 'metal'; G.damage.damageProp(h.c.car, wd.dmg, dx, dz, 'bullet'); break;
+          const t0 = Math.min(h.t, raySpan(ox, oz, dx, dz, h.c.car)[0]); ex = ox + dx * t0; ez = oz + dz * t0; ey = Math.min(oh + (h.y - oh) * t0 / Math.max(h.t, 1e-3), h.c.car.h - .05); hit = 'metal'; G.damage.damageProp(h.c.car, wd.dmg * power, dx, dz, 'bullet'); break;
         }
         if (h.c) {
-          hit = 1; const dist = trav + h.t, dmg = wd.dmg * falloff(wd, dist) * (h.c.faction === c.faction ? FRIENDLY_FIRE[c.team] : h.c.inf && c.team === 'e' ? 1.7 : 1);   // a pontaria fraca dos NPCs é para poupar o jogador, não o infectado
+          hit = 1; const dist = trav + h.t, dmg = wd.dmg * power * falloff(wd, dist) * (h.c.faction === c.faction ? FRIENDLY_FIRE[c.team] : h.c.inf && c.team === 'e' ? 1.7 : 1);   // a pontaria fraca dos NPCs é para poupar o jogador, não o infectado
           if (wd.pel > 1 && dist < KNOCK.dist) { const b = blast.get(h.c) || { n: 0, dist }; b.n++; blast.set(h.c, b); }
           G.damage.hurt(h.c, dmg, dx, dz, c, ex, ez, wd.knock || .05, wd.force || 2.5, { zone: h.zone, h: h.h, wd, dist });
           if (wd.stun && h.c.team === 'e' && !h.c.dead) h.c.ai.stun = Math.max(h.c.ai.stun || 0, wd.stun);
           skip.add(h.c); if (--left > 0) { trav += h.t; ox = ex; oz = ez; oh = ey; continue; }
         }
-        else if (h.o) { hit = h.o.t === 'wreck' ? 'metal' : h.o.m || 'solid'; G.damage.damageProp(h.o, wd.dmg, dx, dz, 'bullet'); }
+        else if (h.o) { hit = h.o.t === 'wreck' ? 'metal' : h.o.m || 'solid'; G.damage.damageProp(h.o, wd.dmg * power, dx, dz, 'bullet'); }
         else if (h.floor) hit = 'floor';
         break;
       }
@@ -98,7 +100,7 @@ export class CombatSystem {
     }
     // escopeta à queima-roupa: quem sobrou vivo (colete, muita vida) também voa
     for (const [t, b] of blast) if (b.n >= KNOCK.pellets) G.damage.knockdown(t, s, co, c, (wd.force || 6) * closeBlast(wd, b.dist) * .7);
-    for (const [t, b] of blast) if (t.dead && b.n >= 3) G.damage.tear(t, hitZone(this.lastAimH), s, co, wd.force || 6);   // ...e de perto o chumbo arranca pedaço
+    for (const [t, b] of blast) if (t.dead && b.n >= 3) G.damage.tear(t, hitZone(this.lastAimH), s, co, wd.force || 6, c);   // ...e de perto o chumbo arranca pedaço
     if (wd.bloom) c.bloom = Math.min(wd.bloomMax, (c.bloom || 0) + wd.bloom);
     G.awareness.noise(c.x, c.z, (wd.noise || 16) * (c.team === 'p' ? 1 : .6), c);
   }
@@ -124,24 +126,26 @@ export class CombatSystem {
   // arma branca só conta se estiver equipada; senão, os punhos
   inHand(p) { return MELEE[p.inventory.hand] ? p.inventory.hand : 'fist'; }
   // golpe com o que está na mão (punhos, faca, taco, cano) ou chute. Três golpes emendam numa sequência, e o último é o forte;
-  // inimigo desprevenido é agarrado (abate); chute arromba porta
+  // inimigo desprevenido é agarrado (abate); chute arromba porta (arrombar) e os outros golpes a desgastam (forcar)
   melee(p, kick) {
     const W = this.W, G = this.game, c = p.char; if (p.melCd > 0 || c.busy > 0 || c.jump > 0 || handsFull(c) || low(c)) return;
-    const s = Math.sin(c.ang), co = Math.cos(c.ang), mel = this.inHand(p), M = MELEE[mel], K = kick ? KICK : M, front = e => { const dx = e.x - c.x, dz = e.z - c.z; return Math.hypot(dx, dz) <= K.reach && Math.abs((e.y || 0) - c.y) <= 1 && Math.abs(angDiff(Math.atan2(dx, dz), c.ang)) <= K.arc; };
-    if (!kick) { const e = W.chars.find(e => e.team === 'e' && !e.dead && e.ai.idle && !e.grabbed && c.isHostileTo(e) && front(e) && los(c.x, c.z, e.x, e.z, W.obs, c.y, e.y || 0)); if (e) return this.takedown(p, e); }
+    const mel = this.inHand(p), skill = kick ? 'chute' : mel === 'fist' ? 'soco' : 'arma_branca', power = val(c, skill, 'dano', 1), s = Math.sin(c.ang), co = Math.cos(c.ang), M = MELEE[mel], K = kick ? KICK : M, front = e => { const dx = e.x - c.x, dz = e.z - c.z; return Math.hypot(dx, dz) <= K.reach && Math.abs((e.y || 0) - c.y) <= 1 && Math.abs(angDiff(Math.atan2(dx, dz), c.ang)) <= K.arc; };
+    if (!kick && can(c, 'abate')) { const e = W.chars.find(e => e.team === 'e' && !e.dead && e.ai.idle && !e.grabbed && c.isHostileTo(e) && front(e) && los(c.x, c.z, e.x, e.z, W.obs, c.y, e.y || 0)); if (e) return this.takedown(p, e); }
+    if (!can(c, skill)) return;
     const n = kick ? 0 : p.comboN = W.t - (p.comboT ?? -9) < COMBO ? ((p.comboN || 0) + 1) % 3 : 0, heavy = n === 2; p.melCd = kick ? K.cd : M.cd[n]; p.comboT = W.t + p.melCd; c.cd = Math.max(c.cd, p.melCd * .8); c.act = kick ? 2 : 1; c.actT = .45; let hit = 0;
     for (const e of [...W.chars]) {
       if (e.dead || !c.isHostileTo(e) || !front(e) || !los(c.x, c.z, e.x, e.z, W.obs, c.y, e.y || 0)) continue;
       const dx = e.x - c.x, dz = e.z - c.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; hit = 1;
-      G.damage.hurt(e, kick ? K.dmg : M.dmg[n], ux, uz, c, e.x, e.z, kick ? K.push : M.push * (heavy ? 1.8 : 1), kick ? 7 : heavy ? 6 : 4);
+      G.damage.hurt(e, (kick ? K.dmg : M.dmg[n]) * power, ux, uz, c, e.x, e.z, kick ? K.push : M.push * (heavy ? 1.8 : 1), kick ? 7 : heavy ? 6 : 4);
       if (e.team === 'e' && !e.dead) { G.awareness.alert(e, false, c); e.ai.stun = Math.max(e.ai.stun || 0, kick ? K.stun : M.stun[n]); if (heavy && M.down && !e.down) G.damage.knockdown(e, ux, uz, c, M.down); }
       if (mel === 'fist' && !kick) break;   // o punho acerta um de cada vez
     }
     for (const o of [...W.obs]) {
       if (boxDist(o, c.x + s * .8, c.z + co * .8) > .6 || (o.y0 || 0) > c.y + 1 || o.h < c.y + .3) continue;
       if (o.t === 'door' && !o.open) {
-        if (kick || o.hp < 60) { G.interaction.setDoor(o, true, true, c); hit = 2; for (const e of W.chars) if (!e.dead && e !== c && boxDist(o, e.x, e.z) < 1.6 && e.team !== c.team) { G.damage.hurt(e, 15, s, co, c, e.x, e.z, 1, 6); if (e.team === 'e') e.ai.stun = 1.5; } }
-        else { G.damage.damageProp(o, K.prop + 5, s, co, 'melee'); hit = 2; }
+        const force = can(c, 'forcar'); hit = 2;   // sem nenhuma das duas, só o barulho: a porta não cede
+        if (kick && can(c, 'arrombar') || force && o.hp < 60) { G.interaction.setDoor(o, true, true, c); for (const e of W.chars) if (!e.dead && e !== c && boxDist(o, e.x, e.z) < 1.6 && e.team !== c.team) { G.damage.hurt(e, 15, s, co, c, e.x, e.z, 1, 6); if (e.team === 'e') e.ai.stun = 1.5; } }
+        else if (force) G.damage.damageProp(o, (K.prop + 5) * val(c, 'forcar', 'dano', 1), s, co, 'melee');
       } else if (o.hp !== Infinity && !o.open && !hit) { G.damage.damageProp(o, K.prop, s, co, 'melee'); hit = 2; }
       break;
     }

@@ -16,11 +16,18 @@ export const LABELS = {
   wall: 'Parede', wall_concrete: 'Parede de concreto', window: 'Janela', door: 'Porta', building: 'Prédio', stairs: 'Escada', platform: 'Plataforma', rail: 'Guarda-corpo', porch: 'Degrau', cache: 'Baú', tree: 'Árvore', roadblock: 'Cavalete',
   cone: 'Cone', work_light: 'Luz de obra', bush: 'Arbusto', tall_grass: 'Mato alto', manhole: 'Bueiro', paper: 'Papéis', sidewalk: 'Calçada', awning: 'Toldo', sign: 'Letreiro', neon: 'Neon', planter_box: 'Floreira', bench: 'Banco de praça',
   hydrant: 'Hidrante', trash_can: 'Lixeira', traffic_light: 'Semáforo', pole: 'Poste elétrico', road_sign: 'Placa de trânsito', parasol: 'Guarda-sol', road: 'Asfalto', pavement: 'Piso',
-  infected: 'Infectados', gunman: 'Atirador', police: 'Policial', militia: 'Miliciano', rebel: 'Rebelde', squad: 'Esquadrão', rebel_squad: 'Esquadrão rebelde', civilian: 'Civil', ai_point: 'Ponto de IA', encounter: 'Encontro',
+  character: 'Classe ou personagem', infected: 'Infectados', gunman: 'Atirador', police: 'Policial', militia: 'Miliciano', rebel: 'Rebelde', squad: 'Esquadrão', rebel_squad: 'Esquadrão rebelde', civilian: 'Civil', ai_point: 'Ponto de IA', encounter: 'Encontro',
   npc: 'Personagem', spot: 'Lugar', key_item: 'Item de história', note: 'Bilhete', clipboard: 'Prancheta', photo_frame: 'Retrato', keypad: 'Teclado', lever: 'Alavanca', power_panel: 'Quadro de força', stretcher: 'Maca', iv_stand: 'Suporte de soro', workbench: 'Bancada', generator: 'Gerador',
   item: 'Item', fire: 'Fogo', room: 'Ambiente com telhado', floor: 'Piso colorido', store: 'Loja', bus: 'Ônibus', bus_side: 'Lateral de ônibus', fire_escape: 'Escada de incêndio', police_station: 'Delegacia',
   beam: 'Viga', cable_post: 'Mastro de cabo', zipline: 'Tirolesa', rope: 'Corda', water: 'Água', zipline_tower: 'Torre de tirolesa', ladder: 'Escada vertical'
 };
+// classes e personagens do projeto que podem ser postos no mapa; o store preenche ao abrir. { id, n, role, root, look }
+export const CAST = { units: [{ id: 'militia', n: 'Miliciano', role: 'soldado', root: 'militia' }, { id: 'police', n: 'Policial', role: 'soldado', root: 'police' }, { id: 'rebel', n: 'Rebelde', role: 'soldado', root: 'rebel' }, { id: 'infected', n: 'Infectado', role: 'infectado', root: 'infected' }] as any[] };
+export function setCast(P) {
+  const npc = r => r.role && r.role !== 'player' && !r.problems?.length;
+  CAST.units = [...P.classes.filter(npc).map(c => ({ id: c.id, n: c.name, role: c.role, root: c.root })), ...P.characters.filter(npc).map(c => ({ id: '@' + c.id, n: c.name + ' (personagem)', role: c.role, root: c.root, look: c.look }))];
+}
+export const unitInfo = id => CAST.units.find(u => u.id === id) || null;
 export const labelOf = kind => LABELS[kind] || kind.split('/').pop().replaceAll('_', ' ');
 
 const GROUND = ['road', 'sidewalk', 'pavement', 'floor', 'room', 'spot', 'encounter', 'tall_grass', 'water'];
@@ -94,6 +101,7 @@ const LOOT = { bau: 'Baú', porta_malas: 'Porta-malas', cabine: 'Cabine', carga:
 // vida e material de fábrica: do prefab, do modelo do veículo ou do tipo
 const stock = p => ({ m: p.m || PROPS[p.t]?.material || 'solid', hp: p.hp ?? VEHICLES[p.model]?.hp ?? PROPS[p.t]?.hp });
 const num = (key, label, x = {}) => ({ key, label, type: 'number', ...x }), text = (key, label, x = {}) => ({ key, label, type: 'text', ...x }), color = (key, label) => ({ key, label, type: 'color' }), sel = (key, label, options, x = {}) => ({ key, label, type: 'select', options, ...x });
+const units = (role = '') => CAST.units.filter(u => !role || u.role === role).map(u => [u.id, u.n]), HP = num('hp', 'Vida', { min: 1, step: 10, hint: 'da classe' });
 export function fieldsFor(kind) {
   const p = PREFABS[kind] || {}, G = [], add = (title, fields) => fields.length && G.push({ title, fields });
   if (p.parts) return G;
@@ -104,9 +112,9 @@ export function fieldsFor(kind) {
   }
   if (p.ent === 'flat') { add('Aparência', [color('c', 'Cor')]); return G; }
   if (p.ent === 'room') { add('Ambiente', [sel('k', 'Telhado', opt([['loja', 'Loja'], ['bus', 'Ônibus']]), { def: 'loja' })]); return G; }
-  if (p.ent === 'inf') { add('Grupo', [num('n', 'Quantidade', { min: 1, step: 1, def: 1 }), num('r', 'Espalhamento (m)', { min: 0, step: .5, def: 1.5 }), num('hp', 'Vida', { min: 1, step: 10, def: 70 })]); return G; }
-  if (p.ent === 'gun') { add('Combate', [sel('w', 'Arma', WEAPONS), num('hp', 'Vida', { min: 1, step: 10, def: 60 }), text('sq', 'Esquadrão', { hint: 'Mesma etiqueta = mesmo grupo' })]); return G; }
-  if (p.ent === 'squad') { add('Esquadrão', [num('n', 'Integrantes', { min: 1, step: 1, def: 4 }), num('gap', 'Distância (m)', { min: .5, step: .1, def: 1.5 }), sel('arch', 'Facção', opt([['militia', 'Milícia'], ['police', 'Polícia'], ['rebel', 'Rebeldes']]), { def: p.arch }), num('hp', 'Vida', { min: 1, step: 10 }), text('sq', 'Etiqueta')]); return G; }
+  if (p.ent === 'inf') { add('Grupo', [num('n', 'Quantidade', { min: 1, step: 1, def: 1 }), num('r', 'Espalhamento (m)', { min: 0, step: .5, def: 1.5 }), sel('arch', 'Classe', units('infectado'), { def: 'infected' }), HP]); return G; }
+  if (p.ent === 'gun') { add('Combate', [...(kind === 'character' ? [sel('arch', 'Quem é', units(), { def: p.arch })] : []), sel('w', 'Arma', WEAPONS), HP, text('sq', 'Esquadrão', { hint: 'Mesma etiqueta = mesmo grupo' })]); return G; }
+  if (p.ent === 'squad') { add('Esquadrão', [num('n', 'Integrantes', { min: 1, step: 1, def: 4 }), num('gap', 'Distância (m)', { min: .5, step: .1, def: 1.5 }), sel('arch', 'Classe', units('soldado'), { def: p.arch }), HP, text('sq', 'Etiqueta')]); return G; }
   if (p.ent === 'pt') { add('Comportamento', [{ key: 'uses', label: 'Usos', type: 'tags', hint: 'patrulha, guarda, emboscada…' }, text('tag', 'Etiqueta'), num('cap', 'Vagas', { min: 1, step: 1 }), num('prio', 'Prioridade', { step: 1 })]); return G; }
   if (['npc', 'spot', 'key', 'enc'].includes(p.ent)) { add('História', [text('id', 'Identificador', { hint: 'Nome usado no capítulo' }), ...(p.ent === 'enc' ? [text('squad', 'Esquadrão')] : [])]); return G; }
   if (p.ent === 'pk') { add('Item', [sel('k', 'Conteúdo', opt([['ammo', 'Munição'], ['med', 'Kit médico'], ['grenade', 'Granada'], ['rock', 'Pedra'], ['bottle', 'Garrafa'], ['can', 'Lata'], ['knife', 'Faca'], ['bat', 'Taco'], ['pipe', 'Cano'], ...Object.keys(WD).filter(k => !['ally', 'enemy'].includes(k)).map(k => [k, WD[k].n || k])]))]); return G; }
@@ -132,10 +140,10 @@ export function factsFor(kind, o = {}) {
   const p = PREFABS[kind], F = []; if (!p) return F; const add = (k, v) => F.push([k, v]), n = (v, d = 1) => v.toLocaleString('pt-BR', { maximumFractionDigits: d });
   if (p.parts) { const C = {}; for (const [k] of p.parts) C[k] = (C[k] || 0) + 1; for (const [k, v] of Object.entries(C).sort((a, b) => b[1] - a[1]).slice(0, 10)) add(labelOf(k), `${v}×`); return F; }
   if (kind === 'gunman' && o.w && WD[o.w]) { const w = WD[o.w]; if (w.dmg) add('Dano por tiro', n(w.dmg * (w.pel || 1))); if (w.range) add('Alcance', `${n(w.range)} m`); add('Pente', `${w.mag}`); }
-  if (p.ent === 'inf') add('Vida somada', n((o.n || 1) * (o.hp || 70)));
+  if (p.ent === 'inf') add('Vida somada', o.hp ? n((o.n || 1) * o.hp) : 'a da classe');
   if (p.ent) return F;
   const T = PROPS[p.t] || {}, f = stock(p), m = o.m || f.m, hp = m === 'solid' || o.hp === 'Infinity' || o.lock ? Infinity : Number(o.hp ?? f.hp ?? Infinity), z = sizeOf(kind, o), car = p.t === 'car' && VEHICLES[p.model], bullet = MATS[m]?.bullet;
-  if (p.t === 'water') { const d = Number(o.depth ?? p.depth); add('Dá pé', d <= 1.2 ? 'Sim' : 'Não, precisa nadar'); return F; }
+  if (p.t === 'water') { const d = Number(o.depth ?? p.depth); add('Dá pé', d <= 1.2 ? 'Sim' : 'Não: quem não sabe nadar boia, se afoga ou afunda, conforme a classe'); return F; }
   if (p.t === 'ladder') { add('Uso', 'Espaço agarra; andar contra ela sobe'); add('Sobe até', `${n(z.h + (Number(o.y) || 0))} m`); add('No alto', 'Precisa de piso atrás, sem guarda-corpo'); return F; }
   if (p.t === 'cable') { const a = Number(o.h ?? p.h), b = Number(o.y0 ?? p.y0); add('Uso', Math.abs(a - b) < .3 ? 'Atravessa pendurado' : 'Desce deslizando'); add('Desnível', `${n(Math.abs(a - b))} m`); return F; }
   if (Number.isFinite(hp) && bullet > 0) add('Tiros de pistola até quebrar', n(Math.ceil(hp / (WD.pistol.dmg * bullet)), 0)); else add('Resiste a tiros', Number.isFinite(hp) ? 'A bala atravessa' : 'Indestrutível');

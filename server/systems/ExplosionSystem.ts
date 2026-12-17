@@ -5,6 +5,7 @@ import { grenadeVel } from '../../shared/weapons.js';
 import { los, groundAt, passable, waterAt, WATER } from '../../shared/physics.js';
 import { THROWS } from '../../shared/stealth.js';
 import { propType } from '../../shared/props.js';
+import { val } from '../../shared/abilities.js';
 
 export class ExplosionSystem {
   constructor(game) { this.game = game; }
@@ -17,7 +18,7 @@ export class ExplosionSystem {
       const ux = d > .01 ? (c.x - x) / d : rand(-1, 1), uz = d > .01 ? (c.z - z) / d : rand(-1, 1);
       if (c.dead) { if (c.fly) { c.fly.vx += ux * 8; c.fly.vz += uz * 8; } continue; }   // corpos são arremessados
       if (d > 1.2 && !los(x, z, c.x, c.z, W.obs, y - .9, (c.y || 0))) continue;
-      const hit = dmg * Math.pow(1 - d / r, .6) + 5; G2.damage.hurt(c, hit, ux, uz, src, c.x, c.z, .6 * (1 - d / r), 9); G2.damage.blastLimbs(c, hit, ux, uz);
+      const hit = dmg * Math.pow(1 - d / r, .6) + 5; G2.damage.hurt(c, hit, ux, uz, src, c.x, c.z, .6 * (1 - d / r), 9); G2.damage.blastLimbs(c, hit, ux, uz, src);
     }
     for (const o of [...W.obs]) {
       if (o.hp === Infinity || (o.y0 || 0) > y + 2 || o.h < y - 1) continue; const d = boxDist(o, x, z); if (d >= r) continue;
@@ -71,7 +72,7 @@ export class ExplosionSystem {
       for (const o of W.obs) { if (passable(o) || r.y < (o.y0 || 0) || r.y > o.h) continue; const tt = rayBox(r.x, r.z, r.dx, r.dz, o); if (tt <= t) { t = tt; hit = true; } }
       for (const c of W.chars) { if (c.dead || c === r.src) continue; if (Math.abs((c.y || 0) + 1 - r.y) > 2) continue; const tt = rayCircle(r.x, r.z, r.dx, r.dz, c.x, c.z, c.r); if (tt <= t) { t = tt; hit = true; } }
       r.x += r.dx * t; r.z += r.dz * t;
-      if (hit) { W.rockets.splice(i, 1); this.explode(r.x - r.dx * .3, r.z - r.dz * .3, 5, 170, r.src, 1.3, Math.max(0, r.y - 1.2)); }
+      if (hit) { W.rockets.splice(i, 1); this.explode(r.x - r.dx * .3, r.z - r.dz * .3, 5, 170 * val(r.src, 'atirar', 'dano', 1), r.src, 1.3, Math.max(0, r.y - 1.2)); }
     }
   }
 }

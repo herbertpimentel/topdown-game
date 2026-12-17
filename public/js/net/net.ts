@@ -30,6 +30,7 @@ import { strike, takedown, pickUp, useHand, strikeTime } from '../characters/act
 import { sparks, bloodFx, tracer, particle, decal, puff, muzzleFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup, rockFx, splashFx, plopFx, landFx } from '../fx/effects.js';
 import { dv, pv } from '../audio/audio.js';
 import { toast } from '../ui/hud.js';
+import { kitButtons } from '../ui/kit.js';
 import { speak, hush } from '../fx/comms.js';
 import { gesture } from '../characters/gestures.js';
 import { initStory, bindStory } from '../story/story.js';
@@ -39,7 +40,7 @@ import { unlocked, powerFx } from '../story/gadgets.js';
 const sock = io({ autoConnect: false, transports: ['websocket', 'polling'] });
 let joined = false; S.myName = ''; S.snaps = []; let timeOff = null; S.me = null; S.pending = []; S.seq = 0; let rtt = 0;
 const pred = { x: 0, z: 76, jump: 0, r: .42 }, vOff = { x: 0, z: 0 }, view = { x: 0, z: 76 };
-sock.on('connect', () => { $('net').style.display = 'none'; if (S.myName) sock.emit('join', S.myName, S.wantLevel, S.editorPreview, PROJECT); });
+sock.on('connect', () => { $('net').style.display = 'none'; if (S.myName) sock.emit('join', S.myName, S.wantLevel, S.editorPreview, PROJECT, S.wantHero); });
 sock.on('disconnect', () => { $('net').textContent = 'Reconectando…'; $('net').style.display = 'block'; });
 bindStory(sock);
 sock.on('joinError', message => { $('net').textContent = 'Não foi possível entrar: ' + message; $('net').style.display = 'block'; });
@@ -48,7 +49,7 @@ sock.on('chunk', d => { if (joined) addChunk(d); });
 sock.on('init', d => {
   // servidor foi atualizado enquanto a página estava aberta: o código do cliente ficou velho, recarrega
   if (S.serverVer && d.ver && d.ver !== S.serverVer) { location.reload(); return; } S.serverVer = d.ver;
-  S.heroes = d.heroes || []; initStory(d.story); initWorld(d); joined = true; if (d.env) setEnv(d.env[0], d.env[1], true); });
+  S.heroes = d.heroes || []; pred.kit = d.kit || undefined; kitButtons(pred); initStory(d.story); for (const [id, look] of d.looks || []) S.looks.set(id, look); initWorld(d); joined = true; if (d.env) setEnv(d.env[0], d.env[1], true); });
 sock.on('env', ([h, w]) => { setEnv(h, w); toast(`${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round(h % 1 * 60)).padStart(2, '0')} · ${(WEATHER[w] || WEATHER.clear).n}`); });
 sock.on('you', id => { S.myChar = id; S.me = null; S.pending = []; });
 sock.on('roster', setRoster);
@@ -64,6 +65,7 @@ sock.on('s', s => {
   const now = performance.now() / 1000, est = s.t - now; timeOff = timeOff === null ? est : Math.abs(est - timeOff) > 1 ? est : timeOff + (est - timeOff) * .05;
   const cm = new Map(); for (const a of s.c) cm.set(a[0], a);
   S.snaps.push({ t: s.t, cm, gm: new Map(s.g.map(a => [a[0], a])), rm: new Map(s.r.map(a => [a[0], a])), vm: new Map(s.v.map(a => [a[0], a])) }); if (S.snaps.length > 40) S.snaps.shift(); if (!s.me || s.me[13] || !s.me[27]) S.drive = null;
+  for (const e of s.e) if (e[0] === 'ap') S.looks.set(e[1], e[2]);   // aparência própria: antes de montar o boneco
   for (const a of s.c) {
     let c = S.charMap.get(a[0]); if (!c) { c = makeChar(a[0], a[6], a[7]); c.x = c.px = a[1]; c.z = c.pz = a[2]; c.y = a[9] || 0; }
     setKind(c, a[6]); c.hp = a[4]; c.flags = c.srvFlags = a[5]; c.mel = a[12]; if (!c.dead) setGun(c, a[8]); if (a[5] & 1 && !c.dead && !s.e.some(e => e[0] === 'k' && e[1] === a[0])) killChar(c, 1); if (a[11] && a[11] !== c.gone && !s.e.some(e => e[0] === 'gb' && e[1] === a[0])) setGone(c, a[11]);   // o evento de morte (com a direção do tiro) vem logo abaixo

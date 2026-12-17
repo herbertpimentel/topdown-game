@@ -9,11 +9,14 @@ import { rand, PI, TAU } from '../shared/math.js';
 import { MAX_PLAYERS } from '../shared/config.js';
 import { WD, npcWeapon } from '../shared/weapons.js';
 import { HEAL } from '../shared/bag.js';
+import { can, val } from '../shared/abilities.js';
+import { MECHANICS, useMechanic, tickMechanics } from './mechanics.js';
+import './mechanics/index.js';
 import { handSlow } from '../shared/inventory.js';
 import { VEST, LIMP, DOWN } from '../shared/wounds.js';
 import { stepPlayer } from '../shared/movement.js';
 import { handsFull } from '../shared/traverse.js';
-import { collide, vstep, move } from '../shared/physics.js';
+import { collide, vstep, move, shore } from '../shared/physics.js';
 import { World } from './World.js';
 import { loadContent } from './projects.js';
 import { createModes } from './modes/index.js';
@@ -70,7 +73,14 @@ export class Game {
   populate(L) {
     const W = this.world; this.ai.populate(L);   // inimigos, esquadrões, pontos e encontros (arquétipos em shared/npcs.js)
     for (const f of L.fires || []) this.fire.add(f.x, f.z, 1e9, f.s);
-    for (const n of L.neutrals || []) { const c = W.spawnChar(TEAM.NEUTRAL, 'civ', n.x, n.z, 80); c.ang = rand(0, TAU); c.brain = this.brains.civilian; }
+    for (const n of L.neutrals || []) { const c = W.spawnChar(TEAM.NEUTRAL, 'civ', n.x, n.z, 80); c.ang = rand(0, TAU); c.brain = this.brains.civilian; this.equipKit(c, this.content.unit('civilian')); }
+  }
+  // o que a classe (ou o personagem) sabe fazer; hp: a vida da classe, se a fase não disse outra
+  equipKit(c, U, hp = U?.kit.corpo.vida) { if (!U) return c; c.kit = U.kit; c.look = U.look || null; if (c.look && !c.pid) this.world.emit('ap', c.id, c.look); if (hp) c.hp = c.max = hp; return c; }
+  // quem não é do time inimigo, pela classe ou personagem: civil espera ser recrutado, aliado já chega seguindo
+  spawnNeutral(U, e) {
+    const ally = U.role === 'aliado', c = this.world.spawnChar(ally ? TEAM.PLAYER : TEAM.NEUTRAL, ally ? 'ally' : 'civ', e.x, e.z, e.hp || U.kit.corpo.vida);
+    this.equipKit(c, U, e.hp); c.ang = e.ang || 0; c.y = e.y || 0; c.brain = ally ? this.brains.ally : this.brains.civilian; if (ally) c.owner = 0; return c;
   }
   arm(c, id) { c.weapon = id; c.mag = npcWeapon(id).mag; }
   // monta o próximo setor e manda as peças novas para quem já está jogando
@@ -80,25 +90,29 @@ export class Game {
     if (!initial) this.io.emit('chunk', chunkPacket(this, ch));
   }
   spawnPlayer(p, x = this.mode.respawnPoint().x + rand(-2, 2), z = this.mode.respawnPoint().z + rand(-1, 1), y = 0) {
-    const c = this.world.spawnChar(TEAM.PLAYER, 'player', x, z, 100); c.pid = p.id; c.ang = PI; c.y = c.gy = y;
-    p.char = c; p.resetLoadout();
+    const c = this.world.spawnChar(TEAM.PLAYER, 'player', x, z, 100); c.pid = p.id; c.ang = PI; c.y = c.gy = y; this.equipKit(c, this.heroOf(p));
+    p.char = c; p.resetLoadout(); this.items.outfit(p);
   }
+  // quem a pessoa joga: o personagem que ela escolheu ou, sem escolha, um por cor
+  heroIndex(p) { const L = this.content.playables, i = L.findIndex(h => h.id === p.hero); return i >= 0 ? i : L.length ? p.col % L.length : 0; }
+  heroOf(p) { return this.content.playables[this.heroIndex(p)] || this.content.unit('player'); }
   // nasce perto de um colega vivo, se houver
   spawnNearMate(p) {
     const mate = [...this.players.values()].find(q => q !== p && q.alive);
     const start = !mate && this.previewFactory ? this.mode.respawnPoint() : null;
     this.spawnPlayer(p, mate ? mate.char.x + rand(-.6, .6) : start?.x, mate ? mate.char.z + rand(-.6, .6) : start?.z, mate ? mate.char.y || 0 : 0);
   }
-  makeAlly(c, p) { c.team = TEAM.PLAYER; c.kind = 'ally'; c.owner = p.id; c.bark = 0; c.brain = this.brains.ally; }
+  makeAlly(c, p) { const U = this.content.unit('ally'), k = c.hp / c.max, look = c.look; this.equipKit(c, U); c.look = look; c.hp = Math.max(1, Math.round(c.max * k)); c.team = TEAM.PLAYER; c.kind = 'ally'; c.owner = p.id; c.bark = 0; c.brain = this.brains.ally; }
   // level: fase pedida na tela de entrada; só vale quando a partida está vazia (o mundo é um só para todos)
-  join(sock, name, level) {
+  // hero: personagem escolhido na tela de entrada
+  join(sock, name, level, hero = null) {
     if (this.players.size >= MAX_PLAYERS) { sock.emit('full'); return null; }
     const old = this.stale && !this.players.size; if (old) this.refresh(level);
     if (!this.previewFactory && Object.hasOwn(this.content.levels, String(level)) && level !== this.levelName) { if (this.players.size) sock.emit('toast', 'Já tem gente jogando: você entrou na partida em andamento'); else { this.levelName = level; this.reset(); } }
     else if (old) this.reset();
     this.emptyT = 0;
     const used = new Set([...this.players.values()].map(p => p.col)); let col = 0; while (used.has(col)) col++;
-    const p = new PlayerSession(this.pidN++, sock, name, col); this.players.set(p.id, p);
+    const p = new PlayerSession(this.pidN++, sock, name, col); p.hero = typeof hero === 'string' ? hero : null; this.players.set(p.id, p);
     this.spawnNearMate(p);
     sock.emit('init', initPacket(this, p)); this.io.emit('roster', roster(this.players));
     this.toastAll(`${p.name} entrou`, p); this.mode.joined(p);
@@ -160,10 +174,11 @@ export class Game {
     if (c.carry) { if (a.k === 'it') this.carry.put(p); else if (a.k === 'kk') this.combat.melee(p, true); return; }   // mãos ocupadas: solta ou chuta (o clique arremessa)
     if (handsFull(c) && a.k !== 'sw') return;   // subindo, no cabo ou nadando
     if (c.busy > 0) return;   // no meio de um abate ou pegando algo do chão
+    if (a.k === 'ab') return useMechanic(this, p, a);   // habilidade plugada (server/mechanics.js)
     if (c.down && a.k !== 'rl' && a.k !== 'sw') return;   // caído: só atira, recarrega e troca de arma
     switch (a.k) {
       case 'rl': p.inventory.startReload(); break;
-      case 'sw': if (a.id !== undefined) this.items.equip(p, a.id); else this.items.back(p); break;   // id: o que pôr na mão; sem id, volta ao anterior
+      case 'sw': if (!can(c, 'inventario')) break; if (a.id !== undefined) this.items.equip(p, a.id); else this.items.back(p); break;   // id: o que pôr na mão; sem id, volta ao anterior
       case 'dp': this.items.drop(p, a.id); break;
       case 'gr': case 'rk': this.items.throw(p, a); break;
       case 'it': p.heal = 0; this.interaction.interact(p); break;
@@ -182,6 +197,7 @@ export class Game {
     this.ai.update(dt);
     this.updateCharacters(dt);
     this.vehicles.update(dt); this.carry.update(dt);
+    if (MECHANICS.length) tickMechanics(this, dt);
     this.separate();
     W.updateDelayed(dt); this.fire.update(dt); this.explosions.update(dt);
     sendSnapshots(this);
@@ -192,7 +208,7 @@ export class Game {
     for (const inp of p.inputs) {
       p.seq = inp.s; p.firing = inp.f; p.aim = inp.a; c.aimH = inp.h; c.aimP = inp.ph !== undefined && inp.pd !== undefined ? { h: inp.ph, d: inp.pd } : null;
       if (c.dead || this.state !== 'play') continue;
-      c.lamp = !!inp.l && !c.car; const d = Math.min(inp.dt, p.bank); p.bank -= d; if (d <= 0) continue;
+      c.lamp = !!inp.l && !c.car && can(c, 'lanterna'); const d = Math.min(inp.dt, p.bank); p.bank -= d; if (d <= 0) continue;
       if (c.car) { p.firing = false; this.vehicles.drive(c, inp, d); continue; }
       c.slow = handSlow(inv.hand, p.heal > 0); stepPlayer(c, inp, d, W.obs, W.chars); if (!(c.lift > 0 || c.busy > 0)) c.ang = inp.a; if (c.pushed) this.carry.pushed(c, c.pushed); if (c.fell || c.splash) this.damage.landed(c);   // caído e mancando: stepPlayer lê c.down e c.leg
     }
@@ -207,7 +223,7 @@ export class Game {
     this.items.update(p, dt);
     if (inv.reloadT > 0) inv.update(dt);
     else if (!inv.armed) { if (p.firing) this.items.use(p); }   // arma branca bate, kit cura; o que se arremessa vem por ação própria
-    else if (p.firing && !handsFull(c) && !(c.busy > 0) && !(inv.def.semi && p.semiLock)) {
+    else if (p.firing && !handsFull(c) && !(c.busy > 0) && (!c.down || can(c, 'atirar_caido')) && !(inv.def.semi && p.semiLock)) {
       // automática: atira enquanto segura; semiautomática (pistola, escopeta, precisão): um tiro por clique
       const w = inv.current, wd = inv.def;
       while (c.cd <= 0) { if (w.mag > 0) { this.combat.fire(c, wd, w.id); w.mag--; c.cd += wd.rate; if (wd.semi) { p.semiLock = true; break; } } else { inv.startReload(); break; } }
@@ -220,7 +236,7 @@ export class Game {
   // o que acontece com ou sem arma na mão: vida que volta, itens do chão e a saída
   recover(p, dt) {
     const c = p.char, W = this.world;
-    p.regenT -= dt; if (this.autoHeal && p.regenT <= 0 && c.hp < 100 && !c.down) c.hp = Math.min(100, c.hp + HEAL.rate * dt);   // vida volta devagar fora de combate
+    p.regenT -= dt; if (this.autoHeal && can(c, 'regenerar') && p.regenT <= 0 && c.hp < c.max && !c.down) c.hp = Math.min(c.max, c.hp + val(c, 'regenerar', 'ritmo', HEAL.rate) * dt);   // vida volta devagar fora de combate
     if (Math.hypot(c.x - W.exit.x, c.z - W.exit.z) < 2) this.mode.atExit(p);
   }
   updateCharacters(dt) {
@@ -236,12 +252,15 @@ export class Game {
       if (c.kind === 'ally') c.slot = slot[c.owner] = (slot[c.owner] || 0) + 1;
       if (c.team === 'e' && !awake.some(p => Math.abs(p.z - c.z) < SLEEP && Math.abs(p.x - c.x) < SLEEP)) continue;
       c.near = c.team === 'e' && awake.some(p => Math.hypot(p.x - c.x, p.z - c.z) < 30);
-      const r = c.brain.update(c, dt); if (!r) continue;
-      move(c, r[0], r[1], (r[2] || c.brain.speed) * this.woundSpeed(c), dt, W.obs); if (c.fell || c.splash) this.damage.landed(c);
+      // caiu na água (ali não dá para lutar, e a navegação não passa por ela): larga tudo e tenta chegar à margem. Quem não sabe nadar mal sai do lugar (move)
+      const out = (c.swim || c.sunk) && (c.team === 'e' || !can(c, 'nadar')) && shore(c, W.obs); if (out) { c.ang = Math.atan2(out[0], out[1]); move(c, out[0], out[1], c.spd || 2.3, dt, W.obs); if (c.fell || c.splash) this.damage.landed(c); continue; }
+      const r = c.brain.update(c, dt); if (c.crouch && !can(c, 'agachar')) c.crouch = false; if (!r || !c.down && !can(c, 'andar')) continue;
+      move(c, r[0], r[1], (r[2] || c.brain.speed) * this.woundSpeed(c) * val(c, 'andar', 'ritmo', 1), dt, W.obs); if (c.fell || c.splash) this.damage.landed(c);
     }
   }
   // ferimentos ao longo do tempo: sangrar no chão, a perna melhorando, o cambaleio passando. true = morreu agora
   wounds(c, dt) {
+    if (this.damage.drown(c, dt)) return true;
     if (c.stag > 0) c.stag -= dt;
     if (c.leg > 0 && (this.autoHeal || !c.pid)) c.leg = Math.max(0, c.leg - LIMP.heal * dt);
     if (c.knock > 0 && c.down) { c.knock -= dt; if (c.knock <= 0) { c.down = false; this.world.emit('up', c.id); } }

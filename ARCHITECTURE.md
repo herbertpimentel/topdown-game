@@ -5,7 +5,7 @@ Motor de jogos top-down cooperativos, com uma IDE para criar vários jogos. O **
 ```
 shared/   regras e dados usados pelos dois lados
 server/   simulação da partida (Node + Socket.IO) e API dos projetos
-projects/ os jogos: levels, personagens, histórias e assets de cada um, só dados
+projects/ os jogos: levels, classes, personagens, histórias e assets de cada um, só dados
 editor-ui/ interface da IDE e do editor de níveis (React)
 public/   cliente (three.js), modelos e sons
 tests/    testes de simulação sem rede (npm test)
@@ -17,7 +17,9 @@ O motor (`shared/`, `server/`, `public/`, `assets-src/`) não conhece nenhum jog
 
 As páginas recebem o projeto no endereço (`?project=<id>`, lido em `public/js/core/project.ts`). Os modelos do projeto entram por cima dos do motor em `/models/manifest.json?project=<id>`. Um modelo novo vira o prefab `asset:<categoria>/<nome>` (`prefabOf` em `shared/prefabs.ts`), então vai para o mapa sem mexer em código.
 
-`editor-ui/studio/`: `home` (lista de projetos), `workspace` (seções, levels e assets), `characters`, `stories` e `core` (API, avisos e documento em edição).
+**Habilidades e classes** (`shared/abilities.js`, `abilityCatalog.js`, `classes.js`): cada coisa que um personagem faz é uma habilidade registrada, com parâmetros. Classe do motor, classe do projeto e personagem se somam num kit (`c.kit`), que vale no servidor e na predição; o código consulta com `can` e `val`. Detalhes em `docs/HABILIDADES.md`.
+
+`editor-ui/studio/`: `home` (lista de projetos), `workspace` (seções, levels e assets), `classes`, `characters`, `abilities` (ficha de habilidades, usada nas duas), `stories` e `core` (API, avisos e documento em edição).
 
 ## shared/ (dados e regras comuns)
 
@@ -173,8 +175,9 @@ net/Protocol.js          formato compacto da rede (init e snapshots)
 
 ### Como estender
 
+- **Nova habilidade**: declare em `shared/abilityCatalog.js` e escreva o comportamento com `defineMechanic` (`server/mechanics/`), em `shared/movement.js` se for movimento, ou como agenda da IA. Passo a passo em `docs/HABILIDADES.md`.
 - **Nova arma**: adicione em `WD` (`shared/weapons.js`), o modelo em `assets-src/armas/<id>` (com os pontos `cano` e `ejecao`) e o som no cliente.
-- **Novo inimigo**: crie um arquétipo em `shared/npcs.js` herdando de outro (`defineNpc`) e um prefab em `prefabs.js`. Comportamento novo é uma agenda em `server/ai/schedules`. Receitas em `docs/IA.md`.
+- **Novo inimigo**: crie um arquétipo em `shared/npcs.js` herdando de outro (`defineNpc`) e um prefab em `prefabs.js`; ele já aparece como classe na IDE. Para só ajustar um que existe, basta uma classe no projeto. Comportamento novo é uma agenda em `server/ai/schedules`. Receitas em `docs/IA.md`.
 - **Nova interação** (alavanca, computador...): adicione um objeto `{ name, find, use }` em `INTERACTIONS` (`InteractionSystem.js`).
 - **Novo capítulo, diálogo, missão ou enigma**: só dados em `projects/<id>/stories`. Receitas em `docs/HISTORIA.md`.
 - **Novo modo de jogo**: herde de `Mode` (`server/modes`) e registre em `modes/index.js`; a fase escolhe com `mode`.

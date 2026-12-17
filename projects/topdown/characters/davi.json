@@ -1,6 +1,7 @@
 {
   "id": "davi",
   "name": "Davi",
+  "class": "civilian",
   "playable": false,
   "voice": "rebelde",
   "look": {

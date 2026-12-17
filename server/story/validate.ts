@@ -2,9 +2,9 @@
 // Devolve a lista de erros. Roda nos testes e quando o capítulo é carregado, para o erro de digitação aparecer na hora.
 import { CONDITIONS, EFFECTS } from './rules.js';
 import { TYPES } from './Puzzles.js';
-import { npcDef } from '../../shared/npcs.js';
+import { npcNames } from '../../shared/npcs.js';
 
-export function validate(C, L) {
+export function validate(C, L, unit = null) {
   const bad = [], sids = new Set(L.obs.map(o => o.sid).filter(Boolean)), has = (o, k) => !!o && Object.hasOwn(o, k);
   const need = (ok, at, what) => { if (!ok) bad.push(`${at}: ${what}`); };
   const ref = { item: (k, at) => need(has(C.items, k), at, 'item desconhecido ' + k), quest: (k, at) => need(has(C.quests, k), at, 'missão desconhecida ' + k), spot: (k, at) => need(has(L.spots, k), at, 'lugar desconhecido ' + k), sid: (k, at) => need(sids.has(k), at, 'objeto sem sid na fase ' + k),
@@ -17,7 +17,7 @@ export function validate(C, L) {
     if (k === 'stage') ref.stage(...v.split('.'), at); else (ref[{ had: 'item', done: 'quest', clear: 'spot', solved: 'puzzle' }[k] || k])(v, at);
   };
   const ARG = { give: 'item', take: 'item', quest: 'quest', done: 'quest', open: 'sid', close: 'sid', unlock: 'sid', read: 'doc', puzzle: 'puzzle', say: 'npc', spawn: 'spot', noise: 'spot', checkpoint: 'spot', effect: 'spot' };
-  const fx = (list, at) => { for (const [k, a, b] of list || []) { if (!EFFECTS[k]) { need(false, at, 'efeito desconhecido ' + k); continue; } if (k === 'flag') set.add(a); if (k === 'stage') ref.stage(a, b, at); else if (ARG[k]) ref[ARG[k]](a, at); if (k === 'spawn') try { npcDef(b); } catch { need(false, at, 'inimigo desconhecido ' + b); } } };
+  const fx = (list, at) => { for (const [k, a, b] of list || []) { if (!EFFECTS[k]) { need(false, at, 'efeito desconhecido ' + k); continue; } if (k === 'flag') set.add(a); if (k === 'stage') ref.stage(a, b, at); else if (ARG[k]) ref[ARG[k]](a, at); if (k === 'spawn') need(npcNames().includes(b) || unit?.(b), at, 'inimigo desconhecido ' + b); } };
   const place = (a, at) => { if (!a) return; const [k, v] = a.includes(':') ? a.split(':') : ['spot', a]; need(['spot', 'npc', 'prop'].includes(k), at, 'lugar inválido ' + a); (k === 'prop' ? ref.sid : ref[k])?.(v, at); };
 
   fx(C.start, 'start');

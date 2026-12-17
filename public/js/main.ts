@@ -27,7 +27,7 @@ import './fx/fxUpdate.js';
 import './input/grenadeArc.js';
 import './ui/aiDebug.js';
 import { gunSfx, dryFire } from './audio/sfx.js';
-import { WD, ORDER, isToss, ZONES, stepPlayer, angDiff, isPushing, faceLock, handsFull, vaultKind, muzzleY, muzzleAt, skyLight, isLow, boxDist, groundAt, DRIVE } from '/shared/core.js';
+import { WD, ORDER, isToss, ZONES, stepPlayer, angDiff, isPushing, faceLock, handsFull, vaultKind, muzzleY, muzzleAt, skyLight, isLow, boxDist, groundAt, DRIVE, can, val, inDeep, drowning } from '/shared/core.js';
 import { $, R, isTouch } from './core/util.js';
 import { renderer, scene, camera } from './render/renderer.js';
 import { sun, SUN_DIR, spot, head2, lamp, mates, aura, pf, ef, xf } from './render/lights.js';
@@ -71,7 +71,7 @@ function frame(now) {
     }
     if (readPad(mv)) firing = true;
     if (joy.L) { mv.x += joy.L.dx; mv.z += joy.L.dy; }
-    const sprint = keys.ShiftLeft || keys.ShiftRight || padSprint || (joy.L && Math.hypot(joy.L.dx, joy.L.dy) > .97);
+    const sprint = can(pred, 'correr') && (keys.ShiftLeft || keys.ShiftRight || padSprint || (joy.L && Math.hypot(joy.L.dx, joy.L.dy) > .97));
     if (joy.R) { const m = Math.hypot(joy.R.dx, joy.R.dy); if (m > .15) S.aimAng = Math.atan2(joy.R.dx, joy.R.dy); }
     if (touchFire !== null || S.fireTap) firing = true;
     const px = pred.x + vOff.x, pz = pred.z + vOff.z; let aimAt = null; if (mode !== 'mouse') { S.aimC = null; S.aimH = undefined; S.aimDist = 7; }
@@ -92,13 +92,13 @@ function frame(now) {
     if (hand !== S.handWas) { if (firing && !(gun && WD[S.handWas])) S.fireLock = true; S.handWas = hand; }   // a mão mudou com o botão apertado: só vale de novo depois de soltar
     if (!S.wheel) tossStep(firing && !S.fireLock && isToss(hand) && alive && !car && !(pred.busy > 0)); if (isToss(hand) && !pred.carry) { if (!firing) S.fireLock = false; firing = false; }   // granada, pedra...: segurar mira, soltar lança
     if (gAim || pred.busy > 0 || locked) firing = false;   // abatendo, pegando do chão, subindo, no cabo, na escada ou nadando: mãos presas
-    const trigger = firing; if (pred.carry) S.fireLock = true; else if (!firing) S.fireLock = false; if (S.fireLock) firing = false;   // mãos ocupadas: o clique arremessa (no servidor), e a arma espera soltar o botão
+    const trigger = firing; if (pred.carry) S.fireLock = true; else if (!firing) S.fireLock = false; if (S.fireLock || pred.down && !can(pred, 'atirar_caido')) firing = false;   // mãos ocupadas: o clique arremessa (no servidor), e a arma espera soltar o botão
     if (sprint && S.crouch && Math.hypot(mv.x, mv.z) > .3) stance(false);
     if (S.prone && (!S.crouch || car || pred.carry || pred.down)) stance(S.crouch && !car);
     // padrão de twin-stick: o corpo olha para a mira; correndo (sem atirar), vira para onde está indo
     const runFace = sprint && Math.hypot(mv.x, mv.z) > .3 && !firing && !gAim && pred.sta > 0 && !pred.ex && !pred.carry || isPushing(pred) && !firing;   // empurrando, encara o objeto
     const lock = faceLock(pred, S.obsList), turn = (a, v) => S.faceAng + Math.max(-rdt * v, Math.min(rdt * v, angDiff(a, S.faceAng)));   // a parede, o cabo ou o nado mandam no corpo
-    if (lock !== undefined) S.faceAng = lock === null ? S.faceAng : turn(lock, pred.swim ? 7 : 18);
+    if (lock !== undefined) S.faceAng = lock === null ? S.faceAng : turn(lock, pred.swim || pred.sunk ? 7 : 18);
     else if (pred.busy > 0) S.faceAng = S.charMap.get(S.myChar)?.ang ?? S.faceAng; else if (!(pred.lift > 0)) S.faceAng = runFace ? turn(Math.atan2(mv.x, mv.z), 14) : S.aimAng;
     const inp = { s: ++S.seq, dt: rdt, ...aimInput(aimAt, S.aimDist), mx: mv.x, mz: mv.z, a: S.faceAng, f: trigger && alive, r: S.jumpReq && alive, c: S.crouch && alive, pr: S.prone && alive, sp: !!sprint && alive, sl: S.slideReq && alive, l: S.lamp && alive };
     if (car) Object.assign(inp, driveInput(mv), { mx: 0, mz: 0, r: false, sl: false, c: false, pr: false, sp: false });
@@ -132,7 +132,7 @@ function frame(now) {
     const mine = S.charMap.get(S.myChar);
     if (mine && alive) {
       mine.x = pred.x + vOff.x; mine.z = pred.z + vOff.z; mine.ang = S.faceAng; const peek = now - S.lastShot < 500, cov = S.crouch && !peek && S.obsList.some(o => isLow(o, pred.y || 0) && boxDist(o, pred.x, pred.z) < .9);
-      mine.flags = (mine.srvFlags & (8 | 65536 | 512 | 1024 | 2048 | 4096)) | (car ? 16384 : 0) | (pred.jump > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.jump > 0) && !locked ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0) | (isPushing(pred) ? 32768 : 0) | (pred.swim ? 1048576 : 0) | (pred.zip ? 2097152 : 0) | (pred.lad ? 8388608 : 0) | (pred.bal ? 4194304 : 0) | (pred.carry ? 131072 : 0) | (pred.prone ? 262144 : 0);
+      mine.flags = (mine.srvFlags & (8 | 65536 | 512 | 1024 | 2048 | 4096)) | (car ? 16384 : 0) | (pred.jump > 0 ? 2 : 0) | ((S.crouch || pred.slide > 0) && !(pred.jump > 0) && !locked ? 32 : 0) | (cov ? 16 : 0) | (pred.slide > 0 ? 128 : 0) | (pred.sprint ? 256 : 0) | (pred.vault ? 64 : 0) | (isPushing(pred) ? 32768 : 0) | (pred.swim ? 1048576 : 0) | (pred.zip ? 2097152 : 0) | (pred.lad ? 8388608 : 0) | (pred.bal ? 4194304 : 0) | (pred.carry ? 131072 : 0) | (pred.prone ? 262144 : 0) | (pred.swim && inDeep(pred) === 'afoga' ? 16777216 : 0) | (pred.sunk ? 33554432 : 0);
       const v = pred.vault; mine.vt = v && { k: Math.min(1, v.t / v.T), ex: v.ex + vOff.x, ez: v.ez + vOff.z, y0: v.y0, y1: v.y1, kind: vaultKind(v), air: v.air };
       mine.y = pred.y || 0; mine.floorY = groundAt(mine.x, mine.z, mine.y, S.obsList); if (firing && gun && S.me[10] < 0) mine.shotT = .35; mine.wind = gAim ? 1 : 0; mine.healK = S.me[40];
     }
@@ -166,7 +166,7 @@ function frame(now) {
     pf.intensity = Math.max(0, pf.intensity - rdt * 600); ef.intensity = Math.max(0, ef.intensity - rdt * 400); xf.intensity = Math.max(0, xf.intensity * Math.exp(-rdt * 7) - rdt * 20);
     S.hurtV = Math.max(0, S.hurtV - rdt * 1.5); S.flashV = Math.max(0, S.flashV - rdt * 2.5); S.hitmark -= rdt; S.killmark -= rdt; S.stress = Math.max(0, S.stress - rdt * 4);
     const alerted = S.snaps.length && [...S.snaps[S.snaps.length - 1].cm.values()].some(a => a[6] === 1 && !(a[5] & 5));
-    const target = 72 + Math.min(70, S.stress) + (100 - (S.me ? S.me[7] : 100)) * .4 + (alerted ? 12 : 0); S.bpm += (target - S.bpm) * Math.min(1, rdt * .8); S.bpm = Math.max(55, Math.min(190, S.bpm));
+    const target = 72 + Math.min(70, S.stress) + (100 - (S.me ? S.me[7] / val(pred, 'corpo', 'vida', 100) * 100 : 100)) * .4 + (alerted ? 12 : 0); S.bpm += (target - S.bpm) * Math.min(1, rdt * .8); S.bpm = Math.max(55, Math.min(190, S.bpm));
     const xh = $('xh'); xh.style.display = car ? 'none' : 'block'; const p = mode === 'mouse' ? [mouse.x, mouse.y] : toScreen(view.x + s * 6, 1.2, view.z + co * 6); xh.style.left = p[0] + 'px'; xh.style.top = p[1] + 'px';
     const xz = $('xz'), zt = car ? null : aimLabel(); xz.style.display = zt ? 'block' : 'none'; if (zt) { xz.textContent = zt[0]; xz.className = zt[1]; xz.style.left = p[0] + 'px'; xz.style.top = p[1] + 'px'; }
     const n = alive ? nearInteract() : null, tip = $('tip');
@@ -177,7 +177,10 @@ function frame(now) {
     const stn = $('stn');
     if (mine && alive) {
       const sta = pred.sta ?? 1, spot = S.me[31] || 0, low = S.crouch || S.prone, hid = S.me[32] || [1, 1, 0], where = S.lamp && hid[1] < .6 ? 'Lanterna acesa' : hid[2] ? 'No mato' : hid[1] < .35 ? 'No escuro' : '', stxt = !low && !where ? '' : (where || (S.prone ? 'Deitado' : mine.flags & 16 ? 'Coberto' : 'Agachado')) + (spot >= .99 ? ' · visto' : spot > .05 ? ' · notado ' + Math.round(spot * 100) + '%' : low && !S.lamp ? ' · oculto' : '');
-      if (sta < .99 || stxt) { const q = toScreen(mine.x, 0, mine.z); stn.style.display = 'block'; stn.style.transform = `translate(${q[0] - 35}px,${q[1] + 14}px)`; stn.firstChild.textContent = stxt; stn.lastChild.style.visibility = sta < .99 ? 'visible' : 'hidden'; stn.lastChild.firstChild.style.width = Math.round(sta * 100) + '%'; stn.className = pred.ex ? 'ex' : ''; stn.style.color = spot >= .99 ? '#ff6a4a' : spot > .05 ? '#ffd36b' : mine.flags & 16 ? '#7fd4ff' : '#e8e2d8'; }
+      // se afogando: o aviso e a barra mostram o ar que resta
+      const air = S.me[42] ?? 1, gasp = drowning(pred, S.obsList);
+      if (gasp || air < .99) { const q = toScreen(mine.x, 0, mine.z); stn.style.display = 'block'; stn.style.transform = `translate(${q[0] - 35}px,${q[1] + 14}px)`; stn.firstChild.textContent = !gasp ? 'Recuperando o ar' : air > 0 ? pred.sunk ? 'Afundando' : 'Vá para a borda' : 'Sem ar'; stn.lastChild.style.visibility = 'visible'; stn.lastChild.firstChild.style.width = Math.round(air * 100) + '%'; stn.className = gasp && air < .35 ? 'ex' : ''; stn.style.color = gasp && air < .35 ? '#ff6a4a' : '#7fd4ff'; }
+      else if (sta < .99 || stxt) { const q = toScreen(mine.x, 0, mine.z); stn.style.display = 'block'; stn.style.transform = `translate(${q[0] - 35}px,${q[1] + 14}px)`; stn.firstChild.textContent = stxt; stn.lastChild.style.visibility = sta < .99 ? 'visible' : 'hidden'; stn.lastChild.firstChild.style.width = Math.round(sta * 100) + '%'; stn.className = pred.ex ? 'ex' : ''; stn.style.color = spot >= .99 ? '#ff6a4a' : spot > .05 ? '#ffd36b' : mine.flags & 16 ? '#7fd4ff' : '#e8e2d8'; }
       else stn.style.display = 'none';
     } else stn.style.display = 'none';
     hud(rdt); updateStory();
@@ -190,11 +193,14 @@ requestAnimationFrame(frame);
 /* ---------- entrar ---------- */
 try { $('name').value = localStorage.getItem('gtd-name') || ''; } catch (e) { }
 const editorPreview = new URLSearchParams(location.search).has('editorPreview');
-const LAST = 'gtd-level:' + PROJECT;
+const LAST = 'gtd-level:' + PROJECT, HERO = 'gtd-hero:' + PROJECT;
 async function loadLevels() {
   const response = await fetch(projectApi()), data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'projeto não carregou');
   document.title = document.querySelector('#start h1').textContent = data.project.name;
   const select = $('level-choice'); if (editorPreview) { select.replaceChildren(new Option('Teste do editor', 'editor_preview')); select.disabled = true; return; }
+  const heroes = data.playables || [], hero = $('hero-choice'); hero.replaceChildren(new Option('Automático: um para cada jogador', ''), ...heroes.map(h => new Option(h.name, h.id))); $('hero-box').hidden = heroes.length < 2;
+  let last; try { last = localStorage.getItem(HERO); } catch (e) { }
+  hero.value = [new URLSearchParams(location.search).get('hero'), last].find(id => heroes.some(h => h.id === id)) || '';
   select.replaceChildren(...data.play.map(l => new Option(l.name, l.id))); if (!data.play.length) throw new Error('este projeto ainda não tem levels');
   let saved; try { saved = localStorage.getItem(LAST); } catch (e) { }
   select.value = [new URLSearchParams(location.search).get('level'), saved, data.project.start].find(id => data.play.some(l => l.id === id)) || data.play[0].id;
@@ -207,8 +213,8 @@ $('go').onclick = () => {
   S.myName = ($('name').value || '').trim() || 'Jogador ' + (Math.random() * 90 + 10 | 0);
   try { localStorage.setItem('gtd-name', S.myName); } catch (e) { }
   if (editorPreview) { try { S.editorPreview = JSON.parse(sessionStorage.getItem('level-editor-preview')); if (!S.editorPreview) throw Error('Mapa de teste não encontrado.'); } catch (e) { const message='Não foi possível carregar o teste: '+e.message; document.querySelector('.note').textContent=message; $('net').textContent=message; $('net').style.display='block'; return; } }
-  S.wantLevel = $('level-choice').value; if (!editorPreview) try { localStorage.setItem(LAST, S.wantLevel); } catch (e) { }
+  S.wantLevel = $('level-choice').value; S.wantHero = editorPreview ? null : $('hero-choice').value || null; if (!editorPreview) try { localStorage.setItem(LAST, S.wantLevel); localStorage.setItem(HERO, S.wantHero || ''); } catch (e) { }
   initAudio(); $('start').style.display = 'none'; $('net').textContent = 'Conectando…'; $('net').style.display = 'block';
-  if (sock.connected) sock.emit('join', S.myName, S.wantLevel, S.editorPreview, PROJECT); else sock.connect();
+  if (sock.connected) sock.emit('join', S.myName, S.wantLevel, S.editorPreview, PROJECT, S.wantHero); else sock.connect();
 };
 window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock, renderer, toScreen };

@@ -16,7 +16,7 @@ const tags = new Map(), marks = [];   // nomes sobre os personagens e marcas de 
 export function initStory(d) {
   resetPanels(); for (const t of tags.values()) t.remove(); tags.clear(); S.looks.clear(); S.itemModels = d?.models || {}; S.story = d ? { ...d, npcs: new Map() } : null;
   document.body.classList.toggle('story', !!d); $('notes').replaceChildren(); queue.length = 0; if (!d) { draw(); return; }
-  for (const [id, n, look, voice] of d.npcs) { S.story.npcs.set(id, { n, look, voice }); S.looks.set(id, look); }
+  for (const [id, n, look, voice, talks] of d.npcs) { S.story.npcs.set(id, { n, look, voice, talks }); S.looks.set(id, look); }
   draw(); setTimeout(() => { if (S.story) notify(['chapter', S.story.chapter]); }, 500);
 }
 function draw() {

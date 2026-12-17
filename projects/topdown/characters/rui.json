@@ -1,6 +1,7 @@
 {
   "id": "rui",
   "name": "Rui",
+  "class": "civilian",
   "playable": false,
   "voice": "policia",
   "look": {

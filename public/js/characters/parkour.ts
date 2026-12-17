@@ -143,6 +143,21 @@ function swimPose(A, c, dt, gy) {
   }
 }
 
+// não sabe nadar: corpo em pé, a cabeça some e volta, os braços batem na água e as pernas pedalam sem ritmo
+function strugglePose(A, c, dt, gy) {
+  const n = performance.now() / 1000 + c.id * 1.7, L = WATER.level - gy, dip = .5 + .5 * Math.sin(n * 2.3 + .6 * Math.sin(n * 1.1)), sway = Math.sin(n * 3.1) * .1;
+  trunk(A, sway * .3, L - .04 - .3 * dip * dip, 0, .1 + .12 * Math.sin(n * 2.7), { rz: sway, cx: -.12, cy: Math.sin(n * 4.1) * .18, hx: -.5 + .25 * dip, hy: Math.sin(n * 1.9) * .4 });
+  const y = A.body.position.y; for (const i of [0, 1]) { const x = i ? 1 : -1, t = n * 7.5 + i * PI; footTo(A, i, x * .14, y + .14 + .13 * Math.cos(t), .1 + .24 * Math.sin(t), .5); }
+  chest(A); for (const i of [0, 1]) { const x = i ? 1 : -1, t = n * 8.5 + i * 2.4, u = Math.sin(t); hand(A, i, x * (.42 + .1 * Math.cos(t * .7)), y + 1.42 + .34 * u, .22 + .16 * Math.cos(t), x, .1, -.4); }
+}
+// afundou: em pé no fundo (ou descendo), braços soltos flutuando e passos lentos
+function sinkPose(A, c, dt, gy) {
+  const n = performance.now() / 1000 + c.id, sp = Math.hypot(c.vx || 0, c.vz || 0), go = smooth(sp / .5), fall = c.snK = damp(c.snK ?? 1, smooth((gy - (c.floorY ?? gy)) / .35), 5, dt); c.snP = (c.snP || 0) + dt * (1 + 3.2 * go); const ph = c.snP;
+  trunk(A, 0, .02 * Math.sin(n * 1.3), 0, mix(.1 + .16 * go, -.12, fall), { rz: .04 * Math.sin(n * .9), cx: .1, cy: Math.sin(ph) * .12 * go, hx: mix(-.1, -.4, fall) });
+  for (const i of [0, 1]) { const x = i ? 1 : -1, u = ph + i * PI, lift = Math.max(0, Math.cos(u)) * .2 * go; footTo(A, i, x * mix(.12, .17, fall), SOLE + lift + fall * (.1 + .06 * Math.sin(n * 2 + i * 2)), Math.sin(u) * .24 * go * (1 - fall) - .08 * fall, .3 * lift + .4 * fall); }
+  chest(A); for (const i of [0, 1]) { const x = i ? 1 : -1, w = Math.sin(n * 1.4 + i * 1.9); hand(A, i, x * mix(.48, .56, fall), mix(1.12, 1.62, fall) + .07 * w, .22 + .06 * Math.cos(n * 1.1 + i), x, -.2, -.5); }
+}
+
 /* ---------- escada vertical ---------- */
 // mãos e pés param em degraus de verdade (um sim, um não) e trocam em diagonal; a fase é a altura do corpo, então parado fica parado
 const STEP2 = LADDER.rung * 2;
@@ -184,9 +199,9 @@ function edgePose(A, w, L, armed) {
 export function endTrav(c) { if (c.trav === 'zip') { stretch(c.A, 0); if (c.A.zipBar) c.A.zipBar.visible = false; } c.trav = ''; c.landP = null; c.balK = c.edgeK = 0; }
 // c.vt: subida em andamento { k, ex, ez, y0, y1, kind, air }. Devolve o modo e mistura a passagem de um para o outro
 export function travMode(c, gy) {
-  const f = c.flags, m = c.vt && f & 64 ? 'vault' : f & 2097152 ? 'zip' : f & 8388608 ? 'ladder' : f & 1048576 ? 'swim' : f & (512 | 16384 | 262144 | 128) ? '' : f & 2 || gy - (c.floorY ?? gy) > .42 ? 'air' : '';
+  const f = c.flags, m = c.vt && f & 64 ? 'vault' : f & 2097152 ? 'zip' : f & 8388608 ? 'ladder' : f & 1048576 ? 'swim' : f & 33554432 && !(f & 512) ? 'sink' : f & (512 | 16384 | 262144 | 128) ? '' : f & 2 || gy - (c.floorY ?? gy) > .42 ? 'air' : '';
   if (m !== (c.trav || '')) {
-    const was = c.trav; c.blend = capturePose(c); c.blend.k = m === 'vault' ? 12 : m === 'air' ? 11 : m === 'swim' ? 4 : was === 'vault' ? 6 : 7; c.rigDirty = true; c.blend.bare = was === 'vault' || was === 'zip' || was === 'swim' || was === 'ladder'; if (m === 'ladder') { c.ladN = c.ladY = undefined; c.ladV = 0; }
+    const was = c.trav; c.blend = capturePose(c); c.blend.k = m === 'vault' ? 12 : m === 'air' ? 11 : m === 'swim' || m === 'sink' ? 4 : was === 'vault' ? 6 : 7; c.rigDirty = true; c.blend.bare = was === 'vault' || was === 'zip' || was === 'swim' || was === 'sink' || was === 'ladder'; if (m === 'ladder') { c.ladN = c.ladY = undefined; c.ladV = 0; }
     if (m === 'air') { c.airT = 0; c.airTop = gy; c.jLead = Math.sin(c.A.ph) > 0 ? 1 : 0; c.vyS = f & 2 ? 5 : 0; } if (m === 'vault') c.vLead = Math.sin(c.A.ph) > 0 ? 1 : 0; if (m === 'zip') c.zv = 0; if (was === 'zip') { stretch(c.A, 0); if (c.A.zipBar) c.A.zipBar.visible = false; }
     if (was === 'air' && !m) { const h = c.airTop - gy; c.landP = { t: 0, a: clamp(.22 + h * .27, .25, 1), T: clamp(.22 + h * .16, .28, .85) }; }
     c.trav = m;
@@ -196,7 +211,7 @@ export function travMode(c, gy) {
 // pose inteira (subir, cabo, nado). No ar com a arma na mão quem manda nos braços é a pose normal: ver overlay
 export function travPose(c, m, dt, gy) {
   const A = c.A;
-  if (m === 'zip') return zipPose(A, c, dt); if (m === 'ladder') return ladderPose(A, c, dt, gy); if (m === 'swim') return swimPose(A, c, dt, gy);
+  if (m === 'zip') return zipPose(A, c, dt); if (m === 'ladder') return ladderPose(A, c, dt, gy); if (m === 'swim') return (c.flags & 16777216 ? strugglePose : swimPose)(A, c, dt, gy); if (m === 'sink') return sinkPose(A, c, dt, gy);
   const v = c.vt, s = Math.sin(c.ang), co = Math.cos(c.ang), E = { y: v.y1 - gy, z: clamp((v.ex - c.x) * s + (v.ez - c.z) * co, -.6, .95), ground: Math.min(0, v.y0 - gy) };
   if (v.kind === 3) return ladderPose(A, c, dt, gy, smooth(v.k / .5));
   if (v.kind === 0) legUp(A, v.k, E, c.vLead ?? 1); else if (v.kind === 1) handsUp(A, v.k, E, c.vLead ?? 1); else hangUp(A, v.k, E, c.vLead ?? 1, v.air);

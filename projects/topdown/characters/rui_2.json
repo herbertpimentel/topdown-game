@@ -1,6 +1,7 @@
 {
   "id": "rui_2",
   "name": "Rui",
+  "class": "civilian",
   "playable": false,
   "voice": "soldado",
   "look": {

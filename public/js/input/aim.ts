@@ -3,7 +3,8 @@
 //   cenário  -> a bala vai para o ponto exato que você vê (pneu, vitrine, quina da parede)
 //   chão     -> mira normal, na altura do peito
 import { S } from '../core/state.js';
-import { toLocal, passable, seeThrough, hitZone, lyingParts, AIM, CROUCH_K, LEG_BITS, limbAt, sideX } from '/shared/core.js';
+import { toLocal, passable, seeThrough, hitZone, lyingParts, AIM, CROUCH_K, LEG_BITS, limbAt, sideX, can } from '/shared/core.js';
+import { pred } from '../net/net.js';
 
 S.aimC = null; S.aimZone = null;
 
@@ -51,7 +52,7 @@ const TXT = { legs: 'perna', belly: 'barriga', chest: 'peito', head: 'cabeça' }
 // texto ao lado da mira: [texto, classe]
 export function aimLabel() {
   const c = S.aimC, z = S.aimZone;
-  if (c) {
+  if (c && can(pred, 'mirar')) {
     if (S.aimArm) return ['braço', 'belly'];
     if (c.kind === 1 && c.col === 0 && z === 'chest' && !c.vestOff) return ['colete', 'vest'];
     if (z === 'head' && c.A.helmet) return ['capacete', 'vest'];

@@ -1,11 +1,11 @@
 // HUD: vida, munição, ECG/BPM, avisos e marcadores.
 import { S } from '../core/state.js';
 import * as THREE from 'three';
-import { WD, ORDER, BAG, gearName, PI, carSpeed, specOf } from '/shared/core.js';
+import { WD, ORDER, BAG, gearName, PI, carSpeed, specOf, val } from '/shared/core.js';
 import { $ } from '../core/util.js';
 import { camera } from '../render/renderer.js';
 import { nameEls } from '../world/worldState.js';
-import { view, teamKills } from '../net/net.js';
+import { view, teamKills, pred } from '../net/net.js';
 import { roofed } from '../world/roofs.js';
 import { handId, countOf, summary } from './gear.js';
 
@@ -32,7 +32,7 @@ function hud(dt) {
     else if (!S.me[13] && gun && !S.drive && !S.me[28] && (S.me[10] >= 0 || w[1] === 0)) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] + 28}px,${p[1] + 6}px)`; chip.innerHTML = S.me[10] >= 0 ? 'Recarregando<i style="width:' + Math.round(S.me[10] * 100) + '%"></i>' : '<b>0</b>Recarregar'; }
     else if (S.me[13]) { const p = toScreen(view.x, 0, view.z); chip.style.display = 'block'; chip.style.transform = `translate(${p[0] - 50}px,${p[1] + 20}px)`; chip.textContent = 'Voltando em ' + Math.ceil(S.me[14]) + 's'; }
     else chip.style.display = 'none';
-    $('hurt').style.opacity = Math.min(1, S.hurtV + (1 - S.me[7] / 100) * .45);
+    $('hurt').style.opacity = Math.min(1, S.hurtV + (1 - S.me[7] / val(pred, 'corpo', 'vida', 100)) * .45);
   }
   $('flash').style.opacity = S.flashV; $('xh').className = S.killmark > 0 ? 'kill' : S.hitmark > 0 ? 'hit' : '';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }

@@ -1,6 +1,7 @@
 // Física do mundo: colisão com props, chão (escadas, mezaninos, caixotes), linha de visão e linha de tiro.
 // Props têm base (y0) e topo (h). Personagens têm altura (y): o que está abaixo do degrau não bloqueia e topos viram chão.
 import { low } from './wounds.js';
+import { can, lack, val } from './abilities.js';
 import { G } from './config.js';
 import { raySpan, boxDist, inBox, toLocal, toWorld } from './math.js';
 import { PROPS, propType } from './props.js';
@@ -21,7 +22,21 @@ export function topAt(o, x, z) {
 }
 // água: superfície um pouco abaixo do chão. float: quanto o corpo afunda nadando (a cabeça fica de fora); deep: a partir
 // daqui não dá pé. low: quem está ferido ou deitado boia
-export const WATER = { level: -.15, float: 1.2, low: .25, deep: 1.1, drag: .6 };
+// head: altura da boca em pé; sink: velocidade de quem afunda; drift: de quem não sabe nadar, na superfície ou no fundo
+export const WATER = { level: -.15, float: 1.2, low: .25, deep: 1.1, drag: .6, head: 1.5, sink: 1.4, drift: .7 };
+// o que a água funda faz com ele: 'nada', 'boia', 'afoga' ou 'afunda' (habilidade nadar)
+export const inDeep = c => can(c, 'nadar') ? 'nada' : lack(c, 'nadar', 'agua', 'boia');
+export const headUnder = c => (c.y || 0) + (low(c) ? .4 : WATER.head) < WATER.level;
+// está sem respirar? Quem se debate engole água mesmo com a cabeça de fora
+export function drowning(c, obs) {
+  if ((c.y || 0) > -.5 || c.dead || c.car || c.vault || c.zip) return false; const m = inDeep(c); if (m !== 'afoga' && m !== 'afunda') return false;
+  return isDeep(waterAt(c.x, c.z, obs)) && (headUnder(c) || m === 'afoga' && !c.lad);
+}
+// direção da margem mais próxima, para o NPC sair da água
+export function shore(c, obs) {
+  const o = waterAt(c.x, c.z, obs); if (!o) return null; const S = [[-1, 0, c.x - o.x + o.w / 2], [1, 0, o.x + o.w / 2 - c.x], [0, -1, c.z - o.z + o.d / 2], [0, 1, o.z + o.d / 2 - c.z]].sort((a, b) => a[2] - b[2]);
+  return S.find(([x, z, d]) => !isDeep(waterAt(c.x + x * (d + .6), c.z + z * (d + .6), obs))) || S[0];
+}
 export const waterAt = (x, z, obs) => obs.find(o => o.t === 'water' && inBox(o, x, z)) || null;
 export const isDeep = o => !!o && WATER.level - o.y0 > WATER.deep;
 // 0 no seco; dentro da água (sem nada embaixo dos pés) devolve o fundo, que é negativo
@@ -71,11 +86,16 @@ export function bank(c, r, obs) {
 }
 // gravidade e degraus: sobe o que cabe no passo, cai do que não tem chão embaixo. Deixa no personagem:
 //   gy    altura do último chão em que pisou       fell   ao pousar, quantos metros caiu (quem chama zera)
+//   sunk  afundou: anda devagar no fundo
 //   swim  boiando em água funda                   wade   com água pela cintura ou menos, com os pés no fundo
 export function vstep(c, dt, obs) {
-  const y = c.y || 0, g = groundAt(c.x, c.z, y, obs), deep = g < WATER.level - WATER.deep; c.swim = c.wade = false;
+  const y = c.y || 0, g = groundAt(c.x, c.z, y, obs), deep = g < WATER.level - WATER.deep; c.swim = c.wade = c.sunk = false;
   if (c.gy === undefined) c.gy = y;
-  if (deep && !c.dead) {
+  if (deep && !c.dead && y <= WATER.level && inDeep(c) === 'afunda') {
+    if (c.gy > -.5) c.splash = Math.max(0, -(c.vy || 0)); c.gy = g; c.vy = (c.vy || 0) + (-WATER.sink - (c.vy || 0)) * Math.min(1, 5 * dt); c.y = y + c.vy * dt; if (c.y <= g + .01) { c.y = g; c.vy = 0; }
+    c.sunk = c.y < WATER.level - .4; return;
+  }
+  if (deep && !c.dead && inDeep(c) !== 'afunda') {
     const f = WATER.level - (low(c) ? WATER.low : WATER.float), up = Math.max(-1.1, f);
     if (y <= f + .02 || c.vy < 0 && y + c.vy * dt <= f) {   // empuxo: afunda com o embalo da queda e volta à tona balançando
       if (c.gy > -.5) c.splash = Math.max(0, -(c.vy || 0)); c.gy = f;
@@ -90,8 +110,10 @@ export function vstep(c, dt, obs) {
 // movimento simples (NPCs): direção normalizada x velocidade, com colisão e gravidade
 export function move(c, mx, mz, sp, dt, obs) {
   const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
+  const x0 = c.x, z0 = c.z, wet = c.swim || c.sunk, deep = (x, z) => isDeep(waterAt(x, z, obs)) && groundAt(x, z, c.y || 0, obs) < 0; if (wet) sp = can(c, 'nadar') ? sp * val(c, 'nadar', 'ritmo', 1) : Math.min(sp, WATER.drift);
   c.x += mx * sp * dt; c.z += mz * sp * dt; collide(c, c.r || .42, obs);
-  const x = c.x, z = c.z; if (bank(c, c.r || .42, obs) && m > .1) { c.x = x + mx * .5; c.z = z + mz * .5; c.y = 0; c.vy = 0; }   // NPC que caiu na água sobe sozinho quando chega à borda
+  if (c.kit && !wet && !can(c, 'nadar') && (c.y || 0) > -.1 && (c.y || 0) < 1 && deep(c.x, c.z) && !deep(x0, z0)) { if (!deep(c.x, z0)) c.z = z0; else if (!deep(x0, c.z)) c.x = x0; else { c.x = x0; c.z = z0; } }   // quem não sabe nadar não entra andando
+  const x = c.x, z = c.z; if (bank(c, c.r || .42, obs) && m > .1 && !(c.sunk && headUnder(c))) { c.x = x + mx * .5; c.z = z + mz * .5; c.y = 0; c.vy = 0; }   // NPC que caiu na água sobe sozinho quando chega à borda
   vstep(c, dt, obs);
 }
 // linha de visão na altura dos olhos

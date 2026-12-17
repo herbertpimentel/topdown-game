@@ -65,7 +65,7 @@ A('Emboscar', {
 });
 ```
 
-Depois inclua o nome num pacote (`PACKS`) e o pacote num arquétipo. Se faltar uma condição ou uma tarefa, registre com `defineCondition` (`conditions.js`) ou `defineTask` (`tasks/`). O servidor não sobe se uma agenda citar um nome que não existe.
+Depois inclua o nome num pacote (`PACKS`, em `shared/npcs.js`) e o pacote num arquétipo. Para poder ligar e desligar por classe, cite a agenda em `agendas` de uma habilidade ([HABILIDADES.md](HABILIDADES.md)). Se faltar uma condição ou uma tarefa, registre com `defineCondition` (`conditions.js`) ou `defineTask` (`tasks/`). O servidor não sobe se uma agenda citar um nome que não existe.
 
 ### Dar um lugar para patrulhar ou vigiar
 

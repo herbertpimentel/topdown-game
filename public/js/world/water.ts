@@ -5,7 +5,7 @@ import { S } from '../core/state.js';
 import { PI, WATER } from '/shared/core.js';
 import { GRAD, mat, floor } from '../render/materials.js';
 import { wAdd } from './worldState.js';
-import { ringFx } from '../fx/effects.js';
+import { ringFx, plopFx, bubbleFx } from '../fx/effects.js';
 import { strokeSfx } from '../audio/sfx.js';
 import { dv, pv } from '../audio/audio.js';
 
@@ -72,6 +72,10 @@ export function updateWater(dt) {
   if (!S.pools.length) return; const t = performance.now() / 1000;
   if (skins.length) { skins[1].map.offset.set(t * .022 + Math.sin(t * .5) * .03, t * .015); skins[2].map.offset.set(-t * .018, t * .02 + Math.cos(t * .4) * .03); }
   for (const c of S.charMap.values()) {
+    if (c.flags & (16777216 | 33554432) && !c.dead && c.g.visible) {   // se debatendo espirra água; no fundo, sobem bolhas
+      c.gasp = (c.gasp || 0) - dt; if (c.gasp <= 0) { if (c.flags & 33554432) { c.gasp = .35 + Math.random() * .5; bubbleFx(c.x, (c.y || 0) + 1.55, c.z); } else { c.gasp = .3 + Math.random() * .3; plopFx(c.x + (Math.random() - .5) * .9, c.z + (Math.random() - .5) * .9, .16, 3); } }
+      if (c.flags & 33554432) continue;
+    }
     const y = c.y || 0; if (!((c.floorY ?? 0) < -.1 && y < .1) || !c.g.visible || c.dead && (c.deathT || 0) > 1) continue; const sp = Math.hypot(c.vx || 0, c.vz || 0); c.wetT = (c.wetT || 0) - dt * (.5 + sp * .55); if (c.wetT > 0) continue; c.wetT = .55;
     S.FY = WATER.level - .085; ringFx(c.x, c.z, sp > 1 ? 1.5 : 1, sp > 1 ? .34 : .18, 0xbfeaf2, 1.1); S.FY = 0; if (sp > .8) strokeSfx(Math.min(1, sp / 3.5), dv(c.x, c.z), pv(c.x));
   }

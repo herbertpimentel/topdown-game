@@ -1,14 +1,16 @@
 // Vida e dano: personagens (ferir, queimar, morrer) e props destrutíveis (material, explosão em cadeia, carcaça).
 import { rand, round2 as r2 } from '../../shared/math.js';
-import { collide, passable, los } from '../../shared/physics.js';
+import { collide, passable, los, drowning } from '../../shared/physics.js';
+import { DROWN } from '../../shared/movement.js';
 import { rayBox, boxDist } from '../../shared/math.js';
-import { ZONE_MUL, ZONE_ID, VEST, HELMET, LIMP, DOWN, KNOCK, SEVER, LEG_BITS, sideX, limbAt, limbHp, closeBlast, fallHarm } from '../../shared/wounds.js';
+import { ZONE_MUL, ZONE_ID, VEST, HELMET, LIMP, DOWN, KNOCK, SEVER, LEG_BITS, sideX, limbAt, limbHp, limbAbility, closeBlast, fallHarm } from '../../shared/wounds.js';
 import { HEAL } from '../../shared/bag.js';
 import { dmgMul } from '../../shared/materials.js';
 import { propType } from '../../shared/props.js';
 import { LOOT, rollLoot } from '../../shared/items.js';
 import { DRIVE, placeCar } from '../../shared/vehicle.js';
 import { tiltProp } from '../../shared/tilt.js';
+import { can, val, lack } from '../../shared/abilities.js';
 import { propRow } from '../net/Protocol.js';
 
 const FALL_T = 1;   // tempo da queda de um poste (a do cliente: knocked.js)
@@ -46,40 +48,42 @@ export class DamageSystem {
     if (c.hp <= 0) {
       if (this.canGoDown(c, zone, dmg - before, force)) this.goDown(c, dx, dz, src, false, force);
       else this.kill(c, dx, dz, src, force);
-    } else if (c.kind === 'civ' && !c.down) this.goDown(c, dx, dz, src, true);   // civil atingido cai e rasteja
+    } else if (c.kind === 'civ' && !c.down && can(c, 'cair_ferido')) this.goDown(c, dx, dz, src, true);   // civil atingido cai e rasteja
     else this.wallStagger(c, dx, dz, dmg, force);
-    if (limb >= 0) { c.lim[limb] += raw; if (c.lim[limb] >= limbHp(limb) * (c.dead ? SEVER.dead : 1)) this.sever(c, limb, dx, dz, src, force, raw > 60); }
+    if (limb >= 0 && this.cuts(src)) { c.lim[limb] += raw * (src ? val(src, 'arrancar', 'forca', 1) : 1); if (c.lim[limb] >= limbHp(limb) * val(c, limbAbility(limb), 'resistencia', 1) * (c.dead ? SEVER.dead : 1)) this.sever(c, limb, dx, dz, src, force, raw > 60); }
   }
 
   /* ---------- desmembramento (regras em shared/wounds.js) ---------- */
+  cuts(src) { return !src || can(src, 'arrancar'); }
   // high: arranca na raiz (ombro, quadril); senão no cotovelo ou joelho
   sever(c, i, dx, dz, src, force = 3, high = false) {
-    const bit = 1 << i; if (c.gone & bit || c.god) return false;
-    if (!c.dead && (c.team !== 'e' || i === 0)) return false;
+    const bit = 1 << i; if (c.gone & bit || c.god || !can(c, limbAbility(i))) return false;
+    if (!c.dead && (c.team !== 'e' || i === 0 || val(c, limbAbility(i), 'quando', 'vivo') === 'morte')) return false;
     c.gone |= bit; this.W.emit('gb', c.id, i, high ? 1 : 0, r2(dx), r2(dz), r2(force)); if (c.dead) return true;
     if (bit & LEG_BITS) {
       c.knock = 0; c.leg = 1;
-      if (c.inf) { c.down = c.crawl = true; c.ai.stun = .7; } else if (!c.down) this.goDown(c, dx, dz, src, true, force); else c.bleed = DOWN.gunman.bleed;
+      if (c.inf && !can(c, 'sem_perna')) this.kill(c, dx, dz, src, force); else if (c.inf) { c.down = c.crawl = true; c.ai.stun = .7; } else if (!can(c, 'cair_ferido')) this.kill(c, dx, dz, src, force); else if (!c.down) this.goDown(c, dx, dz, src, true, force); else c.bleed = DOWN.gunman.bleed;
     } else if (!c.inf) {
       this.game.loot.dropWeapon(c, dx, dz); c.disarmed = true; c.rl = 0; c.bleed = Math.max(c.bleed, SEVER.bleed); c.ai.stun = .5; this.game.bark(c, 'Meu braço!', 0);
-    }
+    } else if (!can(c, 'sem_braco')) { c.disarmed = true; c.bleed = Math.max(c.bleed, SEVER.bleed * 3); }
     return true;
   }
   // escopeta colada que matou: leva junto o que estava na mira
-  tear(c, zone, dx, dz, force) {
+  tear(c, zone, dx, dz, force, src = null) {
+    if (!this.cuts(src)) return;
     const side = Math.random() < .5 ? 0 : 1, first = zone === 'head' ? 0 : zone === 'legs' ? 3 + side : 1 + side;
     this.sever(c, first, dx, dz, null, force, true); if (Math.random() < .35) this.sever(c, zone === 'legs' ? 4 - side : 1 + (1 - side), dx, dz, null, force);
   }
   // explosão: quem morre perto do centro se despedaça; quem sobrevive pode perder uma perna
-  blastLimbs(c, dmg, dx, dz) {
-    if (c.god) return;
+  blastLimbs(c, dmg, dx, dz, src = null) {
+    if (c.god || !this.cuts(src)) return;
     if (!c.dead) { if (dmg > 55 && Math.random() < .3) this.sever(c, 3 + (Math.random() * 2 | 0), dx, dz, null, 7, true); return; }
     let n = dmg > 105 ? 3 : dmg > 70 ? 2 : dmg > 45 ? 1 : 0;
     for (const i of [0, 1, 2, 3, 4].sort(() => Math.random() - .5)) if (n > 0 && this.sever(c, i, dx, dz, null, 8, Math.random() < .6)) n--;
   }
   // ferido demais para ficar de pé, mas ainda não morto: cabeça, explosão e escopeta colada matam na hora
   canGoDown(c, zone, overkill, force) {
-    const D = DOWN[downKind(c)]; if (!D || (c.down && !(c.knock > 0)) || c.inf) return false;
+    const D = DOWN[downKind(c)]; if (!D || (c.down && !(c.knock > 0)) || c.inf || !can(c, 'cair_ferido')) return false;
     if (zone === 'head' || overkill > DOWN.maxOverkill || force >= DOWN.maxForce) return false;
     return c.forceDown || Math.random() < D.chance;   // forceDown: boneco de teste (DEV)
   }
@@ -120,13 +124,20 @@ export class DamageSystem {
     this.hurt(c, H.dmg, 0, 0, null, c.x, c.z, 0, 1);
   }
   burn(c, d) {
-    if (c.dead || c.team === 'n' || c.swim || c.wade) return;   // na água não queima
+    if (c.dead || c.team === 'n' || c.swim || c.wade || c.sunk) return;   // na água não queima
     c.hp -= c.car ? d * DRIVE.soft : d; if (c.team === 'e') this.game.awareness.alert(c);
     this.W.emit('u', c.id); this.pauseRegen(c);
     if (c.kind === 'ally') this.game.bark(c, 'Tô pegando fogo!', 5);
     if (c.hp <= 0) this.kill(c, rand(-1, 1), rand(-1, 1), null, 1.5);
   }
-  pauseRegen(c) { if (c.kind === 'player') { const p = this.game.players.get(c.pid); if (p) p.regenT = HEAL.wait; } }
+  // sem saber nadar, o ar acaba e depois a vida (DROWN em shared/movement.js; por classe, na habilidade nadar). true = morreu agora
+  drown(c, dt) {
+    if (!drowning(c, this.W.obs)) { c.air = Math.min(1, (c.air ?? 1) + dt / DROWN.back); return false; }
+    c.air = Math.max(0, (c.air ?? 1) - dt / Math.max(.1, lack(c, 'nadar', 'ar', DROWN.air))); if (c.air > 0 || c.god) return false;
+    c.hp -= lack(c, 'nadar', 'dano', DROWN.dmg) * dt; this.pauseRegen(c); if (this.W.t >= (c.gaspT || 0)) { c.gaspT = this.W.t + .6; this.W.emit('u', c.id); }
+    if (c.hp > 0) return false; c.lastZone = null; const p = c.kind === 'player' && this.game.players.get(c.pid); if (p) this.game.toastAll(`${p.name} se afogou`); this.kill(c, 0, 0, null, 0); return true;
+  }
+  pauseRegen(c) { if (c.kind === 'player') { const p = this.game.players.get(c.pid); if (p) p.regenT = val(c, 'regenerar', 'espera', HEAL.wait); } }
   kill(c, dx, dz, src, force) {
     const W = this.W, wasDown = c.down ? 1 : 0; c.dead = true; c.down = false; c.bleed = 0; c.byNpc = !!src && src.team === 'e';
     c.fly = { vx: dx * force, vz: dz * force, spin: rand(-1, 1) * force * .8 };   // o servidor só desliza o corpo; o ragdoll é do cliente

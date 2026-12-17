@@ -1,6 +1,6 @@
 // Collectable: itens no chão. E pega, com o gesto de abaixar; cada tipo tem o seu efeito em COLLECT.
 import { rand, round2 as r2 } from '../../shared/math.js';
-import { MELEE, PICK, findPickup, canTake } from '../../shared/melee.js';
+import { MELEE, PICK, findPickup, canTake, canUse } from '../../shared/melee.js';
 import { WD } from '../../shared/weapons.js';
 import { BAG } from '../../shared/bag.js';
 import { gearName } from '../../shared/inventory.js';
@@ -44,11 +44,14 @@ export class LootSystem {
     const k = { id: W.ids.pickup++, kind, x: p.x, z: p.z, y: groundAt(p.x, p.z, p.y, W.obs), at: W.t + .6, ...more }; W.pickups.set(k.id, k); W.emit('p+', k.id, kind, r2(k.x), r2(k.z), r2(k.y), r2(c.x), r2(c.z));
   }
   collect(p, k) {
+    if (this.game.items.single(p) && k.kind !== p.inventory.hand && (WD[k.kind] || MELEE[k.kind] || BAG[k.kind])) {   // sem inventário: troca o que tem na mão por este
+      const old = p.inventory.hand; this.game.items.release(p, k.x - p.char.x, k.z - p.char.z); this.game.items.hold(p, k.kind, k); p.toast(old === 'fist' ? 'Pegou: ' + gearName(k.kind) : `Trocou ${gearName(old)} por ${gearName(k.kind)}`); this.W.pickups.delete(k.id); this.W.emit('p-', k.id); return true;
+    }
     const fx = WD[k.kind] ? COLLECT.weapon : MELEE[k.kind] ? COLLECT.melee : BAG[k.kind] ? COLLECT.bag : COLLECT[k.kind]; if (fx ? fx(p, k.kind, this.game, k) === false : !this.game.mode.collect(p, k)) return false;
     this.W.pickups.delete(k.id); this.W.emit('p-', k.id); return true;
   }
   // o que interessa saber do jogador para oferecer um item
-  state(p) { const c = p.char; const s = { mel: c.mel }; for (const B of Object.values(BAG)) s[B.bag] = p[B.bag]; return s; }
+  state(p) { const c = p.char; const s: any = { mel: c.mel }; if (this.game.items.single(p)) s.only = p.inventory.hand; for (const B of Object.values(BAG)) s[B.bag] = p[B.bag]; return s; }
   // item ao alcance da mão (o mais perto que serve), sem parede no meio
   reachable(p) { const c = p.char, W = this.W; return findPickup(c, [...W.pickups.values()], this.state(p), k => !(k.at > W.t) && los(c.x, c.z, k.x, k.z, W.obs, c.y || 0, k.y || 0)); }
   // abaixa e pega: a mão chega ao chão um pouco depois, e leva também o que estiver junto
@@ -56,8 +59,8 @@ export class LootSystem {
     const c = p.char, W = this.W, dx = k.x - c.x, dz = k.z - c.z; if (Math.hypot(dx, dz) > .15) c.ang = Math.atan2(dx, dz);
     c.busy = PICK.T; W.emit('pu', c.id, r2((k.y || 0) - (c.y || 0)), r2(Math.min(.75, Math.hypot(dx, dz))));
     W.later(PICK.at, () => {
-      if (c.dead || c.down) return; const near = [...W.pickups.values()].filter(q => q !== k && !(q.at > W.t) && !MELEE[q.kind] && !(WD[q.kind] && p.inventory.full && p.inventory.has(q.kind) < 0) && Math.hypot(q.x - k.x, q.z - k.z) < PICK.near && Math.abs((q.y || 0) - (k.y || 0)) < .3);
-      for (const q of [k, ...near]) if (W.pickups.has(q.id) && canTake(q.kind, this.state(p))) this.collect(p, q);
+      if (c.dead || c.down) return; const alone = this.game.items.single(p), near = [...W.pickups.values()].filter(q => !(alone && q.kind !== 'ammo') && q !== k && !(q.at > W.t) && !MELEE[q.kind] && !(WD[q.kind] && p.inventory.full && p.inventory.has(q.kind) < 0) && Math.hypot(q.x - k.x, q.z - k.z) < PICK.near && Math.abs((q.y || 0) - (k.y || 0)) < .3);
+      for (const q of [k, ...near]) if (W.pickups.has(q.id) && canUse(c, q.kind) && canTake(q.kind, this.state(p))) this.collect(p, q);
     });
   }
 }

@@ -6,6 +6,7 @@ import { los, shotClear } from '../../shared/physics.js';
 import { npcWeapon } from '../../shared/weapons.js';
 import { PASSIVE, EV } from './core/registry.js';
 import { HIDE, LAMP, IMPACT } from '../../shared/stealth.js';
+import { can } from '../../shared/abilities.js';
 
 const MURK = { clear: 1, wet: 1, rain: .9, fog: .7, storm: .75 }, DAMP = { clear: 1, wet: 1, rain: .8, fog: 1, storm: .65 };
 
@@ -23,11 +24,13 @@ const mark = (c, k, t) => { if (c.pid && k >= spotted(c, t)) { c.seenK = k; c.se
 export function look(m, game) {
   const e = m.npc, W = game.world, S = m.def.senses, now = m.now, passive = PASSIVE.has(m.state), murk = MURK[game.env[1]] || 1;
   const step = now - (m.tLook ?? now - m.def.temper.think); m.tLook = now; const far = passive ? S.sprint : Math.max(S.combat, e.weapon && npcWeapon(e.weapon).sight || 0);
+  const sees = can(e, 'perceber'), notes = can(e, 'notar');
   let top = 0; m.notice = m.notice || new Map();
   for (const c of W.chars) {
-    const d = Math.hypot(c.x - e.x, c.z - e.z); if (c.lamp) glow(m, c, d, murk, game); if (c === e || d > far) { drop(m, c, now); continue; }
-    if (c.dead) { const r = m.mem.get(c.id); if (r && (r.visible || (d < 12 && los(e.x, e.z, c.x, c.z, W.obs, e.y, c.y)))) m.mem.forget(c.id); body(m, c, d, W); continue; }   // só sabe que morreu quem vê
+    const d = Math.hypot(c.x - e.x, c.z - e.z); if (c.lamp && notes) glow(m, c, d, murk, game); if (c === e || d > far) { drop(m, c, now); continue; }
+    if (c.dead) { const r = m.mem.get(c.id); if (r && (r.visible || (d < 12 && los(e.x, e.z, c.x, c.z, W.obs, e.y, c.y)))) m.mem.forget(c.id); if (notes) body(m, c, d, W); continue; }   // só sabe que morreu quem vê
     if (!hostile(m, c)) { m.mem.forget(c.id); continue; }
+    if (!sees) { drop(m, c, now); continue; }
     if (c.team === 'e' && !e.near && passive) continue;   // NPC contra NPC só começa com um jogador por perto
     const rec = m.mem.get(c.id), known = rec && (rec.visible || (!passive && now - rec.t < 4)), off = Math.abs(angDiff(Math.atan2(c.x - e.x, c.z - e.z), e.ang));
     const cone = off < (passive ? S.fov : S.fovAlert) && Math.abs(Math.atan2((c.y || 0) - (e.y || 0), d)) < S.vfov, moving = Math.hypot(c.vx ?? 1, c.vz ?? 1) > .6;
@@ -74,7 +77,7 @@ function body(m, c, d, W) {
 export function suspect(m, p) { const o = m.place; if (o && o.conf * Math.exp(-(m.now - o.t) / m.def.memory.persist) > p.conf) return false; m.place = p; return true; }
 
 export function listen(m, game) {
-  const e = m.npc, A = game.awareness, S = m.def.senses, now = m.now, damp = DAMP[game.env[1]] || 1, from = m.heard ?? A.seq; m.heard = A.seq;
+  const e = m.npc, hears = can(e, 'perceber'), notes = can(e, 'notar'), A = game.awareness, S = m.def.senses, now = m.now, damp = DAMP[game.env[1]] || 1, from = m.heard ?? A.seq; m.heard = A.seq;
   for (const s of A.sounds) {
     if (s.seq <= from || s.by === e) continue; const ally = s.by && s.by.faction === e.faction; if (ally && !s.info) continue;
     if (s.src && (s.src === e || s.src.faction === e.faction || s.src.team === 'e' && !e.near && !e.inf)) continue;   // bala dos nossos, ou briga de NPC longe do jogador
@@ -83,7 +86,8 @@ export function listen(m, game) {
     const loud = 1 - d / r; m.lastSound = s; m.sounds = [...(m.sounds || []).slice(-4), s];
     // grito de um colega: ele conta o que viu
     if (s.info) { if (hostile(m, s.info.ch)) tell(m, { ...s.info, from: s.by.id }); continue; }
-    if (s.cat === 'bala' && !e.inf && d < IMPACT.near && (d < 1.5 || los(e.x, e.z, s.x, s.z, game.world.obs, e.y, s.y))) { danger(m, s); continue; }
+    if (s.cat === 'bala' && !e.inf && d < IMPACT.near && (d < 1.5 || los(e.x, e.z, s.x, s.z, game.world.obs, e.y, s.y))) { if (notes) danger(m, s); continue; }
+    if (!hears) continue;
     // NPC barulhento só interessa a quem já pode brigar com ele
     if (s.by && s.by.team === 'e' && !e.near && !e.inf) continue;
     const err = Math.min(4, d * .12), x = s.x + m.rand(-err, err), z = s.z + m.rand(-err, err), conf = clamp(m.def.memory.soundTrust * (s.by ? 1 : .6) * (.75 + loud * .5), .1, .95);

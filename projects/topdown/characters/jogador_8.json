@@ -1,6 +1,7 @@
 {
   "id": "jogador_8",
   "name": "Jogador 8",
+  "class": "player",
   "playable": true,
   "look": {
     "skin": 3,

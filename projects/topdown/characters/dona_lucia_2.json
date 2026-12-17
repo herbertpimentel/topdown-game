@@ -1,6 +1,7 @@
 {
   "id": "dona_lucia_2",
   "name": "Dona Lúcia",
+  "class": "civilian",
   "playable": false,
   "voice": "mulher",
   "look": {

@@ -43,14 +43,14 @@ io.on('connection', sock => {
   let p = null, game = null;
   // um arquivo com defeito no projeto não pode derrubar o servidor nem as outras partidas
   const on = (name, f) => sock.on(name, (...a) => { try { f(...a); } catch (e) { console.error(name, e); } });
-  on('join', (name, level, preview, project) => {
+  on('join', (name, level, preview, project, hero) => {
     if (p) return; const id = String(project);
     try {
       if (preview) {
         if (JSON.stringify(preview).length > 10 * 1024 * 1024) throw new Error('Mapa grande demais.');
         validateLevel(preview); game = new Game(io.to(sock.id), seed => makeLevel(preview, seed), id); previews.add(game);
       } else { game = matchOf(id, level); sock.join('project:' + id); }
-      p = game.join(sock, name, level);
+      p = game.join(sock, name, level, hero);
     } catch (e) {
       console.error('join', e.message); previews.delete(game); if (game && !game.players.size && games.get(id) === game) games.delete(id);
       if (!preview) sock.leave('project:' + id); game = null; sock.emit('joinError', e.message);

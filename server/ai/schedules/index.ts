@@ -1,5 +1,6 @@
 // Pacotes de agendas. Um arquétipo (shared/npcs.js) escolhe pacotes pelo nome; a mesma agenda serve a vários.
-// Agenda nova: defineSchedule aqui (ou em outro módulo importado em server/ai/index.js) e o id num pacote.
+// Agenda nova: defineSchedule aqui (ou em outro módulo importado em server/ai/index.js) e o id num pacote (PACKS, em shared/npcs.js)
+// ou nas agendas de uma habilidade (shared/abilityCatalog.js).
 import { defineSchedule, STATE as S, AWAKE } from '../core/registry.js';
 
 // granada no pé ou braço arrancado interrompem qualquer agenda
@@ -7,17 +8,6 @@ const A = (id, s) => defineSchedule(id, { ...s, interrupt: [...new Set([...(s.in
 const URGENTE = ['INFECTADO_PERTO'];
 const CALMO = [S.IDLE, S.PATROL], PRONTO = [S.ALERT, S.INVESTIGATE, S.SEARCH, S.REGROUP];
 
-export const PACKS = {
-  guarda: ['Guardar', 'VigiarPonto', 'VoltarAoPosto', 'ObservarVulto', 'ManterProntidao'],
-  patrulha: ['Patrulhar', 'AcompanharLider'],
-  investigacao: ['InvestigarLugar', 'CobrirInvestigacao', 'ObservarVulto', 'ManterProntidao'],
-  combate: ['ReagirAoContato', 'Engajar', 'Suprimir', 'Avancar', 'ManterPosicao', 'RecarregarAbaixado', 'FugirDaGranada', 'DefenderDeInfectado', 'FugirDesarmado'],
-  cobertura: ['TomarCobertura', 'AtacarDaCobertura', 'EsperarNaCobertura', 'RecarregarEmCobertura'],
-  flanco: ['Flanquear'], granada: ['LancarGranada'],
-  busca: ['VerificarUltimaPosicao', 'VarrerArea', 'CobrirBusca', 'ManterProntidao'],
-  grupo: ['Reagrupar'], ferido: ['LutarCaido'], encontro: ['AssumirPosicao'],
-  vagar: ['Vagar', 'ObservarVulto', 'ManterProntidao'], mordida: ['Morder', 'Perseguir']
-};
 
 /* ---------- calma: guarda e patrulha ---------- */
 A('Guardar', { states: CALMO, prio: 10, tasks: [['OlharEmVolta', { t: [4, 8] }]], interrupt: ['SUSPEITA'] });

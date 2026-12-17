@@ -81,6 +81,8 @@ for (const k of ['cone', 'work_light', 'bush', 'tall_grass', 'manhole', 'paper',
   def(k, 'Decoração', { ent: 'deco', k });
 /* ---------- entidades ---------- */
 def('infected', 'Personagens', { ent: 'inf' });     // opções: n (quantos), r (espalhamento)
+// classe ou personagem do projeto. Opções: arch (id da classe ou '@id' do personagem; docs/HABILIDADES.md), ang, w, hp, sq
+def('character', 'Personagens', { ent: 'gun', arch: 'militia' });
 def('gunman', 'Personagens', { ent: 'gun' });       // opções: ang (para onde olha), w (arma; sem isso, é sorteada)
 // NPCs por arquétipo (shared/npcs.js). Opções: ang, w (arma), hp, sq (etiqueta do esquadrão; sem ela, vizinhos se juntam)
 def('police', 'Personagens', { ent: 'gun', arch: 'police' });
@@ -186,8 +188,8 @@ export function buildLevel(L, seed = 1, ids = null) {
     if (p.room) { const q = p.room, [qx, qz] = rot(q.x || 0, q.z || 0, r); W.rooms.push({ x: wx + qx, z: wz + qz, w: r & 1 ? q.d : q.w, d: r & 1 ? q.w : q.d, y: base, h: base + q.h, k: q.k || 'loja' }); }
     if (p.parts) { for (const [n, lx, lz, lo] of p.parts) place(n, lx, lz, lo || {}, { x: wx, z: wz, r, y: base }); return; }
     if (p.ent) {
-      if (p.ent === 'inf') for (let i = 0; i < (o.n || 1); i++) { const k = o.r ?? 1.5; W.enemies.push({ x: wx + R(-k, k), z: wz + R(-k, k), y: base, hp: o.hp || 70, ang: R(0, Math.PI * 2), inf: 1 }); }
-      else if (p.ent === 'gun') { const [vx, vz] = rot(Math.sin(o.ang || 0), Math.cos(o.ang || 0), r); W.enemies.push({ x: wx, z: wz, y: base, hp: o.hp || 60, ang: Math.atan2(vx, vz), w: o.w, arch: p.arch, sq: o.sq }); }
+      if (p.ent === 'inf') for (let i = 0; i < (o.n || 1); i++) { const k = o.r ?? 1.5; W.enemies.push({ x: wx + R(-k, k), z: wz + R(-k, k), y: base, hp: o.hp, ang: R(0, Math.PI * 2), inf: 1, arch: o.arch }); }
+      else if (p.ent === 'gun') { const [vx, vz] = rot(Math.sin(o.ang || 0), Math.cos(o.ang || 0), r); W.enemies.push({ x: wx, z: wz, y: base, hp: o.hp, ang: Math.atan2(vx, vz), w: o.w, arch: o.arch || p.arch, sq: o.sq }); }
       else if (p.ent === 'squad') {
         const n = o.n || 4, g = o.gap || 1.5, a = o.ang || 0, sq = o.sq || `sq${seed}_${x}_${z}`, ws = [o.w].flat();
         for (let i = 0; i < n; i++) { const row = Math.ceil(i / 2), lx = (i % 2 ? 1 : -1) * row * g, lz = -row * g * .7, [sx, sz] = rot(lx * Math.cos(a) + lz * Math.sin(a), -lx * Math.sin(a) + lz * Math.cos(a), r), [vx, vz] = rot(Math.sin(a), Math.cos(a), r); W.enemies.push({ x: wx + sx, z: wz + sz, y: base, hp: o.hp, ang: Math.atan2(vx, vz), w: ws[i], arch: o.arch || p.arch, sq }); }

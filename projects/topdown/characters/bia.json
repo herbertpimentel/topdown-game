@@ -1,6 +1,7 @@
 {
   "id": "bia",
   "name": "Bia",
+  "class": "civilian",
   "playable": false,
   "voice": "mulher",
   "look": {

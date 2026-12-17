@@ -4,6 +4,7 @@
 import { PI, angDiff, boxDist, inBox, raySpan, clamp } from './math.js';
 import { placeCar } from './vehicle.js';
 import { propType } from './props.js';
+import { can, val } from './abilities.js';
 import { passable, los, blocksAt, WATER } from './physics.js';
 
 export const CARRY = { mass: 80, size: 1.45, reach: .95, lift: .55, up: 1.2, slow: .4 };   // peso e tamanho máximos, alcance, altura nas mãos, até que altura apoia em cima, quanto o peso máximo atrasa
@@ -13,8 +14,9 @@ const height = o => o.h - (o.y0 || 0);
 export const massOf = o => (o.tilt ? o.baseW * o.baseD * o.tilt[3] * (propType(o).density || 0) : (o.freeRot != null ? 4*o.hw*o.hd : o.w*o.d) * height(o) * (propType(o).density || 0));
 // solto no cenário: não é peça do roteiro, não está trancado, não queima no chão (lixeira com fogo) nem está em uso
 const loose = o => propType(o).density > 0 && !o.sid && !o.fixed && !o.lock && !o.burnBin && !o.dead && !o.held && (o.yaw === undefined || o.freeRot != null) && o.m !== 'solid';
-export const canPush = o => loose(o) && massOf(o) <= PUSH.mass;
-export const canCarry = o => loose(o) && !!propType(o).carry && massOf(o) <= CARRY.mass && (o.freeRot != null ? Math.max(o.hw,o.hd)*2 : Math.max(o.w,o.d)) <= CARRY.size;
+// limit: peso máximo de quem faz força (vem da classe do personagem)
+export const canPush = (o, limit = PUSH.mass) => loose(o) && massOf(o) <= limit;
+export const canCarry = (o, limit = CARRY.mass) => loose(o) && !!propType(o).carry && massOf(o) <= limit && (o.freeRot != null ? Math.max(o.hw,o.hd)*2 : Math.max(o.w,o.d)) <= CARRY.size;
 export const carrySlow = o => 1 - CARRY.slow * Math.min(1, massOf(o) / CARRY.mass);
 // peso de 0 a 1 para quem carrega e para quem empurra (animação)
 export const carryW = o => Math.min(1, massOf(o) / CARRY.mass), pushW = o => Math.min(1, massOf(o) / 400);
@@ -51,9 +53,9 @@ const bodyIn = (o, x, z, y, bodies, me, m) => bodies.some(b => b !== me && !b.de
 /* ---------- carregar ---------- */
 // objeto leve ao alcance, do lado para onde c olha (o mais perto), ou null
 export function findCarry(c, ang, obs) {
-  const y = c.y || 0; let best = null, bd = Infinity;
+  if (!can(c, 'carregar')) return null; const limit = val(c, 'carregar', 'peso', CARRY.mass), y = c.y || 0; let best = null, bd = Infinity;
   for (const o of obs) {
-    if (Math.abs(o.x - c.x) > 3 || Math.abs(o.z - c.z) > 3 || !canCarry(o)) continue;
+    if (Math.abs(o.x - c.x) > 3 || Math.abs(o.z - c.z) > 3 || !canCarry(o, limit)) continue;
     const d = boxDist(o, c.x, c.z), b = o.y0 || 0; if (d > CARRY.reach || d >= bd || b < y - .2 || b > y + 1.25 || inBox(o, c.x, c.z)) continue;
     if (Math.abs(angDiff(Math.atan2(o.x - c.x, o.z - c.z), ang)) > 1.1 || resting(o, obs).length) continue;
     if (!los(c.x, c.z, o.x, o.z, obs.filter(q => q !== o), y, y)) continue;
@@ -79,9 +81,9 @@ export function dropSpot(c, ang, o, obs, bodies = []) {
 /* ---------- empurrar ---------- */
 // objeto contra o qual p anda: { o, nx, nz (eixo do empurrão), k (quanto do passo vai nessa direção) } ou null
 function facing(p, mx, mz, obs) {
-  const y = p.y || 0, r = (p.r || .42) + .06;
+  if (!can(p, 'empurrar')) return null; const limit = val(p, 'empurrar', 'peso', PUSH.mass), y = p.y || 0, r = (p.r || .42) + .06;
   for (const o of obs) {
-    if (Math.abs(p.x - o.x) > o.w / 2 + r || Math.abs(p.z - o.z) > o.d / 2 + r || Math.abs((o.y0 || 0) - y) > .12 || !blocksAt(o, y) || !canPush(o)) continue;
+    if (Math.abs(p.x - o.x) > o.w / 2 + r || Math.abs(p.z - o.z) > o.d / 2 + r || Math.abs((o.y0 || 0) - y) > .12 || !blocksAt(o, y) || !canPush(o, limit)) continue;
     const dx = Math.abs(p.x - o.x) - o.w / 2, dz = Math.abs(p.z - o.z) - o.d / 2; if (Math.max(dx, dz) < 0 || Math.min(dx, dz) > 0) continue;   // de frente para uma face, não na quina
     const nx = dx > dz ? Math.sign(o.x - p.x) : 0, nz = dx > dz ? 0 : Math.sign(o.z - p.z), k = mx * nx + mz * nz; if (k > .7) return { o, nx, nz, k };
   }

@@ -12,6 +12,7 @@ import { linkWalls, resetWalls } from '../../world/walls.js';
 import { flat } from '../../world/worldState.js';
 import { mat } from '../../render/materials.js';
 import { buildAvatar, poseAvatar, specFor } from '../../characters/avatar.js';
+import { unitInfo } from '../prefabInfo.js';
 import { buildLevel, PREFABS, supportsTilt } from '/shared/prefabs.js';
 import { propRow } from '/shared/propRow.js';
 import { setupInteract } from '/shared/interactables.js';
@@ -42,8 +43,8 @@ export function textSprite(text, color = '#ffffff') {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, sizeAttenuation: false, toneMapped: false })); s.userData.ratio = w / 44; s.center.set(.5, 0); s.renderOrder = 20; s.raycast = () => {}; s.userData.label = 1; return s;
 }
 function addLabel(group, text, color, x, y, z) { const s = textSprite(text, color); s.position.set(x, y, z); group.add(s); }
-function figure(group, { x, y = 0, z, ang = 0 }, kind, col, seed, gun = null) {
-  const A = buildAvatar(specFor(kind, col, seed % 1e6)), weapon = gun && spawn('armas/' + (has('armas/' + gun) ? gun : 'enemy')); if (weapon) A.gunHold.add(weapon);
+function figure(group, { x, y = 0, z, ang = 0 }, kind, col, seed, gun = null, look = null) {
+  const A = buildAvatar(look || specFor(kind, col, seed % 1e6)), weapon = gun && spawn('armas/' + (has('armas/' + gun) ? gun : 'enemy')); if (weapon) A.gunHold.add(weapon);
   for (let i = 0; i < 12; i++) poseAvatar(A, { vx: 0, vz: 0, aim: 0, gun: weapon ? .75 : 0, hold: gun || '', rl: -1, eq: 1, crouch: 0, zombie: kind === 1 && col === 2 }, .05);
   A.root.position.set(x, y, z); A.root.rotation.y = ang; group.add(A.root);
   const arrow = new THREE.Mesh(arrowGeo, arrowMat); arrow.position.set(x, y + .04, z); arrow.rotation.y = ang; group.add(arrow);
@@ -86,7 +87,11 @@ export function buildRows(rows, seed) {
   }
   for (const [id, s] of Object.entries(L.spots)) { zone(group, s.x, s.y || 0, s.z, s.w, s.d, COLORS.spot); addLabel(group, id, COLORS.spot, s.x, (s.y || 0) + .4, s.z); }
   for (const s of L.encounters) { zone(group, s.x, 0, s.z, s.w, s.d, COLORS.encounter, .08); addLabel(group, s.id || 'encontro', COLORS.encounter, s.x, .4, s.z); }
-  L.enemies.forEach((e, i) => figure(group, e, 1, e.inf ? 2 : SKIN[e.arch] ?? 1, seed + i * 31, e.inf ? null : [e.w].flat()[0] || 'enemy'));
+  L.enemies.forEach((e, i) => {
+    const U = unitInfo(e.arch), inf = U ? U.role === 'infectado' : e.inf, calm = U && ['civil', 'aliado'].includes(U.role);
+    figure(group, e, calm ? U.role === 'aliado' ? 3 : 2 : 1, calm ? 0 : inf ? 2 : SKIN[U?.root || e.arch] ?? 1, seed + i * 31, inf || U?.role === 'civil' ? null : [e.w].flat()[0] || 'enemy', U?.look);
+  });
+  for (const [k, x, z, o] of known) if (k === 'character') { const id = o?.arch || PREFABS[k].arch, U = unitInfo(id); addLabel(group, U ? U.n.replace(' (personagem)', '') : id + '?', U ? '#e8e9ec' : '#ff6b6b', x, (o?.y || 0) + 2.1, z); }
   L.neutrals.forEach((e, i) => figure(group, e, 2, 0, seed + i * 31));
   for (const e of L.npcs) { figure(group, e, 2, 0, hash(String(e.id))); addLabel(group, e.id || '?', '#ffd36b', e.x, (e.y || 0) + 2.1, e.z); }
   for (const p of L.pickups) safe('item', () => pickup(group, p, known.find(r => r[1] === p.x && r[2] === p.z)?.[3]));

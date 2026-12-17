@@ -1,6 +1,7 @@
 {
   "id": "jogador_1",
   "name": "Jogador 1",
+  "class": "player",
   "playable": true,
   "look": {
     "eyes": "wide",

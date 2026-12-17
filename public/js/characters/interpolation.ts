@@ -9,7 +9,7 @@ import { interpCars } from '../world/driving.js';
 import { wAdd } from '../world/worldState.js';
 
 // marcas de travessia (salto, subida, nado, cabo, escada, viga): valem no instante que está na tela, não no último snapshot, para a pose casar com a posição
-const TRAV = 2 | 64 | 1048576 | 2097152 | 4194304 | 8388608;
+const TRAV = 2 | 64 | 1048576 | 2097152 | 4194304 | 8388608 | 16777216 | 33554432;
 function travOf(c, A, B, k) {
   c.flags = (c.srvFlags ?? c.flags) & ~TRAV | A[5] & TRAV; const a = A[13], b = B[13]; if (!(A[5] & 64) || !a) { c.vt = null; return; }
   const same = b && b[1] === a[1] && b[2] === a[2], q = a[0] + ((same ? b[0] : 1) - a[0]) * k, on = c.vt && c.vt.ex === a[1] && c.vt.ez === a[2];

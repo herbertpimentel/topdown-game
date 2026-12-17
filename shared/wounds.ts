@@ -65,12 +65,14 @@ export const REVIVE_HP = 35;
 
 // desmembramento: cada membro acumula o dano das balas que leva; passou do limite, é arrancado. Arma fraca quase nunca
 // consegue, rajada longa, escopeta de perto, rifle de precisão e explosão conseguem. Só inimigos perdem membro vivos;
-// jogador, aliado e civil, só ao morrer.
+// jogador, aliado e civil, só ao morrer. Quem arranca e quem pode perder o quê: habilidades de desmembramento, por classe.
 //   perna: infectado continua rastejando, soldado cai de vez · braço: soldado larga a arma e foge sangrando
 //   cabeça: só com o tiro que mata
 export const LIMBS = ['head', 'armL', 'armR', 'legL', 'legR'];   // bit em c.gone = 1 << índice
 export const LEG_BITS = 8 | 16, ARM_BITS = 2 | 4;
 export const SEVER = { hp: { head: 60, arm: 60, leg: 78 }, dead: .6, armAt: .24, armMul: .65, bleed: 3 };
+// habilidade que diz se o personagem pode perder o membro i
+export const limbAbility = i => i === 0 ? 'perder_cabeca' : i < 3 ? 'perder_braco' : 'perder_perna';
 // lado atingido: posição do acerto de través no corpo (negativo = esquerda do avatar, índice 0)
 export const sideX = (c, x, z) => (x - c.x) * Math.cos(c.ang) - (z - c.z) * Math.sin(c.ang);
 // membro que a bala pegou, ou -1 (tronco)

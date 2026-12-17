@@ -77,6 +77,8 @@ function plopFx(x, z, s, v = 5) {
   if (k > .25) for (let i = 0; i < 6 * k; i++) SM.emit(x + R(-s, s), y + .1, z + R(-s, s), R(-.5, .5), R(.5, 1.5), R(-.5, .5), R(.4, .8), .25, .5 + k, W, B, .32, 2.2, 1.5);
   const fy = S.FY; S.FY = y - .085; ringFx(x, z, .25 + s + 1.1 * k, .6, 0xd8f6ff, .55); if (s >= .1) ringFx(x, z, .6 + s + 2 * k, .35, 0xbfeaf2, 1.1); S.FY = fy; plopSfx(Math.min(1, k), dv(x, z), pv(x));
 }
+// bolhas subindo da boca de quem está submerso
+function bubbleFx(x, y, z) { const top = WATER.level - y; if (top <= 0) return; for (let i = 0; i < 4; i++) { const v = R(.9, 1.4); SM.emit(x + R(-.1, .1), y + R(0, .12), z + R(-.1, .1), R(-.12, .12), v, R(-.12, .12), Math.min(2, top / v), R(.05, .09), R(.1, .16), [.9, .98, 1], [.8, .95, 1], .8, 0, 0); } }
 // peça solta p (fl: chão dela) que se mexeu de y0 até a posição at: na água respinga, perde embalo e afunda até o fundo
 function waterFall(p, at, y0, s) {
   if (!S.pools.length || at.y > .3) return;
@@ -211,4 +213,4 @@ function addPickup(id, kind, x, z, y = 0, from = null) {
   g.rotation.y = R(0, TAU); g.position.set(x, y, z); wAdd(g); S.pickMap.set(id, { kind, at: performance.now() + (from ? 600 : 0), g, ring, item, x, z, y, lift: Math.max(0, floorAt(x, z) - y), t: R(0, 6), toss: from && { t: 0, x: from.x, z: from.z, r: R(-9, 9) } });
 }
 
-export { sparks, bloodFx, tracer, particle, decal, ICHOR, puff, muzzleFx, ringFx, splashFx, plopFx, waterFall, landFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup, throwMesh, rockFx };
+export { sparks, bloodFx, tracer, particle, decal, ICHOR, puff, muzzleFx, ringFx, splashFx, plopFx, bubbleFx, waterFall, landFx, casingFx, label, impactFx, explodeFx, destroyFx, addPickup, throwMesh, rockFx };

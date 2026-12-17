@@ -3,6 +3,7 @@ import { turn, angDiff } from '../../../shared/math.js';
 import { npcWeapon } from '../../../shared/weapons.js';
 import { isLow, los } from '../../../shared/physics.js';
 import { defineTask as T, RUNNING, DONE, FAILED } from '../core/registry.js';
+import { can, val } from '../../../shared/abilities.js';
 import { findCover, flankPoint, coverValid } from '../Tactics.js';
 
 const gun = m => npcWeapon(m.npc.weapon);
@@ -10,7 +11,7 @@ const toward = (c, p) => { const x = p.x - c.x, z = p.z - c.z, d = Math.hypot(x,
 
 // aponta e atira em rajadas, com pausa. t: alvo à vista (ou um ponto, com blind, para supressão)
 export function shoot(m, dt, t, extra = 0, blind = false) {
-  const e = m.npc, ai = e.ai; if (!t || (!blind && !m.enemy?.visible) || e.rl > 0 || e.disarmed) return false;
+  const e = m.npc, ai = e.ai; if (!t || (!blind && !m.enemy?.visible) || e.rl > 0 || e.disarmed || !can(e, 'atirar')) return false;
   const ta = Math.atan2(t.x - e.x, t.z - e.z); e.ang = turn(e.ang, ta, dt * 6);
   if (ai.cd === undefined) ai.cd = m.rand(.2, .6); ai.cd -= dt; if (ai.cd > 0 || Math.abs(angDiff(e.ang, ta)) >= .25) return false;
   if (m.chance(.92) && m.game.combat.friendAhead(e, t)) { ai.cd = .15; if (!(ai.blk > 0)) ai.blkS = m.chance(.5) ? -1 : 1; ai.blk = .5; return false; }   // não atira através do colega (quase sempre repara)
@@ -83,7 +84,7 @@ T('Suprimir', {
 });
 T('LancarGranada', {
   start(m) {
-    const t = m.enemy, e = m.npc; if (!t) return FAILED; m.tGrenade = m.now + m.rand(10, 18); e.crouch = false; e.ang = Math.atan2(t.x - e.x, t.z - e.z); if (!m.game.explosions) return FAILED;
+    const t = m.enemy, e = m.npc; if (!t) return FAILED; m.tGrenade = m.now + m.rand(10, 18) * val(e, 'granada', 'intervalo', 14) / 14; e.crouch = false; e.ang = Math.atan2(t.x - e.x, t.z - e.z); if (!m.game.explosions) return FAILED;
     m.game.explosions.throwGrenade(e, t.x + m.rand(-1.2, 1.2), t.z + m.rand(-1.2, 1.2));
   }
 });
@@ -95,7 +96,7 @@ T('DefenderDeInfectado', {
     const E = m.enemy, e = m.npc, ai = e.ai; e.crouch = false; ai.mel = (ai.mel || 0) - dt; if (!E?.inf || !E.visible || E.ch.dead) return DONE; const tg = E.ch, [dx, dz, l] = toward(e, tg);
     if (l < 1.8) {
       e.ang = turn(e.ang, Math.atan2(dx, dz), dt * 9);
-      if (ai.mel <= 0) { ai.mel = m.rand(1, 1.7); e.act = 2; e.actT = .45; m.W.emit('ml', e.id, 1, 1); m.game.damage.hurt(tg, 20, dx, dz, e, tg.x, tg.z, 1.2, 5); if (!tg.dead) tg.ai.stun = Math.max(tg.ai.stun || 0, .9); }
+      if (ai.mel <= 0) { ai.mel = m.rand(1, 1.7); e.act = 2; e.actT = .45; m.W.emit('ml', e.id, 1, 1); m.game.damage.hurt(tg, 20 * val(e, 'chute', 'dano', 1), dx, dz, e, tg.x, tg.z, 1.2, 5); if (!tg.dead) tg.ai.stun = Math.max(tg.ai.stun || 0, .9); }
       m.mv = [-dx, -dz, 3.2]; return RUNNING;
     }
     shoot(m, dt, tg); if (l > 7) return RUNNING;

@@ -6,6 +6,7 @@ import { PASSIVE } from '../ai/core/registry.js';
 import { lightAt, isGrass, inGrass, exposure, IMPACT, impactNoise } from '../../shared/stealth.js';
 import { boxDist } from '../../shared/math.js';
 import { propType } from '../../shared/props.js';
+import { can } from '../../shared/abilities.js';
 
 const LIFE = 1.2, SHADE = .15, STEP = { sprint: 8, walk: 2.2 };
 
@@ -33,7 +34,7 @@ export class AwarenessSystem {
     for (const c of W.chars) {
       if (!c.pid || c.dead) continue; const y = c.y || 0, low = !!(c.crouch || c.down), light = lightAt(W, c.x, y, c.z, this.game.env), grass = !c.car && inGrass(this.grass, c.x, y, c.z);
       const nook = low && light < .6 && W.obs.some(o => !propType(o).ghost && (o.y0 || 0) < y + .5 && o.h > y + .7 && Math.abs(o.x - c.x) < o.w / 2 + 1 && Math.abs(o.z - c.z) < o.d / 2 + 1 && boxDist(o, c.x, c.z) < .9);
-      c.hid = { k: c.car ? 1 : exposure({ light, grass, low, nook, moving: Math.hypot(c.vx || 0, c.vz || 0) > .6, lamp: c.lamp }), light, grass };
+      const k = c.car ? 1 : exposure({ light, grass, low, nook, moving: Math.hypot(c.vx || 0, c.vz || 0) > .6, lamp: c.lamp }); c.hid = { k: can(c, 'esconder') ? k : Math.max(1, k), light, grass };
     }
   }
   update() {

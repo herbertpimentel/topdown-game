@@ -3,6 +3,7 @@ import { turn, angDiff, TAU, boxDist } from '../../../shared/math.js';
 import { GR } from '../../../shared/config.js';
 import { defineTask as T, RUNNING, DONE, FAILED, EV, condition } from '../core/registry.js';
 import { shoot } from './gun.js';
+import { val } from '../../../shared/abilities.js';
 
 const ease = (c, x, z, k) => { c.ang = turn(c.ang, Math.atan2(x - c.x, z - c.z), k); };
 export const speedOf = (m, k = 'walk') => typeof k === 'number' ? k : m.def.speed[k] ?? m.npc.spd ?? 2.3;
@@ -46,16 +47,18 @@ T('Andar', {
     // travou? refaz o caminho; depois de algumas tentativas, desiste
     if ((d.chk += dt) > 1) { const moved = Math.hypot(c.x - d.px, c.z - d.pz); d.chk = 0; d.px = c.x; d.pz = c.z; if (moved < .3) { if (++d.bad >= m.def.temper.navTries) { m.noPath(P.to, q); return FAILED; } const r = m.nav.find(c, q.x, q.z, q.y || 0); if (r) { P.pts = r; P.i = 0; } } else d.bad = 0; }
     const aiming = p.shoot !== undefined && m.enemy?.visible; if (aiming) shoot(m, dt, m.enemy.ch, p.shoot);
-    if (m.def.doors === 'esmurra') { const o = doorAhead(m, g); if (o) return bang(m, o, dt); }
-    m.mv = m.brain.goTo(c, g.x, g.z, d.sp, dt, { face: !aiming, openDoors: m.def.doors !== 'esmurra' }); return RUNNING;
+    if (breaks(m)) { const o = doorAhead(m, g); if (o) return bang(m, o, dt); }
+    m.mv = m.brain.goTo(c, g.x, g.z, d.sp, dt, { face: !aiming, openDoors: !m.def.doors || m.def.doors === 'abre' }); return RUNNING;
   },
   finish(m) { m.path = null; }, cancel(m) { m.path = null; }
 });
 export function doorAhead(m, g) { const c = m.npc, d = Math.hypot(g.x - c.x, g.z - c.z) || 1, x = c.x + (g.x - c.x) / d * .6, z = c.z + (g.z - c.z) / d * .6; return m.W.obs.find(o => o.t === 'door' && !o.open && boxDist(o, x, z) < .45); }
-// porta fechada no caminho: esmurra até ceder
+export const breaks = m => m.def.doors === 'esmurra' || m.def.doors === 'arromba';
+// porta fechada no caminho: abre com um chute ('arromba') ou bate até ceder ('esmurra')
 export function bang(m, o, dt) {
   const e = m.npc, ai = e.ai, G = m.game; ai.bang = (ai.bang || 0) - dt;
-  if (ai.bang <= 0) { ai.bang = 1; e.act = 1; e.actT = .45; m.W.emit('ml', e.id, 0, 2); G.damage.damageProp(o, 22, 0, 0, 'melee'); if (o.hp < 40) G.interaction.setDoor(o, true, true, e); }
+  const kick = m.def.doors === 'arromba';
+  if (ai.bang <= 0) { ai.bang = 1; e.act = kick ? 2 : 1; e.actT = .45; m.W.emit('ml', e.id, kick ? 1 : 0, 2); if (!kick) G.damage.damageProp(o, 22 * val(e, 'forcar', 'dano', 1), 0, 0, 'melee'); if (kick || o.hp < 40) G.interaction.setDoor(o, true, true, e); }
   return RUNNING;
 }
 

@@ -1,9 +1,9 @@
 // Menu radial (equipar) e mochila: o que o jogador carrega, em lugares fixos, iguais às teclas 1 a 0, mais o de guardar tudo (Z). Só se usa o que está na mão.
 // O estado vem do servidor em S.me; aqui só se pede (sw: equipar, dp: largar).
 import { S } from '../core/state.js';
-import { HANDS, ORDER, WD, MIDS, BAG, GUNS_MAX, gearSlots, gearName, isToss } from '/shared/core.js';
+import { HANDS, ORDER, WD, MIDS, BAG, GUNS_MAX, gearSlots, gearName, isToss, can as able, canUse } from '/shared/core.js';
 import { $ } from '../core/util.js';
-import { sock } from '../net/net.js';
+import { sock, pred } from '../net/net.js';
 import { uiSfx } from '../audio/sfx.js';
 import { gearIcon, icon } from '../story/portrait.js';
 import { el, show, hide } from '../story/panels.js';
@@ -13,21 +13,21 @@ const send = a => { if (S.me && !S.me[13]) sock.emit('act', a); };
 export const handId = () => S.me ? HANDS[S.me[39]] || 'pistol' : 'pistol';
 export const countOf = id => S.me && BAG[id] ? S.me[BAG[id].me] || 0 : 0;
 const myMel = () => MIDS[S.charMap.get(S.myChar)?.mel] || 'fist';
-export const slots = () => gearSlots(S.me[9].map(w => ORDER[w[0]]), myMel(), countOf);
+export const slots = () => gearSlots(S.me[9].map(w => ORDER[w[0]]), myMel(), countOf).map(s => s.id && (!canUse(pred, s.id) || !able(pred, 'inventario') && s.id !== handId() && s.id !== 'fist') ? { ...s, id: null } : s);   // o que a classe não sabe usar não aparece
 const gunOf = id => S.me[9].find(w => ORDER[w[0]] === id);
 const amount = s => { if (s.kind === 'gun') { const w = gunOf(s.id); return w ? `${w[1]}/${w[2] < 0 ? '∞' : w[2]}` : ''; } return BAG[s.id] ? `${s.n}/${BAG[s.id].max}` : ''; };
 const KEYS = '1234567890Z', NONE = { gun: 'Sem arma', melee: 'Sem arma branca', med: 'Sem kit médico', grenade: 'Sem granada', rock: 'Sem pedra', bottle: 'Sem garrafa', can: 'Sem lata' };
 
 /* ---------- equipar ---------- */
-export function equip(id) { if (id && id !== handId()) send({ k: 'sw', id }); }
+export function equip(id) { if (!id || id === handId()) return; if (!able(pred, 'inventario')) toast('Sem inventário: só dá para levar um objeto'); else send({ k: 'sw', id }); }
 export const swapBack = () => send({ k: 'sw' });
 export function equipSlot(i) { if (!S.me) return; const s = slots()[i]; if (!s) return; if (s.id) equip(s.id); else toast(NONE[s.kind]); }
 // guarda o que está na mão; de novo, volta a ele
 export function emptyHands() { if (!S.me) return; if (handId() === 'fist') swapBack(); else equip('fist'); }
 // tecla de um item: põe na mão; de novo, volta ao anterior
-export function toggleItem(id) { if (!S.me) return; if (handId() === id) swapBack(); else if (countOf(id) > 0) equip(id); else toast(NONE[id]); }
+export function toggleItem(id) { if (!S.me) return; if (handId() === id) swapBack(); else if (countOf(id) > 0 && canUse(pred, id)) equip(id); else toast(NONE[id]); }
 // coisas de distração: cada toque passa para a próxima que tiver
-export function nextToss() { if (!S.me) return; const L = Object.keys(BAG).filter(k => isToss(k) && k !== 'grenade' && countOf(k) > 0); if (!L.length) return toast('Nada para arremessar'); equip(L[(L.indexOf(handId()) + 1) % L.length]); }
+export function nextToss() { if (!S.me) return; const L = Object.keys(BAG).filter(k => isToss(k) && k !== 'grenade' && countOf(k) > 0 && canUse(pred, k)); if (!L.length) return toast('Nada para arremessar'); equip(L[(L.indexOf(handId()) + 1) % L.length]); }
 // roda do mouse: tudo o que tem, na ordem do menu (mãos vazias só pelo menu ou Z)
 export function cycle(d) { if (!S.me) return; const L = slots().filter(s => s.id && s.id !== 'fist').map(s => s.id), i = L.indexOf(handId()); equip(L[(i < 0 ? 0 : i + d + L.length) % L.length]); }
 
@@ -51,7 +51,7 @@ function mark(i) {
   mid.replaceChildren(el('b', {}, s && !s.id ? NONE[s.kind] : gearName(id)), el('small', {}, s ? s.id === handId() ? 'Na mão' : s.id ? s.id === 'fist' ? 'Solte para guardar' : 'Solte para equipar' : '' : 'Na mão'));
 }
 export function openWheel(x = innerWidth / 2, y = innerHeight / 2) {
-  if (S.wheel || S.ui || !S.me || S.me[13] || S.drive) return false; const k = Math.min(1, (Math.min(innerWidth, innerHeight) - 16) / 400), m = 200 * k + 8;
+  if (S.wheel || S.ui || !S.me || S.me[13] || S.drive || !able(pred, 'inventario')) return false; const k = Math.min(1, (Math.min(innerWidth, innerHeight) - 16) / 400), m = 200 * k + 8;
   S.wheel = { x: Math.max(m, Math.min(innerWidth - m, x)), y: Math.max(m, Math.min(innerHeight - m, y)), sel: -1, k, armed: false }; S.wheel.ox = x; S.wheel.oy = y;
   root.style.left = S.wheel.x + 'px'; root.style.top = S.wheel.y + 'px'; root.style.transform = `translate(-50%,-50%) scale(${k})`; draw(); root.className = 'on'; return true;
 }

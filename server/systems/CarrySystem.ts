@@ -51,7 +51,7 @@ export class CarrySystem {
 
   update(dt) {
     const W = this.W;
-    for (const c of W.chars) if (c.carry) { if (c.carry.dead) c.carry = null; else if (c.dead || c.down || c.car || c.swim) this.release(c); else this.place(c); }
+    for (const c of W.chars) if (c.carry) { if (c.carry.dead) c.carry = null; else if (c.dead || c.down || c.car || c.swim || c.sunk) this.release(c); else this.place(c); }
     for (const o of [...W.loose]) { if (o.dead) { W.loose.delete(o); continue; } W.moved.add(o); this.fly(o, dt); }
     for (const f of W.fires) if (f.o) { f.x = f.o.x; f.z = f.o.z; }   // o fogo anda com o objeto
   }

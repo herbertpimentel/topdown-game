@@ -1,6 +1,6 @@
 // Entrada: teclado, mouse, toque (joysticks e botões) e gamepad.
 import { S } from '../core/state.js';
-import { PI, GMAX, THROWS, isToss, handsFull } from '/shared/core.js';
+import { PI, GMAX, THROWS, isToss, handsFull, can, ABILITIES } from '/shared/core.js';
 import { $, isTouch } from '../core/util.js';
 import { cv } from '../render/renderer.js';
 import { WEATHER, envState } from '../render/environment.js';
@@ -36,7 +36,7 @@ function wheelUp(by) { if (wheelBy !== by) return; wheelBy = null; if (wheelT) {
 function wheelCancel() { clearTimeout(wheelT); wheelT = 0; wheelBy = null; closeWheel(false); }
 // lanterna: um toque liga ou desliga; segurando, fica acesa só enquanto segura
 S.lamp = false; let lampT = 0;
-const lampDown = () => { if (!S.me || S.me[13] || S.drive) return; lampT = S.lamp ? 0 : performance.now(); S.lamp = !S.lamp; lampSfx(S.lamp); };
+const lampDown = () => { if (!S.me || S.me[13] || S.drive || !can(pred, 'lanterna')) return; lampT = S.lamp ? 0 : performance.now(); S.lamp = !S.lamp; lampSfx(S.lamp); };
 const lampUp = () => { if (lampT && S.lamp && performance.now() - lampT > 350) { S.lamp = false; lampSfx(false); } lampT = 0; };
 const grenadeCancel = () => { gAim = null; };
 const jump = () => { if (S.prone) return stance(true); S.jumpReq = true; };   // deitado, só levanta. Perto de beirada, cabo ou borda da água, a mesma tecla sobe, agarra ou sai
@@ -46,9 +46,9 @@ const melee = () => act({ k: 'ml' }), kick = () => act({ k: 'kk' });
 // segurar (ou B) deita: de pé, o corpo agacha e continua descendo. Deitado, um toque volta a agachar; correr ou saltar levanta
 S.prone = false; const HOLD = 320; let holdT = 0, late = false;
 function stance(c, p = false) { S.crouch = c || p; S.prone = p; const b = $('bCr'); if (b) { b.classList.toggle('on', S.crouch); b.textContent = p ? 'Deitado' : 'Agachar'; } }
-const goProne = () => { if (S.drive || pred.carry || pred.down || handsFull(pred)) return; stance(true, !S.prone); };
+const goProne = () => { if (S.drive || pred.carry || pred.down || handsFull(pred) || !can(pred, 'deitar')) return; stance(true, !S.prone); };
 function crouchDown() {
-  clearTimeout(holdT); late = false; if (S.drive) return; if (pred.sprint) { S.slideReq = true; return; }
+  clearTimeout(holdT); late = false; if (S.drive) return; if (pred.sprint && can(pred, 'deslizar')) { S.slideReq = true; return; } if (!can(pred, 'agachar')) return;
   if (S.prone) { stance(true); return; }
   if (S.crouch) late = true; else stance(true);   // já agachado: só levanta ao soltar, para poder segurar e deitar
   holdT = setTimeout(() => { late = false; if (S.crouch && !S.prone) goProne(); }, HOLD);
@@ -63,6 +63,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') reload(); if (e.code === 'KeyQ') wheelDown('q'); if (e.code === 'KeyE') interact(); if (e.code === 'KeyG') toggleItem('grenade'); if (e.code === 'KeyH') nextToss(); if (e.code === 'KeyX') toggleItem('med'); if (e.code === 'KeyZ') emptyHands(); if (e.code === 'KeyT') lampDown();
   if (e.code === 'KeyC' || e.code === 'ControlLeft') { e.preventDefault(); crouchDown(); } if (e.code === 'KeyB') goProne();
   if (e.code === 'KeyF') melee(); if (e.code === 'KeyV') kick();
+  if (pred.kit) for (const id in pred.kit) if (ABILITIES[id]?.key === e.code) { const p = mode === 'mouse' && aimPt.ok ? aimPt : gTarget(); act({ k: 'ab', id, x: p.x, z: p.z }); }   // habilidade plugada
   if (e.code === 'Space') { e.preventDefault(); jump(); }
   if (e.code === 'Escape') { grenadeCancel(); wheelCancel(); }
   // teste de ambiente: [ e ] mudam a hora, L troca o clima

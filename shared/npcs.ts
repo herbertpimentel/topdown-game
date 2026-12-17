@@ -10,10 +10,23 @@
 //              search e calm (s procurando e de prontidão), jitter (variação da pontuação), navTries (tolerância a travar)
 //   speed      patrol, search, walk, run (m/s)
 //   squad      null = age sozinho; senão radioDelay, persist, max, join (m para agrupar sozinho) e slots (reservas)
-//   doors      'abre' (padrão) ou 'esmurra'
+//   doors      'abre' (padrão), 'arromba' (um chute) ou 'esmurra' (bate até ceder)
 //   voice      conjunto de falas (server/ai/voices.js)
 //   behaviors  pacotes de agendas (server/ai/schedules); +/- em "add" e "remove" ao herdar
 //   bias       { Agenda: pontos } para o arquétipo preferir ou evitar um comportamento
+// pacotes de agendas: o que cada nome em "behaviors" liga. A lista fica aqui porque as classes (classes.js) também a usam, na IDE
+export const PACKS = {
+  guarda: ['Guardar', 'VigiarPonto', 'VoltarAoPosto', 'ObservarVulto', 'ManterProntidao'],
+  patrulha: ['Patrulhar', 'AcompanharLider'],
+  investigacao: ['InvestigarLugar', 'CobrirInvestigacao', 'ObservarVulto', 'ManterProntidao'],
+  combate: ['ReagirAoContato', 'Engajar', 'Suprimir', 'Avancar', 'ManterPosicao', 'RecarregarAbaixado', 'FugirDaGranada', 'DefenderDeInfectado', 'FugirDesarmado'],
+  cobertura: ['TomarCobertura', 'AtacarDaCobertura', 'EsperarNaCobertura', 'RecarregarEmCobertura'],
+  flanco: ['Flanquear'], granada: ['LancarGranada'],
+  busca: ['VerificarUltimaPosicao', 'VarrerArea', 'CobrirBusca', 'ManterProntidao'],
+  grupo: ['Reagrupar'], ferido: ['LutarCaido'], encontro: ['AssumirPosicao'],
+  vagar: ['Vagar', 'ObservarVulto', 'ManterProntidao'], mordida: ['Morder', 'Perseguir']
+};
+
 const A = {};
 const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a?.[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? merge(a[k], b[k]) : b[k]; return o; };
 // cria um arquétipo; parent é o nome de quem ele herda (ou null)

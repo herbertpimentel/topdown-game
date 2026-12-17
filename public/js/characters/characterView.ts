@@ -34,7 +34,7 @@ function updateFlash(c, dt) {
 }
 function makeChar(id, kind, col) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
-  const A = buildAvatar(S.looks && S.looks.get(id) || kind === 0 && S.heroes?.length && S.heroes[col % S.heroes.length] || specFor(kind, col, id), GRAD); g.add(A.root);
+  const A = buildAvatar(S.looks && S.looks.get(id) || kind === 0 && S.heroes?.length && S.heroes[(col >> 3) % S.heroes.length] || specFor(kind, col, id), GRAD); g.add(A.root);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: kind === 0 ? PCOLS[col % 8] : kind === 3 ? 0x6fdc8c : 0xffffff, transparent: true, opacity: kind === 0 ? .55 : kind === 3 ? .55 : kind === 2 ? .3 : 0, depthWrite: false }));
   ring.rotation.x = -PI / 2; ring.position.y = .04; g.add(ring);
   // sombra de contato: ajuda a ler a posição real quando o personagem está pulando ou no alto
@@ -153,7 +153,7 @@ function animChar(c, dt) {
   const lie = c.flags & 262144; c.lieT = lie ? (c.lieT || 0) + dt : 0;
   if (lie && !c.prone && (c.cr || 0) > .7) { c.prone = true; c.blend = capturePose(c); c.blend.k = 2.7; }
   else if (!lie && c.prone) { c.prone = false; c.cr = 1; c.blend = capturePose(c); c.blend.k = 3; }
-  const tm = c.prone ? '' : travMode(c, gy), trav = tm === 'vault' || tm === 'zip' || tm === 'swim' || tm === 'ladder', heal = !!(c.flags & 65536);   // corpo inteiro tomado pela travessia
+  const tm = c.prone ? '' : travMode(c, gy), trav = tm === 'vault' || tm === 'zip' || tm === 'swim' || tm === 'sink' || tm === 'ladder', heal = !!(c.flags & 65536);   // corpo inteiro tomado pela travessia
   if (c.rigDirty || c.blend) { resetRig(c.A); c.rigDirty = false; }
   // velocidade suavizada: guia passos, inclinação e balanço do corpo
   const kv = 1 - Math.exp(-dt * 12); c.vx = (c.vx || 0) + (Math.max(-12, Math.min(12, ivx)) - (c.vx || 0)) * kv; c.vz = (c.vz || 0) + (Math.max(-12, Math.min(12, ivz)) - (c.vz || 0)) * kv;

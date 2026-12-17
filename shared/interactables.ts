@@ -23,6 +23,7 @@
 import { boxDist, toLocal, toWorld } from './math.js';
 import { propType } from './props.js';
 import { los } from './physics.js';
+import { can } from './abilities.js';
 
 const ALL = [-1, 1, -1, 1], FRONT = [-.95, .95, .8, 1], F = [0, 1];
 // fábricas das partes mais comuns
@@ -79,6 +80,8 @@ export const INTERACTABLES = {
 
 // definição do objeto: a do prefab (use) ou a do tipo do prop (interactable, em props.js)
 export const defOf = o => INTERACTABLES[o.use || propType(o).interactable] || null;
+// habilidade que o personagem precisa ter para mexer nesta parte
+export const partAbility = p => p.seat ? 'dirigir' : p.pass ? 'abrir' : p.does?.loot ? 'saquear' : 'usar';
 export const defId = o => o.use || propType(o).interactable;
 export const isOpen = (o, i) => !!(o.on >> i & 1);
 export const partIndex = (o, id) => defOf(o).parts.findIndex(p => p.id === id);
@@ -114,7 +117,7 @@ export function findPart(c, obs) {
     if (o.dead || o.drv || o.held || Math.abs(c.x - o.x) > o.w / 2 + 2 || Math.abs(c.z - o.z) > o.d / 2 + 2) continue;
     const D = defOf(o); if (!D || y - (o.y0 || 0) > 1.1 || (o.y0 || 0) - y > 1.4) continue;   // mesmo andar (ou preso na parede, na altura da mão)
     D.parts.forEach((p, i) => {
-      if (o.tilt && p.seat) return;   // veículo tombado não se dirige
+      if (!can(c, partAbility(p)) || o.tilt && p.seat) return;   // veículo tombado não se dirige
       const open = isOpen(o, i); if (open && !p.toggle && !p.again) return;
       const q = partBox(o, p), d = boxDist(q, c.x, c.z); if (d > (p.reach || REACH)) return;
       if (o.tilt) { /* sem lado */ }

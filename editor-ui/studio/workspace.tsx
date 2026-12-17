@@ -1,17 +1,18 @@
-// Um projeto aberto: visão geral, levels, personagens, histórias e assets. A seção fica no endereço (#levels), e com ela o item (#stories/piloto).
+// Um projeto aberto: visão geral, levels, classes, personagens, histórias e assets. A seção fica no endereço (#levels), e com ela o item (#stories/piloto).
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, Box, Copy, LayoutDashboard, Map as MapIcon, Pencil, Play, Plus, Trash2, TriangleAlert, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Box, Copy, LayoutDashboard, Map as MapIcon, Pencil, Play, Plus, Shapes, Trash2, TriangleAlert, Users } from 'lucide-react';
 import { projectApi, withProject } from '/js/core/project.js';
 import { newDocument, toFile } from '/js/level-editor/document.js';
 import { Modal, slug } from '../components/modal';
 import { SelectField, TextField } from '../components/fields';
 import { Characters } from './characters';
+import { Classes } from './classes';
 import { Stories } from './stories';
 import { ago, api, ask, attempt, canLeave, count, docUrl, toast } from './core';
 
-export type Data = { project: any; levels: any[]; stories: any[]; characters: any[]; assets: any[]; engineAssets: number; play: any[] };
+export type Data = { project: any; levels: any[]; stories: any[]; characters: any[]; classes: any[]; classDocs: Record<string, any>; assets: any[]; engineAssets: number; play: any[] };
 export type Props = { data: Data; reload: () => Promise<any>; item: string; go: (section: string, item?: string) => void };
-const SECTIONS = [['geral', 'Visão geral', LayoutDashboard], ['levels', 'Levels', MapIcon], ['characters', 'Personagens', Users], ['stories', 'Histórias', BookOpen], ['assets', 'Assets', Box]] as const;
+const SECTIONS = [['geral', 'Visão geral', LayoutDashboard], ['levels', 'Levels', MapIcon], ['classes', 'Classes', Shapes], ['characters', 'Personagens', Users], ['stories', 'Histórias', BookOpen], ['assets', 'Assets', Box]] as const;
 const playUrl = (id?: string) => withProject('/jogo.html' + (id ? '?level=' + encodeURIComponent(id) : '')), editUrl = (id: string) => withProject('/level-editor.html?level=' + encodeURIComponent(id));
 
 // nome na tela e nome do arquivo, que segue o primeiro até ser mexido
@@ -24,7 +25,7 @@ export function NameDialog({ title, action, taken, start = '', close, create }: 
     <footer><button type="button" className="btn" onClick={close}>Cancelar</button><button type="submit" className="btn primary" disabled={busy || used || !name.trim()}>{action}</button></footer></form></Modal>;
 }
 // level e história dividem os nomes de arquivo (os dois aparecem na lista do que dá para jogar)
-export const takenBy = (d: Data, kind: string) => kind === 'characters' ? d.characters.map(c => c.id) : [...d.levels, ...d.stories].map(x => x.id).concat('cidade', 'galpao');
+export const takenBy = (d: Data, kind: string) => kind === 'characters' ? d.characters.map(c => c.id) : kind === 'classes' ? d.classes.map(c => c.id) : [...d.levels, ...d.stories].map(x => x.id).concat('cidade', 'galpao');
 export async function removeDoc(kind: string, id: string, name: string, text: string, reload: () => Promise<any>) {
   if (!await ask({ title: `Excluir "${name}"?`, text: text + ' O arquivo vai para projects/.lixeira.', action: 'Excluir', danger: true })) return false;
   return attempt('Não foi possível excluir', async () => { await api(docUrl(kind, id), 'DELETE'); toast('Excluído'); await reload(); });
@@ -33,8 +34,8 @@ export const Title = ({ title, sub, children }: { title: string; sub: string; ch
 
 function Overview({ data, reload, go }: Props) {
   const P = data.project, save = (p: any) => attempt('Não foi possível salvar', async () => { await api(projectApi(), 'PATCH', p); await reload(); toast('Salvo'); }), bad = data.stories.filter(s => s.problems.length);
-  const stats = [['levels', data.levels.length, 'Levels', 'Mapas do jogo'], ['characters', data.characters.length, 'Personagens', count(data.characters.filter(c => c.playable).length, 'jogável', 'jogáveis')], ['stories', data.stories.length, 'Histórias', bad.length ? count(bad.length, 'com aviso', 'com avisos') : 'Roteiros e missões'], ['assets', data.assets.length, 'Assets próprios', `e ${data.engineAssets} do motor`]] as const;
-  const remove = async () => { if (!await ask({ title: `Excluir o projeto "${P.name}"?`, text: 'Levels, personagens, histórias e assets dele vão juntos para projects/.lixeira.', action: 'Excluir projeto', danger: true })) return; await attempt('Não foi possível excluir', async () => { await api(projectApi(), 'DELETE'); location.href = '/'; }); };
+  const stats = [['levels', data.levels.length, 'Levels', 'Mapas do jogo'], ['classes', data.classes.length, 'Classes', count(data.classes.filter(c => c.custom).length, 'deste projeto', 'deste projeto')], ['characters', data.characters.length, 'Personagens', count(data.characters.filter(c => c.playable).length, 'jogável', 'jogáveis')], ['stories', data.stories.length, 'Histórias', bad.length ? count(bad.length, 'com aviso', 'com avisos') : 'Roteiros e missões'], ['assets', data.assets.length, 'Assets próprios', `e ${data.engineAssets} do motor`]] as const;
+  const remove = async () => { if (!await ask({ title: `Excluir o projeto "${P.name}"?`, text: 'Levels, classes, personagens, histórias e assets dele vão juntos para projects/.lixeira.', action: 'Excluir projeto', danger: true })) return; await attempt('Não foi possível excluir', async () => { await api(projectApi(), 'DELETE'); location.href = '/'; }); };
   return <div className="page-in"><Title title={P.name} sub={`projects/${P.id}`}/>
     <div className="stats">{stats.map(([k, n, t, s]) => <button key={k} type="button" onClick={() => go(k)}><b>{n}</b><strong>{t}</strong><span>{s}</span></button>)}</div>
     <section className="block"><h2>Projeto</h2><TextField label="Nome" value={P.name} onChange={v => v ? save({ name: v }) : toast('O projeto precisa de um nome.', true)}/><TextField label="Descrição" value={P.description} placeholder="Sobre o que é o jogo" onChange={v => save({ description: v })}/>
@@ -74,9 +75,9 @@ export function Workspace() {
   const go = useCallback(async (section: string, item = '') => { if (!await canLeave()) return; history.pushState(null, '', `#${section}${item ? '/' + item : ''}`); setAt({ section, item }); }, []);
   useEffect(() => { if (data) document.title = `${data.project.name} – ${SECTIONS.find(([k]) => k === at.section)![1]}`; }, [data, at]);
   if (!data) return <div className="studio"><div className="blank full">{error ? <><TriangleAlert size={30}/><strong>Não foi possível abrir o projeto</strong><p>{error}</p><a className="btn" href="/">Ver projetos</a></> : <p>Carregando…</p>}</div></div>;
-  const n: Record<string, number> = { levels: data.levels.length, characters: data.characters.length, stories: data.stories.length, assets: data.assets.length }, props = { data, reload, go, item: at.item };
+  const n: Record<string, number> = { levels: data.levels.length, classes: data.classes.length, characters: data.characters.length, stories: data.stories.length, assets: data.assets.length }, props = { data, reload, go, item: at.item };
   return <div className="studio"><header className="topbar"><a href="/" className="tool" aria-label="Projetos" data-tip="Projetos"><ArrowLeft size={17}/></a><div className="doc-name"><strong>{data.project.name}</strong><span>projects/{data.project.id}</span></div><span className="grow"/>
     {data.play.length > 0 && <a className="btn primary" href={playUrl(data.project.start)} target="_blank" rel="noreferrer"><Play size={14} fill="currentColor"/>Jogar</a>}</header>
     <div className="work"><nav className="side" aria-label="Seções do projeto">{SECTIONS.map(([k, t, Icon]) => <button key={k} type="button" className={at.section === k ? 'on' : ''} aria-current={at.section === k ? 'page' : undefined} onClick={() => go(k)}><Icon size={16}/><span>{t}</span>{n[k] !== undefined && <small>{n[k]}</small>}</button>)}</nav>
-      {at.section === 'characters' ? <Characters {...props}/> : at.section === 'stories' ? <Stories {...props}/> : <main className="page" key={at.section}>{at.section === 'levels' ? <Levels {...props}/> : at.section === 'assets' ? <Assets {...props}/> : <Overview {...props}/>}</main>}</div></div>;
+      {at.section === 'classes' ? <Classes {...props}/> : at.section === 'characters' ? <Characters {...props}/> : at.section === 'stories' ? <Stories {...props}/> : <main className="page" key={at.section}>{at.section === 'levels' ? <Levels {...props}/> : at.section === 'assets' ? <Assets {...props}/> : <Overview {...props}/>}</main>}</div></div>;
 }

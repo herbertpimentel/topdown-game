@@ -5,6 +5,7 @@ import { TEAM } from '../entities/Character.js';
 import { los } from '../../shared/physics.js';
 import { partIndex } from '../../shared/interactables.js';
 import { round2 as r2 } from '../../shared/math.js';
+import { can } from '../../shared/abilities.js';
 import { StoryState } from '../story/State.js';
 import { Quests } from '../story/Quests.js';
 import { Dialogue } from '../story/Dialogue.js';
@@ -21,7 +22,7 @@ export class StoryMode extends Mode {
     super(game); this.quests = new Quests(this); this.dialogue = new Dialogue(this); this.puzzles = new Puzzles(this); this.brain = new StoryNpcBrain(game); this.warned = new Set();
     this.interactions = [{
       name: 'talk',
-      find: (g, c) => [...this.npcs.values()].map(o => ({ o, d: Math.hypot(o.x - c.x, o.z - c.z) })).filter(({ o, d }) => d < TALK && los(c.x, c.z, o.x, o.z, this.W.obs, c.y || 0, o.y || 0)).sort((a, b) => a.d - b.d)[0]?.o,
+      find: (g, c) => can(c, 'conversar') && [...this.npcs.values()].filter(o => can(o, 'conversar')).map(o => ({ o, d: Math.hypot(o.x - c.x, o.z - c.z) })).filter(({ o, d }) => d < TALK && los(c.x, c.z, o.x, o.z, this.W.obs, c.y || 0, o.y || 0)).sort((a, b) => a.d - b.d)[0]?.o,
       use: (g, p, o) => { p.char.ang = Math.atan2(o.x - p.char.x, o.z - p.char.z); this.safe('diálogo ' + o.npc, () => this.dialogue.talk(p, o.npc)); }
     }];
   }
@@ -34,13 +35,13 @@ export class StoryMode extends Mode {
   /* ---------- ciclo ---------- */
   start() {
     const L = this.W.level, C = this.chapter = this.game.content.chapters[L.chapter];
-    for (const e of this.safe('roteiro em formato inesperado', () => validate(C, L), [])) this.safe('conferência', () => { throw new Error(e); });
+    for (const e of this.safe('roteiro em formato inesperado', () => validate(C, L, C.unit), [])) this.safe('conferência', () => { throw new Error(e); });
     this.state = new StoryState(); this.npcs = new Map(); this.sids = new Map(); this.dialogue.open.clear(); this.puzzles.using.clear(); this.sent = ''; this.tCheck = 0; this.dirty = true;
     for (const o of this.W.obs) if (o.sid) this.sids.set(o.sid, o);
     for (const n of L.npcs) {
       if (!C.npcs[n.id]) continue;   // a fase cita alguém fora do elenco: validate já avisou
       const c = this.W.spawnChar(TEAM.NEUTRAL, 'civ', n.x, n.z, 80), D = C.npcs[n.id];
-      Object.assign(c, { npc: n.id, god: true, ang: n.ang, y: n.y || 0, home: { x: n.x, z: n.z }, brain: this.brain, down: !!D.down }); this.npcs.set(n.id, c);
+      Object.assign(c, { npc: n.id, god: true, ang: n.ang, y: n.y || 0, home: { x: n.x, z: n.z }, brain: this.brain, down: !!D.down, kit: D.kit }); this.npcs.set(n.id, c);
     }
     run(this, null, C.start); this.quests.advance();
   }
@@ -100,7 +101,7 @@ export class StoryMode extends Mode {
   view() { const S = this.state, C = this.chapter; return { q: this.quests.view(), items: [...S.items.keys()].map(k => [k, C.items[k].n, C.items[k].d, C.items[k].m || k]), docs: [...S.docs].map(k => [k, C.docs[k].n, C.docs[k].t]) }; }
   sync() { this.dirty = false; const v = this.view(), s = JSON.stringify(v); if (s === this.sent) return; this.sent = s; this.game.io.emit('story', v); }
   packet() {
-    const C = this.chapter; return { ...this.view(), chapter: C.n, models: Object.fromEntries(Object.entries(C.items).map(([k, i]) => [k, i.m || k])), npcs: [...this.npcs].map(([k, c]) => [c.id, C.npcs[k].n, C.npcs[k].look, C.npcs[k].voice || null]) };
+    const C = this.chapter; return { ...this.view(), chapter: C.n, models: Object.fromEntries(Object.entries(C.items).map(([k, i]) => [k, i.m || k])), npcs: [...this.npcs].map(([k, c]) => [c.id, C.npcs[k].n, C.npcs[k].look, C.npcs[k].voice || null, can(c, 'conversar') ? 1 : 0]) };
   }
   notify(kind, text) { this.game.io.emit('nt', [kind, text]); this.touch(); }
   openDoc(p, id) { const D = this.chapter.docs[id]; p.sock.emit('doc', [id, D.n, D.t]); }
