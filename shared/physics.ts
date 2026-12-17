@@ -8,11 +8,11 @@ import { PROPS, propType } from './props.js';
 
 export const STEP = .45, BODY = 1.55;   // altura do degrau e do corpo
 // held: nas mãos de alguém ou no ar (carry.js)
-export const passable = o => o.open || o.dead || !!o.held || !!PROPS[o.t]?.walkable;
-export const seeThrough = o => !!PROPS[o.t]?.seeThrough;
+export const passable = o => o.open || o.dead || !!o.held || !!propType(o).walkable;
+export const seeThrough = o => !!propType(o).seeThrough;
 export const canVault = o => !propType(o).noVault;
 // noStep: topo fino (muro, cerca); de um caixote não se passa andando por cima, mesmo a menos de um degrau
-export const blocksAt = (o, y) => !passable(o) && (o.y0 || 0) < y + BODY && o.h > y + (PROPS[o.t]?.noStep ? .05 : STEP);
+export const blocksAt = (o, y) => !passable(o) && (o.y0 || 0) < y + BODY && o.h > y + (propType(o).noStep ? .05 : STEP);
 
 // topo da superfície do prop em (x, z); escadas sobem ao longo do eixo
 export function topAt(o, x, z) {
@@ -43,7 +43,7 @@ export const isDeep = o => !!o && WATER.level - o.y0 > WATER.deep;
 export function groundAt(x, z, y, obs, m = .12) {
   let g = 0, wet = 0;
   for (const o of obs) {
-    if (o.open || o.dead || o.held || o.t === 'door' || PROPS[o.t]?.ghost) continue;
+    if (o.open || o.dead || o.held || o.t === 'door' || propType(o).ghost) continue;
     if (o.t === 'water') { if (inBox(o, x, z)) wet = o.y0; continue; }
     if (!inBox(o, x, z, m)) continue;
     const t = topAt(o, x, z); if (t <= y + STEP && t > g) g = t;

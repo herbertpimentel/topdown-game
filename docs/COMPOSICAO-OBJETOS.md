@@ -1,0 +1,22 @@
+# Composição de objetos físicos
+
+Os objetos físicos já existentes podem receber classes adicionais nas opções de uma entrada de `place` e ajustes próprios em `components`:
+
+```json
+["crate_small", 4, 8, {
+  "classes": ["transparente", "explosivo", "carregavel"],
+  "components": { "density": 12, "explosive": { "r": 3, "dmg": 80 } }
+}]
+```
+
+Os tipos físicos do motor são definidos em `OBJECT_PRESETS`, cada um como uma lista de classes reutilizáveis e seus ajustes. Por exemplo, `barrel` combina `destrutivel`, `carregavel`, `explosivo` e `sem_cobertura`. `PROPS` é gerado a partir dessas definições para os sistemas existentes.
+
+O tipo visual fornece os valores iniciais. As classes adicionais são aplicadas na ordem informada e os componentes do objeto por último. Parâmetros de componentes compostos, como `explosive`, alteram apenas as chaves informadas. As classes conhecidas incluem os tipos em `PROPS` e as classes em `OBJECT_TRAITS`. Seus valores e a lista de componentes aceitos estão em `shared/props.ts`.
+
+Material e vida também podem ser configurados pelas opções existentes `m` e `hp`, que têm precedência. Posição, tamanho e rotação continuam nas opções já usadas pelo editor. A composição é transmitida ao cliente para que colisão e predição usem os mesmos valores.
+
+No projeto, o menu **Objetos** permite criar uma definição, escolher um modelo, torná-lo invisível no jogo, acrescentar classes e ajustar características. As definições ficam em `projects/<projeto>/objects/*.json`. No editor de levels, coloque a definição diretamente pela categoria **Objetos do projeto**. O modelo invisível continua visível no editor para facilitar o posicionamento. Cada instância também pode acrescentar `classes` e `components` nas opções avançadas; seus ajustes prevalecem sobre a definição.
+
+O editor mostra as classes efetivamente ativas, inclusive as que o modelo já possui. Ao desligar uma classe, a definição guarda seu identificador em `disabledClasses`; essa desativação prevalece sobre as classes e propriedades herdadas. Por exemplo, desligar `explosivo` impede a explosão, e desligar `destrutivel` impede que o objeto seja destruído por dano.
+
+As classes disponíveis são as do motor. A edição de classes próprias, itens coletáveis e travessias específicas como escadas e cabos ainda não estão integrados à composição. Alguns componentes dependem de geometria ou modelos próprios; adicionar um componente não cria essa geometria.

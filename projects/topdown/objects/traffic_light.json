@@ -1,0 +1,6 @@
+{
+  "name": "Semáforo",
+  "base": "traffic_light",
+  "classes": [],
+  "components": {}
+}

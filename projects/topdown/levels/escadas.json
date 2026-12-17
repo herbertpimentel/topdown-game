@@ -27,12 +27,12 @@
  },
  "place": [
   [
-   "container",
+   "object:container",
    -8,
    0
   ],
   [
-   "ladder",
+   "object:ladder",
    -8,
    1.28,
    {
@@ -40,7 +40,7 @@
    }
   ],
   [
-   "container",
+   "object:container",
    0,
    0,
    {
@@ -48,7 +48,7 @@
    }
   ],
   [
-   "ladder",
+   "object:ladder",
    0,
    1.28,
    {
@@ -56,7 +56,7 @@
    }
   ],
   [
-   "platform",
+   "object:platform",
    9,
    -2,
    {
@@ -67,7 +67,7 @@
    }
   ],
   [
-   "ladder",
+   "object:ladder",
    9,
    1.06,
    {
@@ -75,7 +75,7 @@
    }
   ],
   [
-   "ladder",
+   "object:ladder",
    5.94,
    -2,
    {
@@ -84,7 +84,7 @@
    }
   ],
   [
-   "pillar",
+   "object:pillar",
    6.4,
    -4.6,
    {
@@ -94,7 +94,7 @@
    }
   ],
   [
-   "pillar",
+   "object:pillar",
    11.6,
    -4.6,
    {
@@ -104,7 +104,7 @@
    }
   ],
   [
-   "pillar",
+   "object:pillar",
    11.6,
    0.6,
    {
@@ -114,7 +114,7 @@
    }
   ],
   [
-   "pillar",
+   "object:pillar",
    6.4,
    0.6,
    {
@@ -124,12 +124,12 @@
    }
   ],
   [
-   "lamp",
+   "object:lamp",
    -13,
    11
   ],
   [
-   "lamp",
+   "object:lamp",
    13,
    11
   ]

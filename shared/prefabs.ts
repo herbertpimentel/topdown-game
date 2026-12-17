@@ -12,7 +12,7 @@
 // Prefabs compostos (loja, ônibus, delegacia...) são listas de peças com posição relativa ao centro deles.
 // room: { x, z, w, d, h } num composto = ambiente fechado: ganha telhado, que some para quem está dentro (public/js/world/roofs.js).
 import { rng } from './math.js';
-import { objDefaults, segments } from './props.js';
+import { objDefaults, objectType, segments } from './props.js';
 import { VEHICLES, placeCar } from './vehicle.js';
 import { apply, isTilted, tiltHalf, tiltMatrix, tiltProp } from './tilt.js';
 
@@ -154,6 +154,15 @@ def('police_station', 'Construções', {
   ]
 });
 export const PREFABS = P;
+// O editor carrega as definições do projeto antes de montar a cena.
+let projectObjects = {};
+export const setProjectObjects = objects => {
+  projectObjects = objects || {};
+  for (const key of Object.keys(P)) if (key.startsWith('object:')) delete P[key];
+  for (const [id, def] of Object.entries<any>(projectObjects)) {
+    const base = prefabOf(def.base); if (base && (!base.ent || base.ent === 'deco')) P['object:' + id] = { ...base, objectBase: def.base, cat: 'Objetos do projeto' };
+  }
+};
 // modelos do projeto viram prefabs "asset:<categoria>/<nome>", sem mexer no motor. O editor de níveis registra cada um com a caixa
 // dele e grava as medidas na fase; para montar a fase, basta o nome
 const ASSET = /^asset:([a-z0-9_]+(?:\/[a-z0-9_]+){1,3})$/, assetDef = (model, [w, h, d] = [1, 1, 1]) => ({ cat: 'Projeto', t: 'asset', model, w, d, h });
@@ -164,7 +173,7 @@ const prefabOf = name => { if (Object.hasOwn(P, name)) return P[name]; const m =
 export function supportsFreeRotation(name) { const p=prefabOf(name); return !!p && !p.parts && !p.ent && !['door','stairs','bldg','water','ladder'].includes(p.t); }
 // inclinar em X e Z: o que gira livre, menos o cabo (as pontas dele já têm altura própria), e os enfeites que são uma peça só
 const FLAT_DECO = ['road', 'sidewalk', 'pavement', 'tall_grass', 'awning', 'paper', 'bush', 'manhole'];
-export function supportsTilt(name) { const p = prefabOf(name); return !!p && (p.ent === 'deco' ? !FLAT_DECO.includes(name) : supportsFreeRotation(name) && p.t !== 'cable'); }
+export function supportsTilt(name) { const p = prefabOf(name); return !!p && (p.ent === 'deco' ? !FLAT_DECO.includes(p.objectBase || name) : supportsFreeRotation(name) && p.t !== 'cable'); }
 // alturas da parte de baixo e do topo em relação à base do objeto (viga: mudando só a altura, a grossura fica)
 export function spanOf(name, o = {}) { const p = prefabOf(name); return [o.y0 ?? (p.t === 'beam' && o.h !== undefined ? Math.max(0, o.h - (p.h - p.y0)) : p.y0 ?? 0), o.h ?? p.h]; }
 // lista para o editor: nome, categoria e se é composto
@@ -176,12 +185,29 @@ const rot = (x, z, r) => r === 1 ? [-z, x] : r === 2 ? [-x, -z] : r === 3 ? [z, 
 // caixa por limites: bx(x0, x1, z0, z1, extra) -> [x, z, {w, d, ...extra}]
 export const bx = (x0, x1, z0, z1, ex = {}) => [(x0 + x1) / 2, (z0 + z1) / 2, { w: Math.abs(x1 - x0), d: Math.abs(z1 - z0), ...ex }];
 
-export function buildLevel(L, seed = 1, ids = null) {
+export function buildLevel(L, seed = 1, ids = null, objects = projectObjects) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a);
   const W = { decos: [], obs: [], pickups: [], enemies: [], neutrals: [], flats: [], lamps: [], rooms: [], fires: [], carpets: [], points: [], encounters: [], npcs: [], spots: {} };
   let oid = ids ? ids.prop : 1, pid = ids ? ids.pickup : 1;
   const place = (name, x, z, o = {}, T = { x: 0, z: 0, r: 0, y: 0 }) => {
+    if (name.startsWith('object:')) {
+      const id = name.slice(7), D = Object.hasOwn(objects, id) && objects[id];
+      if (!D) throw new Error(`Objeto do projeto desconhecido: ${id}`);
+      name = D.base; o = { ...o, object: id };
+    }
     const p = prefabOf(name); if (!p) throw new Error('prefab desconhecido: ' + name);
+    if (o.object) {
+      const D = Object.hasOwn(objects, o.object) && objects[o.object];
+      if (!D) throw new Error(`Objeto do projeto desconhecido: ${o.object}`);
+      if (D.base !== name) throw new Error(`O objeto ${o.object} usa o modelo ${D.base}, não ${name}.`);
+      const components = { ...(D.components || {}), ...(o.components || {}) };
+      for (const k of ['explosive', 'fireOnDestroy']) if (D.components?.[k] && o.components?.[k]) components[k] = { ...D.components[k], ...o.components[k] };
+      const classes = [...(D.classes || []), ...(o.classes || [])];
+      const disabledClasses = [...(D.disabledClasses || []), ...(o.disabledClasses || [])];
+      const unbreakable = classes.includes('indestrutivel') && !disabledClasses.includes('indestrutivel');
+      const breakable = classes.includes('destrutivel') && !disabledClasses.includes('destrutivel');
+      o = { ...o, invisible: o.invisible ?? D.invisible, m: unbreakable ? 'solid' : disabledClasses.includes('indestrutivel') || breakable && p.m === 'solid' ? 'wood' : o.m ?? components.material, hp: unbreakable || disabledClasses.includes('destrutivel') ? Infinity : disabledClasses.includes('indestrutivel') ? 90 : o.hp ?? components.hp, ...(classes.length ? { classes } : {}), ...(disabledClasses.length ? { disabledClasses } : {}), ...(Object.keys(components).length ? { components } : {}) };
+    }
     if (o.angle != null && (!Number.isFinite(o.angle) || (o.angle % 360 !== 0 && !supportsFreeRotation(name)))) throw new Error('Rotação livre não suportada para: ' + name);
     if (o.tilt != null && (!Array.isArray(o.tilt) || o.tilt.length !== 2 || !o.tilt.every(Number.isFinite) || (isTilted(o.tilt) && !supportsTilt(name)))) throw new Error('Inclinação não suportada para: ' + name);
     const r = ((o.rot || 0) + T.r) & 3, [rx, rz] = rot(x, z, T.r), wx = T.x + rx, wz = T.z + rz, base = (T.y || 0) + (o.y || 0);
@@ -209,12 +235,15 @@ export function buildLevel(L, seed = 1, ids = null) {
     }
     let w = o.w ?? p.w, d = o.d ?? p.d; if (r & 1) [w, d] = [d, w];
     const pool = p.t === 'water', span = spanOf(name, o), h = pool ? 0 : base + span[1], y0 = pool ? -Math.max(.4, o.depth ?? p.depth) : base + span[0];
-    const ex = {};
+    const ex: any = {};
+    if (o.invisible) ex.invisible = true;
+    if (o.classes !== undefined || o.components !== undefined || o.disabledClasses !== undefined) ex.objectType = objectType(p.t, o.classes ?? [], o.components ?? {}, o.disabledClasses ?? []);
     if (p.t === 'cable') { const dir = o.dir ?? p.dir, [vx, vz] = rot(dir, 0, r); ex.dir = o.angle ? dir : Math.sign(Math.round(vx + vz)); }   // girado livre, o lado vale no eixo do próprio cabo
     if (p.t === 'stairs' || p.t === 'ladder') { const ax = o.ax || p.ax, dir = o.dir ?? p.dir, [vx, vz] = rot(ax === 'z' ? 0 : dir, ax === 'z' ? dir : 0, r); ex.ax = Math.abs(vx) > .5 ? 'x' : 'z'; ex.dir = Math.sign(vx + vz); }
     if (p.t === 'door') { const lw = o.w ?? p.w, ld = o.d ?? p.d, [vx, vz] = rot(lw >= ld ? 1 : 0, lw >= ld ? 0 : 1, r); ex.open = !!o.open; ex.hinge = (o.hinge ?? p.hinge) * Math.sign(vx + vz); }
     if (p.burnBin) ex.burnBin = 1;
     ex.rot = r; for (const k of ['use', 'loot', 'model', 'flip', 'sid', 'lock', 'label', 'tint']) { const v = o[k] ?? p[k]; if (v !== undefined) ex[k] = v; }
+    if (o.disabledClasses?.includes('interagivel')) delete ex.use;
     if (Array.isArray(o.open)) ex.openParts = o.open;
     const mk = (cx, cz, cw, cd) => { const extra=(o.angle||0)*Math.PI/180, dx=cx-wx, dz=cz-wz, px=wx+dx*Math.cos(extra)-dz*Math.sin(extra), pz=wz+dx*Math.sin(extra)+dz*Math.cos(extra); const ob = objDefaults({ id: oid++, x: px, z: pz, w: cw, d: cd, h, t: p.t, vs: (R0() * 1e9) | 0, y0, ...ex, ...(o.m || p.m ? { m: o.m || p.m } : {}), ...(ex.lock ? { hp: Infinity } : o.hp ?? p.hp ? { hp: o.hp ?? p.hp } : {}) }); if(extra){ob.freeRot=o.angle;ob.baseW=cw;ob.baseD=cd;placeCar(ob,px,pz,-(r*Math.PI/2+extra));}
       if (isTilted(o.tilt)) {   // os pedaços de uma parede giram juntos, em volta do centro dela
@@ -230,6 +259,6 @@ export function buildLevel(L, seed = 1, ids = null) {
   for (const [n, x, z, o] of L.place) place(n, x, z, o || {});
   return {
     seed, level: L.id, obs: W.obs, doors: [], exit: L.exit, pickups: W.pickups, enemies: W.enemies, neutrals: W.neutrals, carpets: W.carpets, points: W.points, encounters: W.encounters,
-    flats: W.flats, decos: W.decos, lamps: W.lamps, rooms: W.rooms, fires: W.fires, zones: L.zones, zoneZ: L.zoneZ, bounds: L.bounds, npcs: W.npcs, spots: W.spots, look: L.look, autoHeal: L.autoHeal, start: L.start, floor: L.floor, env: L.env, nextObs: oid, nextPk: pid
+    flats: W.flats, decos: W.decos, lamps: W.lamps, rooms: W.rooms, fires: W.fires, zones: L.zones, zoneZ: L.zoneZ, bounds: L.bounds, npcs: W.npcs, spots: W.spots, look: L.look, autoHeal: L.autoHeal, start: L.start, floor: L.floor, env: L.env, atmosphere: L.atmosphere, nextObs: oid, nextPk: pid
   };
 }

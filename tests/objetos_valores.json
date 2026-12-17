@@ -1,0 +1,249 @@
+﻿{
+  "crate": {
+    "density": 45,
+    "carry": true,
+    "material": "wood",
+    "hp": 90,
+    "ram": 6,
+    "flammable": true
+  },
+  "shelf": {
+    "material": "metal",
+    "hp": 220,
+    "ram": 9,
+    "flammable": true,
+    "falls": "panel"
+  },
+  "cooler": {
+    "density": 70,
+    "material": "metal",
+    "hp": 160,
+    "ram": 8,
+    "interactable": "cooler"
+  },
+  "asset": {
+    "material": "wood",
+    "hp": 120,
+    "ram": 6
+  },
+  "furniture": {
+    "density": 100,
+    "material": "wood",
+    "hp": 90,
+    "ram": 5,
+    "flammable": true
+  },
+  "barrier": {
+    "material": "concrete",
+    "hp": 240
+  },
+  "car": {
+    "material": "metal",
+    "hp": 320,
+    "flammable": true,
+    "ignitesBelow": 160,
+    "burnDamage": 12,
+    "explosive": {
+      "r": 5.5,
+      "dmg": 150,
+      "scale": 1.5,
+      "delay": 0.05
+    },
+    "fireOnDestroy": {
+      "t": 8,
+      "s": 1.2
+    },
+    "leavesWreck": true,
+    "drivable": true,
+    "interactable": "car"
+  },
+  "barrel": {
+    "density": 110,
+    "carry": true,
+    "material": "sheet",
+    "hp": 18,
+    "ram": 4,
+    "cover": false,
+    "cookOff": 40,
+    "explosive": {
+      "r": 4.2,
+      "dmg": 120,
+      "scale": 1.1,
+      "delay": 0.06
+    }
+  },
+  "pump": {
+    "material": "metal",
+    "hp": 120,
+    "explosive": {
+      "r": 5.5,
+      "dmg": 150,
+      "scale": 1.5,
+      "delay": 0.08
+    },
+    "fireOnDestroy": {
+      "t": 14,
+      "s": 1.3
+    }
+  },
+  "door": {
+    "material": "wood",
+    "hp": 140,
+    "ram": 6,
+    "noVault": true,
+    "cover": false,
+    "interactable": "door"
+  },
+  "pillar": {
+    "material": "concrete",
+    "hp": 420,
+    "noVault": true
+  },
+  "wall": {
+    "noStep": true,
+    "material": "brick",
+    "hp": 260,
+    "noVault": true,
+    "cover": false
+  },
+  "cwall": {
+    "noStep": true,
+    "material": "concrete",
+    "hp": 420,
+    "noVault": true,
+    "cover": false
+  },
+  "window": {
+    "noStep": true,
+    "material": "glass",
+    "hp": 12,
+    "ram": 4,
+    "noVault": true,
+    "seeThrough": true,
+    "cover": false
+  },
+  "fence": {
+    "noStep": true,
+    "material": "chain",
+    "hp": 120,
+    "ram": 7,
+    "noVault": true,
+    "seeThrough": true,
+    "shootThrough": true,
+    "falls": "panel"
+  },
+  "dump": {
+    "density": 80,
+    "material": "sheet",
+    "hp": 160,
+    "ram": 10,
+    "interactable": "dump"
+  },
+  "seat": {
+    "density": 40,
+    "carry": true,
+    "material": "sheet",
+    "hp": 50,
+    "ram": 4
+  },
+  "lamp": {
+    "material": "metal",
+    "hp": 160,
+    "ram": 6,
+    "noVault": true,
+    "falls": "post"
+  },
+  "bus": {
+    "material": "metal",
+    "hp": 700,
+    "noVault": true
+  },
+  "container": {
+    "material": "metal",
+    "hp": 1400
+  },
+  "rail": {
+    "material": "metal",
+    "hp": 90,
+    "ram": 7,
+    "noVault": true,
+    "cover": false,
+    "falls": "panel"
+  },
+  "tree": {
+    "material": "wood",
+    "hp": 260,
+    "ram": 20,
+    "noVault": true,
+    "falls": "post"
+  },
+  "roadblock": {
+    "density": 30,
+    "material": "sheet",
+    "hp": 70,
+    "ram": 3
+  },
+  "cache": {
+    "material": "solid",
+    "cover": false,
+    "interactable": "cache"
+  },
+  "gadget": {
+    "material": "solid",
+    "cover": false,
+    "noVault": true
+  },
+  "stairs": {
+    "material": "solid",
+    "walkable": true,
+    "cover": false
+  },
+  "plat": {
+    "material": "solid",
+    "cover": false,
+    "ledge": true
+  },
+  "beam": {
+    "material": "solid",
+    "cover": false,
+    "ledge": true
+  },
+  "post": {
+    "material": "solid",
+    "cover": false,
+    "noVault": true
+  },
+  "cable": {
+    "material": "solid",
+    "cover": false,
+    "noVault": true,
+    "walkable": true,
+    "ghost": true
+  },
+  "ladder": {
+    "material": "solid",
+    "cover": false,
+    "noVault": true,
+    "walkable": true,
+    "ghost": true
+  },
+  "water": {
+    "material": "solid",
+    "cover": false,
+    "noVault": true,
+    "walkable": true
+  },
+  "bldg": {
+    "material": "solid",
+    "noVault": true
+  },
+  "awning": {
+    "material": "solid"
+  },
+  "wreck": {
+    "material": "solid"
+  },
+  "porch": {
+    "material": "solid"
+  }
+}

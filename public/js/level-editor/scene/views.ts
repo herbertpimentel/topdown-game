@@ -75,7 +75,7 @@ export function buildRows(rows, seed) {
   const safe = (what, f) => { try { f(); } catch (e) { console.error('editor:', what, e); } };
   within(group, seed, () => {
     for (const f of L.flats) flat(f.x, f.z, f.w, f.d, mat(f.c), .006);
-    for (const o of L.obs) safe(o.t, () => { const q = buildObs(propRow(setupInteract(o))); if (q) out.obs.push(q); if (q?.ring) q.ring.raycast = () => {}; });
+    for (const o of L.obs) safe(o.t, () => { const q = buildObs(propRow(setupInteract(o)), true); if (q) out.obs.push(q); if (q?.ring) q.ring.raycast = () => {}; });
     for (const d of L.decos) safe(d.k, () => { buildDeco(d, supportsTilt(d.k)); out.half ||= d.half; });
     out.glows = S.lampGlows.slice(); out.spots = S.lampSpots.slice();
   });

@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { Game } from './Game.js';
 import { mountModels } from './models.js';
 import { TICK } from '../shared/config.js';
-import { makeLevel, validateLevel } from './projects.js';
+import { makeLevel, projectObjects, validateLevel } from './projects.js';
 import { projectsApi } from './projectsApi.js';
 
 const compiledRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,7 +48,7 @@ io.on('connection', sock => {
     try {
       if (preview) {
         if (JSON.stringify(preview).length > 10 * 1024 * 1024) throw new Error('Mapa grande demais.');
-        validateLevel(preview); game = new Game(io.to(sock.id), seed => makeLevel(preview, seed), id); previews.add(game);
+        const objects = projectObjects(id); validateLevel(preview, objects); game = new Game(io.to(sock.id), seed => makeLevel(preview, seed, objects), id); previews.add(game);
       } else { game = matchOf(id, level); sock.join('project:' + id); }
       p = game.join(sock, name, level, hero);
     } catch (e) {

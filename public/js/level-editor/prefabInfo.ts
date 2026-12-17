@@ -1,10 +1,10 @@
 // O que o editor precisa saber sobre cada prefab além do que já está em shared/prefabs.js: nome na tela, como ele gira,
 // que medidas aceita, valores iniciais e campos do inspetor. Aqui só há dados e funções puras.
-import { PREFABS, spanOf, supportsFreeRotation } from '../../../shared/prefabs.js';
+import { PREFABS, setProjectObjects, spanOf, supportsFreeRotation } from '../../../shared/prefabs.js';
 import { isTilted } from '../../../shared/tilt.js';
 import { CONTAINERS } from '../../../shared/items.js';
 import { WD } from '../../../shared/weapons.js';
-import { PROPS } from '../../../shared/props.js';
+import { PROPS, objectType } from '../../../shared/props.js';
 import { VEHICLES } from '../../../shared/vehicle.js';
 import { MATS } from '../../../shared/materials.js';
 
@@ -23,24 +23,28 @@ export const LABELS = {
 };
 // classes e personagens do projeto que podem ser postos no mapa; o store preenche ao abrir. { id, n, role, root, look }
 export const CAST = { units: [{ id: 'militia', n: 'Miliciano', role: 'soldado', root: 'militia' }, { id: 'police', n: 'Policial', role: 'soldado', root: 'police' }, { id: 'rebel', n: 'Rebelde', role: 'soldado', root: 'rebel' }, { id: 'infected', n: 'Infectado', role: 'infectado', root: 'infected' }] as any[] };
+export let PROJECT_OBJECTS: any[] = [];
 export function setCast(P) {
+  PROJECT_OBJECTS = P.objects || []; setProjectObjects(Object.fromEntries(PROJECT_OBJECTS.map(o => [o.id, o])));
   const npc = r => r.role && r.role !== 'player' && !r.problems?.length;
   CAST.units = [...P.classes.filter(npc).map(c => ({ id: c.id, n: c.name, role: c.role, root: c.root })), ...P.characters.filter(npc).map(c => ({ id: '@' + c.id, n: c.name + ' (personagem)', role: c.role, root: c.root, look: c.look }))];
 }
 export const unitInfo = id => CAST.units.find(u => u.id === id) || null;
-export const labelOf = kind => LABELS[kind] || kind.split('/').pop().replaceAll('_', ' ');
+export const labelOf = kind => kind.startsWith('object:') ? PROJECT_OBJECTS.find(o => o.id === kind.slice(7))?.name || kind.slice(7) : LABELS[kind] || kind.split('/').pop().replaceAll('_', ' ');
 
 const GROUND = ['road', 'sidewalk', 'pavement', 'floor', 'room', 'spot', 'encounter', 'tall_grass', 'water'];
 // ocupa o chão: clicar seleciona, mas arrastar por cima só move se já estiver selecionado (senão é seleção em área)
-export const isGround = kind => GROUND.includes(kind);
+const baseKind = kind => kind.startsWith('object:') ? PROJECT_OBJECTS.find(o => o.id === kind.slice(7))?.base || kind : kind;
+export const isGround = kind => GROUND.includes(baseKind(kind));
 const AREA = [...GROUND, 'platform', 'porch', 'awning'], LINE = ['wall', 'wall_concrete', 'window', 'fence', 'barrier', 'rail', 'counter', 'shelf', 'bus_side', 'beam', 'zipline', 'rope'];
 // como desenhar arrastando: linha (comprimento), área (retângulo) ou null (só posiciona)
-export const drawMode = kind => LINE.includes(kind) ? 'line' : AREA.includes(kind) ? 'area' : null;
+export const drawMode = kind => LINE.includes(baseKind(kind)) ? 'line' : AREA.includes(baseKind(kind)) ? 'area' : null;
 
 /* ---------- giro ---------- */
 const FACING = ['deco', 'gun', 'squad', 'pt', 'npc'], QUARTER_DECO = ['road', 'sidewalk', 'pavement', 'tall_grass', 'awning'], NO_TURN = ['inf', 'civ', 'key', 'pk', 'fire'], LOOSE_DECO = ['paper', 'bush', 'manhole'];
 // free: qualquer ângulo (rot + angle); ang: direção em radianos; quarter: só 90°; none: giro não muda nada
 export function turnMode(kind) {
+  kind = baseKind(kind);
   const p = PREFABS[kind]; if (!p) return 'quarter';
   if (p.ent) { if (NO_TURN.includes(p.ent) || LOOSE_DECO.includes(kind)) return 'none'; return FACING.includes(p.ent) && !QUARTER_DECO.includes(kind) ? 'ang' : 'quarter'; }
   return supportsFreeRotation(kind) ? 'free' : 'quarter';
@@ -68,12 +72,14 @@ export function uprightOf(kind, o = {}) { const p = PREFABS[kind]; if (!p || p.e
 const FIXED = ['lamp'], DEFAULT_AREA = { spot: [3, 3], encounter: [6, 6], room: [6, 6, 3.2], floor: [6, 6] };
 // eixos que podem mudar: w (largura, x local), h (altura), d (profundidade, z local)
 export function sizeAxes(kind) {
+  kind = baseKind(kind);
   const p = PREFABS[kind]; if (!p || p.parts) return [];
   if (p.ent) { if (kind === 'room') return ['w', 'h', 'd']; if (GROUND.includes(kind) || kind === 'awning') return ['w', 'd']; return ['sign', 'neon'].includes(kind) ? ['w'] : []; }
   if (p.t === 'tree') return ['h']; if (p.t === 'gadget' || FIXED.includes(p.t)) return [];
   if (p.t === 'cable') return ['w']; if (p.t === 'ladder') return ['h']; return p.t === 'car' || p.t === 'wreck' || p.t === 'water' ? ['w', 'd'] : ['w', 'h', 'd'];
 }
 export function sizeOf(kind, o = {}) {
+  kind = baseKind(kind);
   const p = PREFABS[kind] || {}, a = DEFAULT_AREA[kind] || [];
   return { w: Number(o.w ?? p.w ?? a[0] ?? 1), h: Number(o.h ?? p.h ?? a[2] ?? 0), d: Number(o.d ?? p.d ?? a[1] ?? 1) };
 }
@@ -86,6 +92,7 @@ const DEFAULTS = {
 // prefabs que a história encontra pelo id
 export const NEEDS_ID = ['spot', 'npc', 'key_item', 'encounter'];
 export function defaultOptions(kind, taken = new Set()) {
+  kind = baseKind(kind);
   const a = PREFABS[kind]?.t === 'asset' ? PREFABS[kind] : null, o = a ? { w: a.w, h: a.h, d: a.d } : structuredClone(DEFAULTS[kind] || {});
   if (NEEDS_ID.includes(kind)) { const base = { spot: 'lugar', npc: 'personagem', key_item: 'item', encounter: 'encontro' }[kind]; let n = 1; while (taken.has(`${base}_${n}`)) n++; o.id = `${base}_${n}`; }
   return o;
@@ -103,6 +110,8 @@ const stock = p => ({ m: p.m || PROPS[p.t]?.material || 'solid', hp: p.hp ?? VEH
 const num = (key, label, x = {}) => ({ key, label, type: 'number', ...x }), text = (key, label, x = {}) => ({ key, label, type: 'text', ...x }), color = (key, label) => ({ key, label, type: 'color' }), sel = (key, label, options, x = {}) => ({ key, label, type: 'select', options, ...x });
 const units = (role = '') => CAST.units.filter(u => !role || u.role === role).map(u => [u.id, u.n]), HP = num('hp', 'Vida', { min: 1, step: 10, hint: 'da classe' });
 export function fieldsFor(kind) {
+  const definition = kind.startsWith('object:') ? PROJECT_OBJECTS.find(o => o.id === kind.slice(7)) : null;
+  kind = baseKind(kind);
   const p = PREFABS[kind] || {}, G = [], add = (title, fields) => fields.length && G.push({ title, fields });
   if (p.parts) return G;
   if (p.ent === 'deco') {
@@ -126,7 +135,9 @@ export function fieldsFor(kind) {
   if (p.t === 'water') { add('Água', [num('depth', 'Profundidade (m)', { min: .4, step: .1, def: p.depth })]); return G; }
   if (p.t === 'cable') { add(labelOf(kind), [num('h', 'Altura da ponta alta (m)', { min: .5, step: .1, def: p.h }), num('y0', 'Altura da ponta baixa (m)', { min: .5, step: .1, def: p.y0 }), sel('dir', 'Ponta alta', [[-1, 'Esquerda'], [1, 'Direita']], { def: p.dir })]); return G; }
   if (['beam', 'plat'].includes(p.t)) own.push(num('y0', 'Parte de baixo (m)', { min: 0, step: .1, ...(p.t === 'plat' ? { def: p.y0 } : {}) }));   // na viga, sem valor próprio, acompanha a altura
-  const F = stock(p), fixed = F.m === 'solid'; if (p.t !== 'gadget' && !fixed) own.push(sel('m', 'Material', [['', `${MATERIAL[F.m]} (padrão)`], ...MATERIALS.filter(([m]) => m !== F.m)]), num('hp', 'Vida', { min: 1, step: 10, def: F.hp, infinite: true }));
+  const F = stock(p);
+  if (definition) { const disabled = definition.disabledClasses || [], T = objectType(p.t, definition.classes || [], definition.components || {}, disabled); F.m = disabled.includes('indestrutivel') ? 'wood' : definition.classes?.includes('indestrutivel') && !disabled.includes('indestrutivel') ? 'solid' : definition.components?.material ?? p.m ?? T.material; F.hp = disabled.includes('destrutivel') ? Infinity : definition.components?.hp ?? p.hp ?? T.hp; }
+  const fixed = F.m === 'solid'; if (p.t !== 'gadget' && !fixed) own.push(sel('m', 'Material (dano)', [['', `${MATERIAL[F.m]} (padrão)`], ...MATERIALS.filter(([m]) => m !== F.m)], { materialDefault: F.m }), num('hp', 'Vida', { min: 1, step: 10, def: F.hp, infinite: true }));
   add(labelOf(kind), own);
   const loot = p.use && p.t === 'furniture' || ['car', 'wreck', 'dump', 'cache', 'cooler'].includes(p.t);
   if (loot) add('Conteúdo', [sel('loot', 'Saque', [['', 'Padrão do objeto'], [false, 'Vazio'], ...opt(Object.keys(CONTAINERS).map(k => [k, LOOT[k] || k]))])]);
@@ -137,6 +148,7 @@ export function fieldsFor(kind) {
 /* ---------- o que o objeto faz na partida ---------- */
 // [nome, valor] só do que vale para este objeto, já com as mudanças feitas nele
 export function factsFor(kind, o = {}) {
+  kind = baseKind(kind);
   const p = PREFABS[kind], F = []; if (!p) return F; const add = (k, v) => F.push([k, v]), n = (v, d = 1) => v.toLocaleString('pt-BR', { maximumFractionDigits: d });
   if (p.parts) { const C = {}; for (const [k] of p.parts) C[k] = (C[k] || 0) + 1; for (const [k, v] of Object.entries(C).sort((a, b) => b[1] - a[1]).slice(0, 10)) add(labelOf(k), `${v}×`); return F; }
   if (kind === 'gunman' && o.w && WD[o.w]) { const w = WD[o.w]; if (w.dmg) add('Dano por tiro', n(w.dmg * (w.pel || 1))); if (w.range) add('Alcance', `${n(w.range)} m`); add('Pente', `${w.mag}`); }

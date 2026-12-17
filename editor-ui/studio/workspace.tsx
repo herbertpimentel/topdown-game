@@ -7,12 +7,13 @@ import { Modal, slug } from '../components/modal';
 import { SelectField, TextField } from '../components/fields';
 import { Characters } from './characters';
 import { Classes } from './classes';
+import { Objects } from './objects';
 import { Stories } from './stories';
 import { ago, api, ask, attempt, canLeave, count, docUrl, toast } from './core';
 
-export type Data = { project: any; levels: any[]; stories: any[]; characters: any[]; classes: any[]; classDocs: Record<string, any>; assets: any[]; engineAssets: number; play: any[] };
+export type Data = { project: any; levels: any[]; stories: any[]; characters: any[]; classes: any[]; classDocs: Record<string, any>; objects: any[]; assets: any[]; engineAssets: number; play: any[] };
 export type Props = { data: Data; reload: () => Promise<any>; item: string; go: (section: string, item?: string) => void };
-const SECTIONS = [['geral', 'Visão geral', LayoutDashboard], ['levels', 'Levels', MapIcon], ['classes', 'Classes', Shapes], ['characters', 'Personagens', Users], ['stories', 'Histórias', BookOpen], ['assets', 'Assets', Box]] as const;
+const SECTIONS = [['geral', 'Visão geral', LayoutDashboard], ['levels', 'Levels', MapIcon], ['objects', 'Objetos', Box], ['classes', 'Classes', Shapes], ['characters', 'Personagens', Users], ['stories', 'Histórias', BookOpen], ['assets', 'Assets', Box]] as const;
 const playUrl = (id?: string) => withProject('/jogo.html' + (id ? '?level=' + encodeURIComponent(id) : '')), editUrl = (id: string) => withProject('/level-editor.html?level=' + encodeURIComponent(id));
 
 // nome na tela e nome do arquivo, que segue o primeiro até ser mexido
@@ -75,9 +76,9 @@ export function Workspace() {
   const go = useCallback(async (section: string, item = '') => { if (!await canLeave()) return; history.pushState(null, '', `#${section}${item ? '/' + item : ''}`); setAt({ section, item }); }, []);
   useEffect(() => { if (data) document.title = `${data.project.name} – ${SECTIONS.find(([k]) => k === at.section)![1]}`; }, [data, at]);
   if (!data) return <div className="studio"><div className="blank full">{error ? <><TriangleAlert size={30}/><strong>Não foi possível abrir o projeto</strong><p>{error}</p><a className="btn" href="/">Ver projetos</a></> : <p>Carregando…</p>}</div></div>;
-  const n: Record<string, number> = { levels: data.levels.length, classes: data.classes.length, characters: data.characters.length, stories: data.stories.length, assets: data.assets.length }, props = { data, reload, go, item: at.item };
+  const n: Record<string, number> = { levels: data.levels.length, objects: data.objects.length, classes: data.classes.length, characters: data.characters.length, stories: data.stories.length, assets: data.assets.length }, props = { data, reload, go, item: at.item };
   return <div className="studio"><header className="topbar"><a href="/" className="tool" aria-label="Projetos" data-tip="Projetos"><ArrowLeft size={17}/></a><div className="doc-name"><strong>{data.project.name}</strong><span>projects/{data.project.id}</span></div><span className="grow"/>
     {data.play.length > 0 && <a className="btn primary" href={playUrl(data.project.start)} target="_blank" rel="noreferrer"><Play size={14} fill="currentColor"/>Jogar</a>}</header>
     <div className="work"><nav className="side" aria-label="Seções do projeto">{SECTIONS.map(([k, t, Icon]) => <button key={k} type="button" className={at.section === k ? 'on' : ''} aria-current={at.section === k ? 'page' : undefined} onClick={() => go(k)}><Icon size={16}/><span>{t}</span>{n[k] !== undefined && <small>{n[k]}</small>}</button>)}</nav>
-      {at.section === 'classes' ? <Classes {...props}/> : at.section === 'characters' ? <Characters {...props}/> : at.section === 'stories' ? <Stories {...props}/> : <main className="page" key={at.section}>{at.section === 'levels' ? <Levels {...props}/> : at.section === 'assets' ? <Assets {...props}/> : <Overview {...props}/>}</main>}</div></div>;
+      {at.section === 'objects' ? <Objects {...props}/> : at.section === 'classes' ? <Classes {...props}/> : at.section === 'characters' ? <Characters {...props}/> : at.section === 'stories' ? <Stories {...props}/> : <main className="page" key={at.section}>{at.section === 'levels' ? <Levels {...props}/> : at.section === 'assets' ? <Assets {...props}/> : <Overview {...props}/>}</main>}</div></div>;
 }

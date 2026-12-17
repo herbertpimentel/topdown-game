@@ -1,0 +1,6 @@
+{
+  "name": "Placa de trânsito",
+  "base": "road_sign",
+  "classes": [],
+  "components": {}
+}

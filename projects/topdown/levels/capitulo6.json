@@ -80,12 +80,12 @@
       }
     ],
     [
-      "wreck_cold",
+      "object:wreck_cold",
       -8,
       15
     ],
     [
-      "car",
+      "object:car",
       8,
       15,
       {
@@ -93,12 +93,12 @@
       }
     ],
     [
-      "barrier",
+      "object:barrier",
       -3,
       8
     ],
     [
-      "barrier",
+      "object:barrier",
       8,
       4
     ],
@@ -121,7 +121,7 @@
       }
     ],
     [
-      "burn_bin",
+      "object:burn_bin",
       -19,
       -2
     ],
@@ -144,7 +144,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       0,
       -26.85,
       {
@@ -154,7 +154,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -14.85,
       -17,
       {
@@ -164,7 +164,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       14.85,
       -17,
       {
@@ -174,7 +174,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -8.5,
       -6.85,
       {
@@ -184,7 +184,7 @@
       }
     ],
     [
-      "door",
+      "object:door",
       0,
       -7,
       {
@@ -192,7 +192,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       8.5,
       -6.85,
       {
@@ -202,47 +202,47 @@
       }
     ],
     [
-      "counter",
+      "object:counter",
       -9,
       -13
     ],
     [
-      "seat",
+      "object:seat",
       10,
       -10
     ],
     [
-      "seat",
+      "object:seat",
       11,
       -10
     ],
     [
-      "stretcher",
+      "object:stretcher",
       -7,
       -23
     ],
     [
-      "iv_stand",
+      "object:iv_stand",
       -5,
       -23
     ],
     [
-      "medicine",
+      "object:medicine",
       10,
       -25
     ],
     [
-      "generator",
+      "object:generator",
       13,
       -23
     ],
     [
-      "desk",
+      "object:desk",
       5,
       -18
     ],
     [
-      "sign",
+      "object:sign",
       0,
       -6.5,
       {

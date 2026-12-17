@@ -70,7 +70,7 @@ export function stepCar(o, inp, dt, obs, hit = () => 0, push = () => { }) {
   for (let i = 0; i < n; i++) sub(o, inp, dt / n, near, hit, push);
 }
 // porta aberta não segura, mas escada sim: o carro não sobe degraus nem entra na água
-const blocksCar = q => !q.open && !q.dead && !q.held && (q.y0 || 0) < BODY && (q.h > STEP || !!PROPS[q.t]?.walkable) && !PROPS[q.t]?.ghost;
+const blocksCar = q => !q.open && !q.dead && !q.held && (q.y0 || 0) < BODY && (q.h > STEP || !!propType(q).walkable) && !propType(q).ghost;
 const tire = a => Math.sin(DRIVE.shape * Math.atan(DRIVE.stiff * a));   // cresce, satura e cai um pouco quando o pneu escorrega
 // força de um eixo no próprio eixo da roda. along, side: velocidade da roda; drive: força pedida no sentido dela; max: aderência
 function axle(along, side, drive, max) {

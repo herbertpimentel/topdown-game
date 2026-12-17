@@ -1,0 +1,6 @@
+{
+  "name": "Teclado",
+  "base": "keypad",
+  "classes": [],
+  "components": {}
+}

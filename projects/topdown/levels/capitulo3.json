@@ -80,7 +80,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -18,
       18,
       {
@@ -88,7 +88,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       18,
       18,
       {
@@ -96,32 +96,32 @@
       }
     ],
     [
-      "roadblock",
+      "object:roadblock",
       0,
       15
     ],
     [
-      "container",
+      "object:container",
       -17,
       8
     ],
     [
-      "container",
+      "object:container",
       -17,
       3
     ],
     [
-      "caminhao_carroceria",
+      "object:caminhao_carroceria",
       9,
       12
     ],
     [
-      "barrel",
+      "object:barrel",
       15,
       2
     ],
     [
-      "generator",
+      "object:generator",
       17,
       5
     ],
@@ -144,7 +144,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       0,
       -26.85,
       {
@@ -154,7 +154,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -14.85,
       -17,
       {
@@ -164,7 +164,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       14.85,
       -17,
       {
@@ -174,7 +174,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -8.5,
       -6.85,
       {
@@ -184,7 +184,7 @@
       }
     ],
     [
-      "door",
+      "object:door",
       0,
       -7,
       {
@@ -192,7 +192,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       8.5,
       -6.85,
       {
@@ -202,7 +202,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -2.85,
       -23.5,
       {
@@ -212,7 +212,7 @@
       }
     ],
     [
-      "door",
+      "object:door",
       -2.85,
       -18.5,
       {
@@ -226,7 +226,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -2.85,
       -12.25,
       {
@@ -236,22 +236,22 @@
       }
     ],
     [
-      "generator",
+      "object:generator",
       9,
       -23
     ],
     [
-      "generator",
+      "object:generator",
       5,
       -23
     ],
     [
-      "workbench",
+      "object:workbench",
       9,
       -10
     ],
     [
-      "lever",
+      "object:lever",
       4,
       -26.7,
       {
@@ -268,7 +268,7 @@
       }
     ],
     [
-      "clipboard",
+      "object:clipboard",
       7,
       -26.7,
       {
@@ -276,17 +276,17 @@
       }
     ],
     [
-      "desk",
+      "object:desk",
       -10,
       -23
     ],
     [
-      "filing",
+      "object:filing",
       -13,
       -24
     ],
     [
-      "sign",
+      "object:sign",
       0,
       -6.5,
       {

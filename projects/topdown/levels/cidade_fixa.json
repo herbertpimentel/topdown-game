@@ -68,7 +68,7 @@
   ],
   "place": [
     [
-      "fence",
+      "object:fence",
       0,
       207,
       {
@@ -77,27 +77,27 @@
       }
     ],
     [
-      "tree",
+      "object:tree",
       -26,
       209
     ],
     [
-      "tree",
+      "object:tree",
       -12,
       209.5
     ],
     [
-      "tree",
+      "object:tree",
       9,
       209
     ],
     [
-      "tree",
+      "object:tree",
       24,
       209.5
     ],
     [
-      "caminhao_carroceria",
+      "object:caminhao_carroceria",
       -19,
       210,
       {
@@ -105,7 +105,7 @@
       }
     ],
     [
-      "car",
+      "object:car",
       16,
       210.5,
       {
@@ -113,19 +113,19 @@
       }
     ],
     [
-      "bush",
+      "object:bush",
       1,
       208.5,
       {}
     ],
     [
-      "bush",
+      "object:bush",
       -5,
       209,
       {}
     ],
     [
-      "building",
+      "object:building",
       -26,
       186,
       {
@@ -134,7 +134,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       25,
       188.5,
       {
@@ -143,7 +143,7 @@
       }
     ],
     [
-      "pavement",
+      "object:pavement",
       8.5,
       191.5,
       {
@@ -152,60 +152,60 @@
       }
     ],
     [
-      "parasol",
+      "object:parasol",
       15.5,
       182.5,
       {}
     ],
     [
-      "parasol",
+      "object:parasol",
       18,
       186,
       {}
     ],
     [
-      "road_sign",
+      "object:road_sign",
       19,
       179.5,
       {}
     ],
     [
-      "pump",
+      "object:pump",
       2,
       189
     ],
     [
-      "pump",
+      "object:pump",
       6,
       189
     ],
     [
-      "pump",
+      "object:pump",
       10,
       189
     ],
     [
-      "pump",
+      "object:pump",
       14,
       189
     ],
     [
-      "pillar",
+      "object:pillar",
       -0.5,
       189
     ],
     [
-      "pillar",
+      "object:pillar",
       16.5,
       189
     ],
     [
-      "fusca",
+      "object:fusca",
       11,
       198
     ],
     [
-      "car",
+      "object:car",
       -12,
       197,
       {
@@ -213,7 +213,7 @@
       }
     ],
     [
-      "wreck_cold",
+      "object:wreck_cold",
       -8,
       186,
       {
@@ -221,7 +221,7 @@
       }
     ],
     [
-      "kombi",
+      "object:kombi",
       3,
       182,
       {
@@ -229,22 +229,22 @@
       }
     ],
     [
-      "lamp",
+      "object:lamp",
       -20.5,
       190
     ],
     [
-      "lamp",
+      "object:lamp",
       18.5,
       175
     ],
     [
-      "lamp",
+      "object:lamp",
       -1,
       200
     ],
     [
-      "tall_grass",
+      "object:tall_grass",
       -17.5,
       202,
       {
@@ -253,7 +253,7 @@
       }
     ],
     [
-      "tall_grass",
+      "object:tall_grass",
       17,
       202.8,
       {
@@ -318,37 +318,37 @@
       }
     ],
     [
-      "seat",
+      "object:seat",
       4,
       196
     ],
     [
-      "crate_small",
+      "object:crate_small",
       2,
       195.8
     ],
     [
-      "barrel",
+      "object:barrel",
       0.2,
       195.4
     ],
     [
-      "crate",
+      "object:crate",
       4,
       198
     ],
     [
-      "container",
+      "object:container",
       9.5,
       193.1
     ],
     [
-      "store",
+      "object:store",
       -11,
       172
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       -11,
       180.2,
       {
@@ -357,7 +357,7 @@
       }
     ],
     [
-      "awning",
+      "object:awning",
       -11,
       179.15,
       {
@@ -369,7 +369,7 @@
       }
     ],
     [
-      "sign",
+      "object:sign",
       -11,
       179.3,
       {
@@ -381,7 +381,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -6.2,
       179.25,
       {
@@ -393,7 +393,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -15.6,
       179.25,
       {
@@ -405,64 +405,64 @@
       }
     ],
     [
-      "tree",
+      "object:tree",
       -20,
       203.5
     ],
     [
-      "tree",
+      "object:tree",
       18,
       203.8
     ],
     [
-      "tree",
+      "object:tree",
       4,
       204
     ],
     [
-      "bush",
+      "object:bush",
       -15,
       204,
       {}
     ],
     [
-      "bush",
+      "object:bush",
       12,
       204.2,
       {}
     ],
     [
-      "bush",
+      "object:bush",
       -4,
       204.2,
       {}
     ],
     [
-      "cone",
+      "object:cone",
       -2,
       194,
       {}
     ],
     [
-      "cone",
+      "object:cone",
       -1.2,
       194.6,
       {}
     ],
     [
-      "paper",
+      "object:paper",
       8,
       196,
       {}
     ],
     [
-      "manhole",
+      "object:manhole",
       11,
       183,
       {}
     ],
     [
-      "trash_can",
+      "object:trash_can",
       -2,
       181.8,
       {}
@@ -492,7 +492,7 @@
       }
     ],
     [
-      "cache",
+      "object:cache",
       -4,
       166.2
     ],
@@ -542,7 +542,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       0,
       165,
       {
@@ -551,7 +551,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       10.5,
       163.5,
       {
@@ -560,7 +560,7 @@
       }
     ],
     [
-      "dumpster",
+      "object:dumpster",
       -20.6,
       176,
       {
@@ -568,13 +568,13 @@
       }
     ],
     [
-      "paper",
+      "object:paper",
       -20.5,
       168,
       {}
     ],
     [
-      "dumpster",
+      "object:dumpster",
       22,
       163,
       {
@@ -582,13 +582,13 @@
       }
     ],
     [
-      "manhole",
+      "object:manhole",
       22,
       160,
       {}
     ],
     [
-      "building",
+      "object:building",
       -29,
       136.5,
       {
@@ -597,7 +597,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       28,
       139,
       {
@@ -606,7 +606,7 @@
       }
     ],
     [
-      "pavement",
+      "object:pavement",
       -12.5,
       161,
       {
@@ -615,7 +615,7 @@
       }
     ],
     [
-      "bench",
+      "object:bench",
       -14,
       162.8,
       {
@@ -623,7 +623,7 @@
       }
     ],
     [
-      "bench",
+      "object:bench",
       -6,
       162.8,
       {
@@ -631,12 +631,12 @@
       }
     ],
     [
-      "tree",
+      "object:tree",
       -24,
       161
     ],
     [
-      "bush",
+      "object:bush",
       -10,
       164,
       {}
@@ -651,7 +651,7 @@
       }
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       -9.5,
       132.5,
       {
@@ -660,7 +660,7 @@
       }
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       9.5,
       122,
       {
@@ -669,77 +669,77 @@
       }
     ],
     [
-      "lamp",
+      "object:lamp",
       -9.4,
       152
     ],
     [
-      "tree",
+      "object:tree",
       -9.6,
       142.5
     ],
     [
-      "hydrant",
+      "object:hydrant",
       -9.3,
       146.3,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       -9.4,
       133
     ],
     [
-      "tree",
+      "object:tree",
       -9.6,
       123.5
     ],
     [
-      "trash_can",
+      "object:trash_can",
       -9.3,
       127.3,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       -9.4,
       114
     ],
     [
-      "tree",
+      "object:tree",
       -9.6,
       104.5
     ],
     [
-      "hydrant",
+      "object:hydrant",
       -9.3,
       108.3,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       9.4,
       133
     ],
     [
-      "hydrant",
+      "object:hydrant",
       9.3,
       127.3,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       9.4,
       114
     ],
     [
-      "trash_can",
+      "object:trash_can",
       9.3,
       108.3,
       {}
     ],
     [
-      "store",
+      "object:store",
       -18,
       149,
       {
@@ -747,7 +747,7 @@
       }
     ],
     [
-      "sign",
+      "object:sign",
       -10.7,
       149,
       {
@@ -759,7 +759,7 @@
       }
     ],
     [
-      "awning",
+      "object:awning",
       -10.85,
       149,
       {
@@ -771,7 +771,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -10.75,
       144.5,
       {
@@ -783,7 +783,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -10.75,
       153.6,
       {
@@ -836,7 +836,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       -18,
       122,
       {
@@ -845,7 +845,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -10.9,
       128,
       {
@@ -857,7 +857,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -10.9,
       118,
       {
@@ -869,7 +869,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       15.5,
       147.5,
       {
@@ -878,7 +878,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       10.9,
       150,
       {
@@ -890,7 +890,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       10.9,
       142,
       {
@@ -902,7 +902,7 @@
       }
     ],
     [
-      "store",
+      "object:store",
       17,
       123,
       {
@@ -910,7 +910,7 @@
       }
     ],
     [
-      "sign",
+      "object:sign",
       9.8,
       123,
       {
@@ -922,7 +922,7 @@
       }
     ],
     [
-      "awning",
+      "object:awning",
       9.9,
       123,
       {
@@ -934,7 +934,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       9.85,
       127.8,
       {
@@ -962,7 +962,7 @@
       }
     ],
     [
-      "cache",
+      "object:cache",
       21.5,
       130
     ],
@@ -976,12 +976,12 @@
       }
     ],
     [
-      "car",
+      "object:car",
       -6,
       150
     ],
     [
-      "furgao",
+      "object:furgao",
       6,
       140,
       {
@@ -989,7 +989,7 @@
       }
     ],
     [
-      "wreck_cold",
+      "object:wreck_cold",
       -1,
       131,
       {
@@ -997,12 +997,12 @@
       }
     ],
     [
-      "picape",
+      "object:picape",
       -6,
       122
     ],
     [
-      "car",
+      "object:car",
       6,
       117,
       {
@@ -1010,13 +1010,13 @@
       }
     ],
     [
-      "manhole",
+      "object:manhole",
       1,
       146,
       {}
     ],
     [
-      "paper",
+      "object:paper",
       -2,
       136,
       {
@@ -1024,13 +1024,13 @@
       }
     ],
     [
-      "cone",
+      "object:cone",
       2,
       126,
       {}
     ],
     [
-      "cone",
+      "object:cone",
       3,
       125.2,
       {}
@@ -1081,7 +1081,7 @@
       }
     ],
     [
-      "dumpster",
+      "object:dumpster",
       -26.5,
       128,
       {
@@ -1089,50 +1089,50 @@
       }
     ],
     [
-      "trash_can",
+      "object:trash_can",
       -27,
       136.5,
       {}
     ],
     [
-      "paper",
+      "object:paper",
       -26.5,
       120,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       -25.5,
       124
     ],
     [
-      "dumpster",
+      "object:dumpster",
       23,
       150
     ],
     [
-      "trash_can",
+      "object:trash_can",
       25.4,
       140,
       {}
     ],
     [
-      "barrel",
+      "object:barrel",
       25,
       112
     ],
     [
-      "barrel",
+      "object:barrel",
       24.4,
       111.4
     ],
     [
-      "lamp",
+      "object:lamp",
       21,
       146
     ],
     [
-      "fence",
+      "object:fence",
       0,
       110,
       {
@@ -1141,7 +1141,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       11,
       111.5,
       {
@@ -1150,7 +1150,7 @@
       }
     ],
     [
-      "wreck",
+      "object:wreck",
       -6,
       111.5,
       {
@@ -1158,7 +1158,7 @@
       }
     ],
     [
-      "wreck",
+      "object:wreck",
       4,
       111.8,
       {
@@ -1166,24 +1166,24 @@
       }
     ],
     [
-      "roadblock",
+      "object:roadblock",
       -1,
       112.4
     ],
     [
-      "work_light",
+      "object:work_light",
       8.5,
       112,
       {}
     ],
     [
-      "cone",
+      "object:cone",
       -9,
       112,
       {}
     ],
     [
-      "sign",
+      "object:sign",
       0,
       110.05,
       {
@@ -1195,7 +1195,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       -29,
       84,
       {
@@ -1204,7 +1204,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       28,
       84,
       {
@@ -1213,7 +1213,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       -14.5,
       96,
       {
@@ -1222,7 +1222,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       14,
       99,
       {
@@ -1231,7 +1231,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       -15.5,
       72,
       {
@@ -1240,7 +1240,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       16,
       65,
       {
@@ -1249,19 +1249,19 @@
       }
     ],
     [
-      "paper",
+      "object:paper",
       -15,
       107.5,
       {}
     ],
     [
-      "trash_can",
+      "object:trash_can",
       14,
       107.2,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       -18,
       107.4
     ],
@@ -1284,7 +1284,7 @@
       }
     ],
     [
-      "fire_escape",
+      "object:fire_escape",
       -26.6,
       96.25
     ],
@@ -1298,7 +1298,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -25.1,
       100,
       {
@@ -1310,7 +1310,7 @@
       }
     ],
     [
-      "dumpster",
+      "object:dumpster",
       -26.5,
       88,
       {
@@ -1318,18 +1318,18 @@
       }
     ],
     [
-      "manhole",
+      "object:manhole",
       -26.5,
       76,
       {}
     ],
     [
-      "cache",
+      "object:cache",
       -27.3,
       70
     ],
     [
-      "lamp",
+      "object:lamp",
       -25.4,
       82
     ],
@@ -1352,7 +1352,7 @@
       }
     ],
     [
-      "dumpster",
+      "object:dumpster",
       -2.6,
       100,
       {
@@ -1360,7 +1360,7 @@
       }
     ],
     [
-      "paper",
+      "object:paper",
       1,
       95,
       {
@@ -1377,12 +1377,12 @@
       }
     ],
     [
-      "lamp",
+      "object:lamp",
       2.8,
       103
     ],
     [
-      "trash_can",
+      "object:trash_can",
       25,
       100,
       {}
@@ -1397,7 +1397,7 @@
       }
     ],
     [
-      "pavement",
+      "object:pavement",
       11,
       81,
       {
@@ -1406,22 +1406,22 @@
       }
     ],
     [
-      "burn_bin",
+      "object:burn_bin",
       8,
       82
     ],
     [
-      "tree",
+      "object:tree",
       22,
       89
     ],
     [
-      "tree",
+      "object:tree",
       0,
       74
     ],
     [
-      "bench",
+      "object:bench",
       12,
       89.4,
       {
@@ -1429,34 +1429,34 @@
       }
     ],
     [
-      "bush",
+      "object:bush",
       4,
       89.5,
       {}
     ],
     [
-      "paper",
+      "object:paper",
       15,
       78,
       {}
     ],
     [
-      "crate",
+      "object:crate",
       14,
       84
     ],
     [
-      "crate_small",
+      "object:crate_small",
       15.8,
       85.6
     ],
     [
-      "crate_tall",
+      "object:crate_tall",
       -1,
       84
     ],
     [
-      "car",
+      "object:car",
       20,
       77,
       {
@@ -1464,7 +1464,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       10.2,
       75.5,
       {
@@ -1473,7 +1473,7 @@
       }
     ],
     [
-      "wreck_cold",
+      "object:wreck_cold",
       2,
       77
     ],
@@ -1494,7 +1494,7 @@
       }
     ],
     [
-      "cache",
+      "object:cache",
       11.5,
       90.6
     ],
@@ -1534,18 +1534,18 @@
       }
     ],
     [
-      "paper",
+      "object:paper",
       -14,
       83,
       {}
     ],
     [
-      "dumpster",
+      "object:dumpster",
       -19,
       84.6
     ],
     [
-      "lamp",
+      "object:lamp",
       -10,
       85.6
     ],
@@ -1559,7 +1559,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -5.9,
       72,
       {
@@ -1571,7 +1571,7 @@
       }
     ],
     [
-      "sign",
+      "object:sign",
       16,
       70.05,
       {
@@ -1601,7 +1601,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       -29,
       35,
       {
@@ -1610,7 +1610,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       28,
       35,
       {
@@ -1619,7 +1619,7 @@
       }
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       -26,
       35,
       {
@@ -1628,7 +1628,7 @@
       }
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       24.5,
       53,
       {
@@ -1637,7 +1637,7 @@
       }
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       24.5,
       20,
       {
@@ -1646,83 +1646,83 @@
       }
     ],
     [
-      "lamp",
+      "object:lamp",
       -25.5,
       56
     ],
     [
-      "tree",
+      "object:tree",
       -25.7,
       45.5
     ],
     [
-      "hydrant",
+      "object:hydrant",
       -25.4,
       49.7,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       -25.5,
       35
     ],
     [
-      "tree",
+      "object:tree",
       -25.7,
       24.5
     ],
     [
-      "trash_can",
+      "object:trash_can",
       -25.4,
       28.7,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       -25.5,
       14
     ],
     [
-      "tree",
+      "object:tree",
       -25.7,
       3.5
     ],
     [
-      "hydrant",
+      "object:hydrant",
       -25.4,
       7.7,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       24.5,
       56
     ],
     [
-      "hydrant",
+      "object:hydrant",
       24.4,
       49.7,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       24.5,
       18
     ],
     [
-      "manhole",
+      "object:manhole",
       -5,
       52,
       {}
     ],
     [
-      "manhole",
+      "object:manhole",
       6,
       25,
       {}
     ],
     [
-      "paper",
+      "object:paper",
       2,
       42,
       {
@@ -1730,53 +1730,53 @@
       }
     ],
     [
-      "paper",
+      "object:paper",
       -8,
       28,
       {}
     ],
     [
-      "cone",
+      "object:cone",
       -1,
       46.5,
       {}
     ],
     [
-      "cone",
+      "object:cone",
       -5.2,
       43.4,
       {}
     ],
     [
-      "cone",
+      "object:cone",
       1.2,
       43.8,
       {}
     ],
     [
-      "work_light",
+      "object:work_light",
       -9,
       40.6,
       {}
     ],
     [
-      "work_light",
+      "object:work_light",
       4,
       40.6,
       {}
     ],
     [
-      "roadblock",
+      "object:roadblock",
       -10.6,
       41
     ],
     [
-      "roadblock",
+      "object:roadblock",
       5.2,
       40.8
     ],
     [
-      "traffic_light",
+      "object:traffic_light",
       -23,
       59,
       {
@@ -1784,19 +1784,19 @@
       }
     ],
     [
-      "traffic_light",
+      "object:traffic_light",
       22.5,
       12,
       {}
     ],
     [
-      "road_sign",
+      "object:road_sign",
       -23.5,
       55.5,
       {}
     ],
     [
-      "pole",
+      "object:pole",
       -26,
       36,
       {
@@ -1804,7 +1804,7 @@
       }
     ],
     [
-      "fusca",
+      "object:fusca",
       -8,
       54,
       {
@@ -1812,12 +1812,12 @@
       }
     ],
     [
-      "car",
+      "object:car",
       4,
       49
     ],
     [
-      "car",
+      "object:car",
       -11,
       46,
       {
@@ -1825,7 +1825,7 @@
       }
     ],
     [
-      "kombi",
+      "object:kombi",
       12,
       52,
       {
@@ -1833,12 +1833,12 @@
       }
     ],
     [
-      "caminhao_bau",
+      "object:caminhao_bau",
       -19,
       50
     ],
     [
-      "car",
+      "object:car",
       18,
       56,
       {
@@ -1846,7 +1846,7 @@
       }
     ],
     [
-      "wreck",
+      "object:wreck",
       -3,
       45,
       {
@@ -1856,12 +1856,12 @@
       }
     ],
     [
-      "barrel",
+      "object:barrel",
       1,
       55
     ],
     [
-      "barrel",
+      "object:barrel",
       1.7,
       54.6
     ],
@@ -1935,7 +1935,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -18.6,
       38,
       {
@@ -1944,7 +1944,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       6.6,
       38,
       {
@@ -1953,7 +1953,7 @@
       }
     ],
     [
-      "wreck",
+      "object:wreck",
       -14,
       39.4,
       {
@@ -1961,7 +1961,7 @@
       }
     ],
     [
-      "wreck",
+      "object:wreck",
       6.6,
       39.4,
       {
@@ -1969,7 +1969,7 @@
       }
     ],
     [
-      "wreck",
+      "object:wreck",
       -20,
       36.6,
       {
@@ -1977,7 +1977,7 @@
       }
     ],
     [
-      "wreck",
+      "object:wreck",
       -24.5,
       39.4,
       {
@@ -1985,17 +1985,17 @@
       }
     ],
     [
-      "bus",
+      "object:bus",
       -3,
       38
     ],
     [
-      "store",
+      "object:store",
       18,
       38
     ],
     [
-      "sign",
+      "object:sign",
       18,
       45.3,
       {
@@ -2007,7 +2007,7 @@
       }
     ],
     [
-      "awning",
+      "object:awning",
       18,
       45.15,
       {
@@ -2019,7 +2019,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       22.8,
       45.25,
       {
@@ -2109,7 +2109,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       -29,
       -15,
       {
@@ -2118,7 +2118,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       28,
       -15,
       {
@@ -2127,7 +2127,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -15.5,
       10,
       {
@@ -2136,7 +2136,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       10,
       10,
       {
@@ -2145,7 +2145,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       23.5,
       10,
       {
@@ -2154,24 +2154,24 @@
       }
     ],
     [
-      "work_light",
+      "object:work_light",
       -4,
       11,
       {}
     ],
     [
-      "road_sign",
+      "object:road_sign",
       3.6,
       11,
       {}
     ],
     [
-      "container",
+      "object:container",
       -20,
       2
     ],
     [
-      "container",
+      "object:container",
       -20,
       -1,
       {
@@ -2179,7 +2179,7 @@
       }
     ],
     [
-      "container",
+      "object:container",
       -11,
       -6,
       {
@@ -2187,22 +2187,22 @@
       }
     ],
     [
-      "container",
+      "object:container",
       -21,
       -15
     ],
     [
-      "container",
+      "object:container",
       -5,
       -19
     ],
     [
-      "container",
+      "object:container",
       6,
       -5
     ],
     [
-      "container",
+      "object:container",
       14,
       2,
       {
@@ -2210,12 +2210,12 @@
       }
     ],
     [
-      "container",
+      "object:container",
       19,
       -12
     ],
     [
-      "container",
+      "object:container",
       9,
       -25,
       {
@@ -2223,17 +2223,17 @@
       }
     ],
     [
-      "container",
+      "object:container",
       -16,
       -29
     ],
     [
-      "container",
+      "object:container",
       20,
       -30
     ],
     [
-      "container",
+      "object:container",
       -1,
       -31,
       {
@@ -2241,84 +2241,84 @@
       }
     ],
     [
-      "crate",
+      "object:crate",
       -14,
       4
     ],
     [
-      "crate_small",
+      "object:crate_small",
       -12.2,
       4.4
     ],
     [
-      "crate",
+      "object:crate",
       3,
       -12
     ],
     [
-      "crate_tall",
+      "object:crate_tall",
       12,
       -15
     ],
     [
-      "crate",
+      "object:crate",
       -8,
       -26
     ],
     [
-      "crate_small",
+      "object:crate_small",
       15,
       -22
     ],
     [
-      "barrel",
+      "object:barrel",
       -2,
       0
     ],
     [
-      "barrel",
+      "object:barrel",
       -1.3,
       0.5
     ],
     [
-      "barrel",
+      "object:barrel",
       22,
       -2
     ],
     [
-      "barrel",
+      "object:barrel",
       22.7,
       -2.6
     ],
     [
-      "barrel",
+      "object:barrel",
       -23,
       -24
     ],
     [
-      "work_light",
+      "object:work_light",
       -14,
       -12,
       {}
     ],
     [
-      "work_light",
+      "object:work_light",
       14,
       -20,
       {}
     ],
     [
-      "lamp",
+      "object:lamp",
       -26,
       -6
     ],
     [
-      "lamp",
+      "object:lamp",
       24.5,
       -24
     ],
     [
-      "lamp",
+      "object:lamp",
       2,
       6
     ],
@@ -2423,17 +2423,17 @@
       }
     ],
     [
-      "cache",
+      "object:cache",
       17.5,
       -27.5
     ],
     [
-      "cache",
+      "object:cache",
       -12,
       -36
     ],
     [
-      "fence",
+      "object:fence",
       -24.5,
       -40,
       {
@@ -2442,7 +2442,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -11,
       -40,
       {
@@ -2451,7 +2451,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       15.5,
       -40,
       {
@@ -2460,12 +2460,12 @@
       }
     ],
     [
-      "roadblock",
+      "object:roadblock",
       0,
       -38.6
     ],
     [
-      "building",
+      "object:building",
       -24,
       -69.5,
       {
@@ -2474,7 +2474,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       24,
       -69.5,
       {
@@ -2483,7 +2483,7 @@
       }
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       -16.5,
       -69.5,
       {
@@ -2492,7 +2492,7 @@
       }
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       16.5,
       -69.5,
       {
@@ -2501,7 +2501,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -17.9,
       -62,
       {
@@ -2513,7 +2513,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -17.9,
       -80,
       {
@@ -2525,7 +2525,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       17.9,
       -58,
       {
@@ -2537,7 +2537,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       17.9,
       -84,
       {
@@ -2549,7 +2549,7 @@
       }
     ],
     [
-      "pavement",
+      "object:pavement",
       0,
       -68.5,
       {
@@ -2558,12 +2558,12 @@
       }
     ],
     [
-      "planter",
+      "object:planter",
       0,
       -68
     ],
     [
-      "bush",
+      "object:bush",
       -1,
       -67,
       {
@@ -2571,7 +2571,7 @@
       }
     ],
     [
-      "bush",
+      "object:bush",
       1.1,
       -69,
       {
@@ -2579,7 +2579,7 @@
       }
     ],
     [
-      "bush",
+      "object:bush",
       0.8,
       -66.8,
       {
@@ -2588,7 +2588,7 @@
       }
     ],
     [
-      "tree",
+      "object:tree",
       0,
       -68.6,
       {
@@ -2596,57 +2596,57 @@
       }
     ],
     [
-      "planter",
+      "object:planter",
       -8,
       -58
     ],
     [
-      "planter",
+      "object:planter",
       8,
       -78
     ],
     [
-      "planter",
+      "object:planter",
       8,
       -58
     ],
     [
-      "planter",
+      "object:planter",
       -8,
       -78
     ],
     [
-      "tree",
+      "object:tree",
       -11,
       -52
     ],
     [
-      "tree",
+      "object:tree",
       11,
       -52
     ],
     [
-      "tree",
+      "object:tree",
       -11,
       -84
     ],
     [
-      "tree",
+      "object:tree",
       11,
       -84
     ],
     [
-      "tree",
+      "object:tree",
       -16.5,
       -70
     ],
     [
-      "tree",
+      "object:tree",
       16.5,
       -70
     ],
     [
-      "bench",
+      "object:bench",
       -11.8,
       -62,
       {
@@ -2654,7 +2654,7 @@
       }
     ],
     [
-      "bench",
+      "object:bench",
       11.8,
       -74,
       {
@@ -2662,13 +2662,13 @@
       }
     ],
     [
-      "bench",
+      "object:bench",
       -4,
       -88.6,
       {}
     ],
     [
-      "bench",
+      "object:bench",
       4,
       -48.4,
       {
@@ -2676,37 +2676,37 @@
       }
     ],
     [
-      "trash_can",
+      "object:trash_can",
       10,
       -64,
       {}
     ],
     [
-      "trash_can",
+      "object:trash_can",
       -10,
       -76,
       {}
     ],
     [
-      "manhole",
+      "object:manhole",
       3,
       -50,
       {}
     ],
     [
-      "paper",
+      "object:paper",
       -3,
       -72,
       {}
     ],
     [
-      "paper",
+      "object:paper",
       6,
       -86,
       {}
     ],
     [
-      "furgao",
+      "object:furgao",
       -6,
       -48,
       {
@@ -2714,7 +2714,7 @@
       }
     ],
     [
-      "car",
+      "object:car",
       12,
       -90,
       {
@@ -2722,7 +2722,7 @@
       }
     ],
     [
-      "wreck",
+      "object:wreck",
       5,
       -62,
       {
@@ -2730,27 +2730,27 @@
       }
     ],
     [
-      "picape",
+      "object:picape",
       -12,
       -88
     ],
     [
-      "lamp",
+      "object:lamp",
       -14,
       -50
     ],
     [
-      "lamp",
+      "object:lamp",
       14,
       -50
     ],
     [
-      "lamp",
+      "object:lamp",
       -14,
       -86
     ],
     [
-      "lamp",
+      "object:lamp",
       14,
       -86
     ],
@@ -2842,12 +2842,12 @@
       }
     ],
     [
-      "cache",
+      "object:cache",
       15.6,
       -92
     ],
     [
-      "building",
+      "object:building",
       -23,
       -106,
       {
@@ -2856,7 +2856,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       23,
       -106,
       {
@@ -2865,7 +2865,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       -21,
       -138.5,
       {
@@ -2874,7 +2874,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       21,
       -138.5,
       {
@@ -2883,7 +2883,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       0,
       -146,
       {
@@ -2892,7 +2892,7 @@
       }
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       -14.5,
       -106,
       {
@@ -2901,7 +2901,7 @@
       }
     ],
     [
-      "sidewalk",
+      "object:sidewalk",
       14.5,
       -106,
       {
@@ -2910,7 +2910,7 @@
       }
     ],
     [
-      "barrier",
+      "object:barrier",
       -4.5,
       -115,
       {
@@ -2919,7 +2919,7 @@
       }
     ],
     [
-      "barrier",
+      "object:barrier",
       4.5,
       -115,
       {
@@ -2928,7 +2928,7 @@
       }
     ],
     [
-      "barrier",
+      "object:barrier",
       -12,
       -108,
       {
@@ -2937,7 +2937,7 @@
       }
     ],
     [
-      "barrier",
+      "object:barrier",
       12,
       -104,
       {
@@ -2946,7 +2946,7 @@
       }
     ],
     [
-      "police_car",
+      "object:police_car",
       -9,
       -100,
       {
@@ -2954,24 +2954,24 @@
       }
     ],
     [
-      "police_car",
+      "object:police_car",
       8,
       -110
     ],
     [
-      "cone",
+      "object:cone",
       -3,
       -116.6,
       {}
     ],
     [
-      "cone",
+      "object:cone",
       3.4,
       -116.9,
       {}
     ],
     [
-      "traffic_light",
+      "object:traffic_light",
       -14,
       -96,
       {
@@ -2979,22 +2979,22 @@
       }
     ],
     [
-      "lamp",
+      "object:lamp",
       -14,
       -104
     ],
     [
-      "lamp",
+      "object:lamp",
       14,
       -104
     ],
     [
-      "lamp",
+      "object:lamp",
       -14,
       -116
     ],
     [
-      "lamp",
+      "object:lamp",
       14,
       -116
     ],
@@ -3049,12 +3049,12 @@
       }
     ],
     [
-      "police_station",
+      "object:police_station",
       0,
       -120
     ],
     [
-      "sign",
+      "object:sign",
       0,
       -119.75,
       {
@@ -3066,7 +3066,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       -6.5,
       -119.85,
       {
@@ -3078,7 +3078,7 @@
       }
     ],
     [
-      "neon",
+      "object:neon",
       6.5,
       -119.85,
       {

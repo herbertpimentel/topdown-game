@@ -80,12 +80,12 @@
       }
     ],
     [
-      "bus",
+      "object:bus",
       -12,
       16
     ],
     [
-      "fence",
+      "object:fence",
       14,
       17,
       {
@@ -93,27 +93,27 @@
       }
     ],
     [
-      "roadblock",
+      "object:roadblock",
       3,
       17
     ],
     [
-      "tree",
+      "object:tree",
       -17,
       8
     ],
     [
-      "tree",
+      "object:tree",
       17,
       8
     ],
     [
-      "bench",
+      "object:bench",
       -10,
       5
     ],
     [
-      "bench",
+      "object:bench",
       10,
       5
     ],
@@ -145,7 +145,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       0,
       -26.85,
       {
@@ -155,7 +155,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -18.85,
       -17,
       {
@@ -165,7 +165,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       18.85,
       -17,
       {
@@ -175,7 +175,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -10.5,
       -6.85,
       {
@@ -185,7 +185,7 @@
       }
     ],
     [
-      "door",
+      "object:door",
       0,
       -7,
       {
@@ -193,7 +193,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       10.5,
       -6.85,
       {
@@ -203,7 +203,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -0.85,
       -24,
       {
@@ -213,7 +213,7 @@
       }
     ],
     [
-      "door",
+      "object:door",
       -0.85,
       -19.5,
       {
@@ -222,7 +222,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -0.85,
       -15.25,
       {
@@ -232,32 +232,32 @@
       }
     ],
     [
-      "desk",
+      "object:desk",
       -14,
       -24
     ],
     [
-      "desk",
+      "object:desk",
       -9,
       -24
     ],
     [
-      "desk",
+      "object:desk",
       -14,
       -17
     ],
     [
-      "desk",
+      "object:desk",
       -9,
       -17
     ],
     [
-      "shelf",
+      "object:shelf",
       -17,
       -25
     ],
     [
-      "medicine",
+      "object:medicine",
       -6,
       -25,
       {
@@ -266,32 +266,32 @@
       }
     ],
     [
-      "stretcher",
+      "object:stretcher",
       8,
       -23
     ],
     [
-      "iv_stand",
+      "object:iv_stand",
       10,
       -23
     ],
     [
-      "stretcher",
+      "object:stretcher",
       15,
       -23
     ],
     [
-      "counter",
+      "object:counter",
       8,
       -12
     ],
     [
-      "crate_small",
+      "object:crate_small",
       16,
       -12
     ],
     [
-      "sign",
+      "object:sign",
       0,
       -6.4,
       {

@@ -27,12 +27,12 @@
   },
   "place": [
     [
-      "crate_small",
+      "object:crate_small",
       -7,
       21
     ],
     [
-      "crate",
+      "object:crate",
       -10,
       21,
       {
@@ -40,7 +40,7 @@
       }
     ],
     [
-      "crate_tall",
+      "object:crate_tall",
       -13.2,
       21,
       {
@@ -48,12 +48,12 @@
       }
     ],
     [
-      "container",
+      "object:container",
       -18,
       15
     ],
     [
-      "beam",
+      "object:beam",
       -12,
       15,
       {
@@ -62,17 +62,17 @@
       }
     ],
     [
-      "container",
+      "object:container",
       -6,
       15
     ],
     [
-      "container",
+      "object:container",
       3,
       15
     ],
     [
-      "container",
+      "object:container",
       12,
       15,
       {
@@ -80,7 +80,7 @@
       }
     ],
     [
-      "water",
+      "object:water",
       2.62,
       2,
       {
@@ -90,7 +90,7 @@
       }
     ],
     [
-      "rope",
+      "object:rope",
       0,
       4.95,
       {
@@ -100,7 +100,7 @@
       }
     ],
     [
-      "cable_post",
+      "object:cable_post",
       -8.5,
       5,
       {
@@ -108,7 +108,7 @@
       }
     ],
     [
-      "cable_post",
+      "object:cable_post",
       8.5,
       5,
       {
@@ -116,7 +116,7 @@
       }
     ],
     [
-      "beam",
+      "object:beam",
       0,
       1,
       {
@@ -126,7 +126,7 @@
       }
     ],
     [
-      "pillar",
+      "object:pillar",
       -8.175,
       0.65,
       {
@@ -136,7 +136,7 @@
       }
     ],
     [
-      "pillar",
+      "object:pillar",
       7.7,
       1,
       {
@@ -146,7 +146,7 @@
       }
     ],
     [
-      "crate_small",
+      "object:crate_small",
       15.65,
       14.45,
       {
@@ -154,7 +154,7 @@
       }
     ],
     [
-      "zipline_tower",
+      "object:zipline_tower",
       -20.782,
       -11.497,
       {
@@ -162,7 +162,7 @@
       }
     ],
     [
-      "platform",
+      "object:platform",
       17,
       -10,
       {
@@ -173,7 +173,7 @@
       }
     ],
     [
-      "stairs",
+      "object:stairs",
       17,
       -2,
       {
@@ -183,7 +183,7 @@
       }
     ],
     [
-      "platform",
+      "object:platform",
       12,
       -10,
       {
@@ -194,7 +194,7 @@
       }
     ],
     [
-      "pillar",
+      "object:pillar",
       14.8,
       -12.2,
       {
@@ -204,7 +204,7 @@
       }
     ],
     [
-      "pillar",
+      "object:pillar",
       19.2,
       -12.2,
       {
@@ -214,7 +214,7 @@
       }
     ],
     [
-      "pillar",
+      "object:pillar",
       19.2,
       -7.8,
       {
@@ -224,7 +224,7 @@
       }
     ],
     [
-      "pillar",
+      "object:pillar",
       9.8,
       -12.2,
       {
@@ -234,7 +234,7 @@
       }
     ],
     [
-      "pillar",
+      "object:pillar",
       9.8,
       -7.8,
       {
@@ -244,7 +244,7 @@
       }
     ],
     [
-      "water",
+      "object:water",
       17,
       -18,
       {
@@ -254,22 +254,22 @@
       }
     ],
     [
-      "lamp",
+      "object:lamp",
       -20,
       24
     ],
     [
-      "lamp",
+      "object:lamp",
       0,
       24
     ],
     [
-      "lamp",
+      "object:lamp",
       20,
       24
     ],
     [
-      "beam",
+      "object:beam",
       -16.35,
       0.65,
       {
@@ -280,7 +280,7 @@
       }
     ],
     [
-      "pillar",
+      "object:pillar",
       -21.864,
       1.15,
       {
@@ -290,7 +290,7 @@
       }
     ],
     [
-      "roadblock",
+      "object:roadblock",
       18.525,
       10.61,
       {
@@ -303,7 +303,7 @@
       }
     ],
     [
-      "power_panel",
+      "object:power_panel",
       13.65,
       16.361,
       {
@@ -312,7 +312,7 @@
       }
     ],
     [
-      "ladder",
+      "object:ladder",
       10.957,
       16.26
     ]

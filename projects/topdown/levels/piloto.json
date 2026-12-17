@@ -3,8 +3,8 @@
   "look": "cidade",
   "floor": "asphalt",
   "env": [
-    20.2,
-    "wet"
+    22,
+    "fog"
   ],
   "zones": [
     "Rua da clínica"
@@ -30,6 +30,13 @@
   "exit": {
     "x": 0,
     "z": -1000000
+  },
+  "atmosphere": {
+    "color": "#10283c",
+    "brightness": 0.8,
+    "fogColor": "#315b70",
+    "visibility": 55,
+    "fogIntensity": 0.75
   },
   "place": [
     [

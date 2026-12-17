@@ -80,7 +80,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       -25,
       13,
       {
@@ -89,7 +89,7 @@
       }
     ],
     [
-      "building",
+      "object:building",
       25,
       15,
       {
@@ -98,7 +98,7 @@
       }
     ],
     [
-      "car",
+      "object:car",
       -9,
       19,
       {
@@ -106,42 +106,42 @@
       }
     ],
     [
-      "wreck_cold",
+      "object:wreck_cold",
       8,
       13
     ],
     [
-      "planter",
+      "object:planter",
       -9,
       5
     ],
     [
-      "planter",
+      "object:planter",
       9,
       5
     ],
     [
-      "tree",
+      "object:tree",
       -9,
       5
     ],
     [
-      "tree",
+      "object:tree",
       9,
       5
     ],
     [
-      "bench",
+      "object:bench",
       -5,
       1
     ],
     [
-      "bench",
+      "object:bench",
       5,
       1
     ],
     [
-      "fence",
+      "object:fence",
       0,
       -4,
       {
@@ -149,17 +149,17 @@
       }
     ],
     [
-      "barrier",
+      "object:barrier",
       -13,
       -2
     ],
     [
-      "lamp",
+      "object:lamp",
       -15,
       11
     ],
     [
-      "lamp",
+      "object:lamp",
       15,
       11
     ],
@@ -173,7 +173,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -17,
       -22.85,
       {
@@ -183,7 +183,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -22.85,
       -18,
       {
@@ -193,7 +193,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -11.15,
       -18,
       {
@@ -203,7 +203,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -21,
       -12.85,
       {
@@ -213,7 +213,7 @@
       }
     ],
     [
-      "door",
+      "object:door",
       -18,
       -13,
       {
@@ -221,7 +221,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -14,
       -12.85,
       {
@@ -231,17 +231,17 @@
       }
     ],
     [
-      "counter",
+      "object:counter",
       -20,
       -21
     ],
     [
-      "shelf",
+      "object:shelf",
       -14,
       -21
     ],
     [
-      "desk",
+      "object:desk",
       -21,
       -16,
       {
@@ -250,7 +250,7 @@
       }
     ],
     [
-      "sign",
+      "object:sign",
       -17,
       -12.5,
       {
@@ -259,12 +259,12 @@
       }
     ],
     [
-      "burn_bin",
+      "object:burn_bin",
       20,
       -16
     ],
     [
-      "crate_small",
+      "object:crate_small",
       21,
       -20
     ],

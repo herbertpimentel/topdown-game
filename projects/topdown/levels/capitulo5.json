@@ -80,12 +80,12 @@
       }
     ],
     [
-      "wreck",
+      "object:wreck",
       0,
       16
     ],
     [
-      "police_car",
+      "object:police_car",
       8,
       15,
       {
@@ -93,52 +93,52 @@
       }
     ],
     [
-      "roadblock",
+      "object:roadblock",
       -8,
       15
     ],
     [
-      "roadblock",
+      "object:roadblock",
       11,
       7
     ],
     [
-      "container",
+      "object:container",
       -8,
       4
     ],
     [
-      "container",
+      "object:container",
       5,
       -3
     ],
     [
-      "container",
+      "object:container",
       -8,
       -10
     ],
     [
-      "container",
+      "object:container",
       9,
       -15
     ],
     [
-      "crate",
+      "object:crate",
       -15,
       6
     ],
     [
-      "crate_tall",
+      "object:crate_tall",
       14,
       0
     ],
     [
-      "barrel",
+      "object:barrel",
       16,
       -8
     ],
     [
-      "fence",
+      "object:fence",
       -20,
       3,
       {
@@ -174,7 +174,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -18,
       -23.85,
       {
@@ -184,7 +184,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -22.85,
       -19,
       {
@@ -194,7 +194,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -13.15,
       -19,
       {
@@ -204,7 +204,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -21,
       -13.85,
       {
@@ -214,7 +214,7 @@
       }
     ],
     [
-      "door",
+      "object:door",
       -18,
       -14,
       {
@@ -227,7 +227,7 @@
       }
     ],
     [
-      "wall",
+      "object:wall",
       -15,
       -13.85,
       {
@@ -237,7 +237,7 @@
       }
     ],
     [
-      "keypad",
+      "object:keypad",
       -15,
       -13.7,
       {
@@ -245,7 +245,7 @@
       }
     ],
     [
-      "clipboard",
+      "object:clipboard",
       -21,
       -13.7,
       {
@@ -253,7 +253,7 @@
       }
     ],
     [
-      "desk",
+      "object:desk",
       -20,
       -22,
       {
@@ -262,27 +262,27 @@
       }
     ],
     [
-      "lockers",
+      "object:lockers",
       -14,
       -22
     ],
     [
-      "workbench",
+      "object:workbench",
       -15,
       -18
     ],
     [
-      "burn_bin",
+      "object:burn_bin",
       19,
       -17
     ],
     [
-      "car",
+      "object:car",
       22,
       -24
     ],
     [
-      "sign",
+      "object:sign",
       -18,
       -13.5,
       {

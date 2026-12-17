@@ -27,12 +27,12 @@
   },
   "place": [
     [
-      "fence",
+      "object:fence",
       -31.59335606917231,
       19.55020203883324
     ],
     [
-      "fence",
+      "object:fence",
       -12.54948901313579,
       16.052479905357778,
       {
@@ -40,7 +40,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -8.701,
       14.519,
       {
@@ -48,7 +48,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -5.544,
       12.232,
       {
@@ -62,7 +62,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -4.413,
       15.78,
       {
@@ -70,7 +70,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -0.527,
       14.345,
       {
@@ -103,12 +103,12 @@
       20.749494600343173
     ],
     [
-      "wall_concrete",
+      "object:wall_concrete",
       2.3208267579252855,
       6.454996613783836
     ],
     [
-      "wall_concrete",
+      "object:wall_concrete",
       34.040120441514894,
       7.312770214643603,
       {
@@ -117,37 +117,37 @@
       }
     ],
     [
-      "pillar",
+      "object:pillar",
       32.57377299852465,
       6.513569850535617
     ],
     [
-      "crate_tall",
+      "object:crate_tall",
       7.126,
       7.62
     ],
     [
-      "crate",
+      "object:crate",
       7.276,
       11.044
     ],
     [
-      "dumpster",
+      "object:dumpster",
       22.966,
       16.548
     ],
     [
-      "burn_bin",
+      "object:burn_bin",
       15.353,
       31.185
     ],
     [
-      "planter_box",
+      "object:planter_box",
       7.726,
       14.11
     ],
     [
-      "pavement",
+      "object:pavement",
       8.536,
       3.597,
       {
@@ -157,25 +157,25 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -27.58335606917231,
       19.55020203883324,
       {}
     ],
     [
-      "fence",
+      "object:fence",
       -23.57335606917231,
       19.55020203883324,
       {}
     ],
     [
-      "fence",
+      "object:fence",
       -19.563356069172308,
       19.55020203883324,
       {}
     ],
     [
-      "fence",
+      "object:fence",
       -15.978933828696704,
       18.237835158213365,
       {
@@ -183,7 +183,7 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -7.890307532855232,
       17.819219558885763,
       {
@@ -191,67 +191,67 @@
       }
     ],
     [
-      "fence",
+      "object:fence",
       -7.53335606917231,
       19.55020203883324,
       {}
     ],
     [
-      "fence",
+      "object:fence",
       -3.5233560691723085,
       19.55020203883324,
       {}
     ],
     [
-      "fence",
+      "object:fence",
       0.48664393082768953,
       19.55020203883324,
       {}
     ],
     [
-      "fence",
+      "object:fence",
       4.4966439308276875,
       19.55020203883324,
       {}
     ],
     [
-      "wall_concrete",
+      "object:wall_concrete",
       6.3208267579252855,
       6.454996613783836,
       {}
     ],
     [
-      "wall_concrete",
+      "object:wall_concrete",
       10.320826757925285,
       6.454996613783836,
       {}
     ],
     [
-      "wall_concrete",
+      "object:wall_concrete",
       14.320826757925285,
       6.454996613783836,
       {}
     ],
     [
-      "wall_concrete",
+      "object:wall_concrete",
       18.320826757925285,
       6.454996613783836,
       {}
     ],
     [
-      "wall_concrete",
+      "object:wall_concrete",
       22.320826757925285,
       6.454996613783836,
       {}
     ],
     [
-      "wall_concrete",
+      "object:wall_concrete",
       26.320826757925285,
       6.454996613783836,
       {}
     ],
     [
-      "wall_concrete",
+      "object:wall_concrete",
       30.320826757925285,
       6.454996613783836,
       {}

@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { atmosphereExposure, atmosphereFog, validateAtmosphere } from '../shared/atmosphere.js';
+import { buildLevel } from '../shared/prefabs.js';
+import { newDocument, patchLevel, toFile, fromFile } from '../public/js/level-editor/document.js';
+import { validateLevel } from '../server/projects.js';
+
+const settings = { color: '#223344', fogColor: '#778899', visibility: 60, fogIntensity: .5, brightness: .5 };
+assert.equal(validateAtmosphere(settings), true);
+assert.deepEqual(atmosphereFog(38, 75, {}), { near: 38, far: 75 });
+assert.deepEqual(atmosphereFog(38, 75, settings), { near: 56, far: 86 });
+assert.deepEqual(atmosphereFog(38, 75, { fogIntensity: 0 }), { near: 100000, far: 200000 });
+assert.equal(validateAtmosphere({ color: 'red' }), false);
+assert.equal(validateAtmosphere({ visibility: -1 }), false);
+assert.equal(validateAtmosphere({ fogIntensity: 2 }), false);
+assert.equal(atmosphereExposure(1.2, settings), .6);
+assert.equal(atmosphereExposure(1.2, {}), 1.2);
+assert.equal(validateAtmosphere({ brightness: 0 }), false);
+assert.equal(validateAtmosphere({ brightness: 3.1 }), false);
+const file = toFile(patchLevel(newDocument('atmosfera', 'Atmosfera'), { atmosphere: settings }));
+assert.deepEqual(fromFile(file).level.atmosphere, settings);
+validateLevel(file);
+assert.deepEqual(buildLevel(file).atmosphere, settings);
+assert.throws(() => validateLevel({ ...file, atmosphere: { fogIntensity: -1 } }), /atmosfera inválidas/);

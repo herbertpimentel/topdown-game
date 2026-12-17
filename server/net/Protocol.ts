@@ -36,7 +36,7 @@ export const BUILD = String(Date.now());
 export function initPacket(game, p) {
   const W = game.world, L = W.level, col = c => c.pid ? (game.players.has(c.pid) ? colOf(game, game.players.get(c.pid)) : 0) : 0;
   return {
-    ver: BUILD, you: p.id, char: p.char.id, exit: L.exit, carpets: L.carpets, env: game.env, level: W.name, zones: L.zones || ZONES.map(z => z.n), zoneZ: L.zoneZ || ZONES, bounds: L.bounds || null, flats: L.flats || [], decos: L.decos || [], lamps: L.lamps || [], rooms: L.rooms || [], floor: L.floor || 'tiles', look: L.look || null,
+    ver: BUILD, you: p.id, char: p.char.id, exit: L.exit, carpets: L.carpets, env: game.env, atmosphere: L.atmosphere || null, level: W.name, zones: L.zones || ZONES.map(z => z.n), zoneZ: L.zoneZ || ZONES, bounds: L.bounds || null, flats: L.flats || [], decos: L.decos || [], lamps: L.lamps || [], rooms: L.rooms || [], floor: L.floor || 'tiles', look: L.look || null,
     kit: p.char.kit,   // habilidades do personagem, para a predição e os avisos na tela
     looks: W.chars.filter(c => c.look && !c.pid).map(c => [c.id, c.look]),   // aparência de quem é um personagem do projeto
     heroes: game.content.heroes,   // aparência dos jogadores neste projeto (vazio: as do motor)

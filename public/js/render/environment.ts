@@ -6,6 +6,7 @@ import { renderer, scene } from './renderer.js';
 import { sun, SUN_DIR, spot, head2, lamp, mates } from './lights.js';
 import { SM, C } from './particles.js';
 import { thunderSfx } from '../audio/sfx.js';
+import { atmosphereExposure, atmosphereFog, validateAtmosphere } from '/shared/atmosphere.js';
 
 /* ---------- ambiente: hora do dia e clima ---------- */
 // Presets por hora; entre eles tudo é interpolado, então dá para girar o relógio ou mudar o clima em tempo real.
@@ -26,8 +27,8 @@ const WEATHER = {
   rain: { n: 'Chuva', fog: .6, sun: .4, hemi: .8, rain: 1, tint: '#5a6470' },
   storm: { n: 'Tempestade', fog: .45, sun: .25, hemi: .65, rain: 1.8, tint: '#3c4450', lightning: 1 }
 };
-const envState = { hour: 17.5, weather: 'clear' }, envCur = {}, envTmp = new THREE.Color(), envTmp2 = new THREE.Color();
-function envTarget(hour, weather) {
+const envState = { hour: 17.5, weather: 'clear', atmosphere: null }, envCur = {}, envTmp = new THREE.Color(), envTmp2 = new THREE.Color();
+function envTarget(hour, weather, atmosphere = null) {
   hour = ((hour % 24) + 24) % 24; let i = 0; while (i < ENV_KEYS.length - 2 && ENV_KEYS[i + 1].h <= hour) i++;
   const A = ENV_KEYS[i], B = ENV_KEYS[i + 1], k = (hour - A.h) / Math.max(1e-3, B.h - A.h), W = WEATHER[weather] || WEATHER.clear, T = {};
   const col = key => { envTmp.set(A[key]).lerp(envTmp2.set(B[key]), k); if (W.tint && (key === 'fog' || key === 'bg' || key === 'sky')) envTmp.lerp(envTmp2.set(W.tint), key === 'sky' ? .25 : .45 * Math.min(1, A.hemi + .3)); return envTmp.clone(); };
@@ -35,9 +36,15 @@ function envTarget(hour, weather) {
   for (const key of ['hemi', 'sunI', 'fogN', 'fogF', 'exp', 'torch']) T[key] = A[key] + (B[key] - A[key]) * k;
   T.dir = new THREE.Vector3(...A.dir).lerp(new THREE.Vector3(...B.dir), k).normalize();
   T.sunI *= W.sun; T.hemi *= W.hemi; T.fogN *= W.fog; T.fogF *= .5 + .5 * W.fog; T.rain = W.rain; T.lightning = W.lightning || 0;
+  if (atmosphere && validateAtmosphere(atmosphere)) {
+    if (atmosphere.color) T.bg.set(atmosphere.color);
+    if (atmosphere.fogColor || atmosphere.color) T.fog.set(atmosphere.fogColor || atmosphere.color);
+    const f = atmosphereFog(T.fogN, T.fogF, atmosphere); T.fogN = f.near; T.fogF = f.far;
+    T.exp = atmosphereExposure(T.exp, atmosphere);
+  }
   return T;
 }
-function setEnv(hour, weather, instant) { envState.hour = hour; envState.weather = weather; const T = envTarget(hour, weather); if (instant || !envCur.sky) Object.assign(envCur, T, { sky: T.sky.clone(), gnd: T.gnd.clone(), sun: T.sun.clone(), bg: T.bg.clone(), fog: T.fog.clone(), dir: T.dir.clone() }); envCur.T = T; }
+function setEnv(hour, weather, instant, atmosphere = envState.atmosphere) { envState.hour = hour; envState.weather = weather; envState.atmosphere = atmosphere; const T = envTarget(hour, weather, atmosphere); if (instant || !envCur.sky) Object.assign(envCur, T, { sky: T.sky.clone(), gnd: T.gnd.clone(), sun: T.sun.clone(), bg: T.bg.clone(), fog: T.fog.clone(), dir: T.dir.clone() }); envCur.T = T; }
 const isDark = () => (envCur.torch || 0) > 3.5;   // hora de acender farol
 const hemi = scene.children.find(o => o.isHemisphereLight);
 // chuva: riscos em volta da câmera, reciclados

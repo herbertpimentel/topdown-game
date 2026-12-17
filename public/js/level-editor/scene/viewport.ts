@@ -104,7 +104,7 @@ export function createViewport(store, host) {
       const rain = scene.children.find(o => o.isLineSegments); if (rain) rain.visible = false; return;
     }
     S.lampSpots = [...views.values()].flatMap(v => v.spots.map(s => ({ ...s, x: s.x + v.e.x - v.origin.x, z: s.z + v.e.z - v.origin.z }))); S.lampGlows = [...views.values()].flatMap(v => v.glows); S.blinkers = [];
-    const key = h + w; if (key !== envKey) { setEnv(h, w, true); envKey = key; } gameLight();
+    const atmosphere = st.doc.level.atmosphere || null, key = JSON.stringify([h, w, atmosphere]); if (key !== envKey) { setEnv(h, w, true, atmosphere); envKey = key; } gameLight();
   }
   const sunDir = new V(0, 1, 0);
   function gameLight() { updateEnv(0, orbit.target.x, orbit.target.z); const far = camera.position.distanceTo(orbit.target); scene.fog.near += far - 26; scene.fog.far += far - 20; sunDir.copy(SUN_DIR); }   // a neblina da partida supõe a câmera a 26 m

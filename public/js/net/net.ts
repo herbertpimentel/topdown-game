@@ -49,7 +49,7 @@ sock.on('chunk', d => { if (joined) addChunk(d); });
 sock.on('init', d => {
   // servidor foi atualizado enquanto a página estava aberta: o código do cliente ficou velho, recarrega
   if (S.serverVer && d.ver && d.ver !== S.serverVer) { location.reload(); return; } S.serverVer = d.ver;
-  S.heroes = d.heroes || []; pred.kit = d.kit || undefined; kitButtons(pred); initStory(d.story); for (const [id, look] of d.looks || []) S.looks.set(id, look); initWorld(d); joined = true; if (d.env) setEnv(d.env[0], d.env[1], true); });
+  S.heroes = d.heroes || []; pred.kit = d.kit || undefined; kitButtons(pred); initStory(d.story); for (const [id, look] of d.looks || []) S.looks.set(id, look); initWorld(d); joined = true; if (d.env) setEnv(d.env[0], d.env[1], true, d.atmosphere || null); });
 sock.on('env', ([h, w]) => { setEnv(h, w); toast(`${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round(h % 1 * 60)).padStart(2, '0')} · ${(WEATHER[w] || WEATHER.clear).n}`); });
 sock.on('you', id => { S.myChar = id; S.me = null; S.pending = []; });
 sock.on('roster', setRoster);

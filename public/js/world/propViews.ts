@@ -8,9 +8,10 @@ import { poseCar } from './vehicles.js';
 import { moveLights, tiltQuat, yawQuat } from './tilted.js';
 import { buildGadget, padlock } from '../story/gadgets.js';
 
-function buildObs(a) {
+function buildObs(a, showInvisible = false) {
   const [id, x, z, w, d, h, t, vs, y0 = 0, ax = 0, dir = 0, open = 0, hinge = 0, m = 'solid', rot = 0, on = 0, use = 0, model = 0, lock = 0, label = 0, tint = 0, yaw = null, fixed = 0, turn = 0, freeRot = 0, tilt = null] = a, r0 = rng(vs), L = [];
   const o = { id, x, z, w, d, h, t, y0, ax, dir, open: !!open, hinge, m, rot, on, use, model, lock, label, tint, fixed: !!fixed, held: 0, meshes: L }; if (turn & 1) { o.w = d; o.d = w; }
+  if (a[26]) o.objectType = a[26];
   if (tilt) { o.w = w; o.d = d; o.h = y0 + tilt[3]; }   // montado em pé; inclina no fim
   if (t === 'gadget') buildGadget(o, L);   // peça da narrativa (public/js/story/gadgets.js)
   else buildProp(o, L, r0);
@@ -33,6 +34,7 @@ function buildObs(a) {
   }   // carro já dirigido: montado reto, depois girado
   if (lock) padlock(o);
   if (turn) rigTurned(o, turn);
+  if (a[27] && !showInvisible) for (const mesh of L) mesh.visible = false;
   S.obsMap.set(id, o); S.obsList.push(o); return o;
 }
 

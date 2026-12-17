@@ -11,7 +11,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
 import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildLevel } from '../shared/prefabs.js';
+import { buildLevel, PREFABS } from '../shared/prefabs.js';
+import { OBJECT_TRAITS, objectType } from '../shared/props.js';
+import { validateAtmosphere } from '../shared/atmosphere.js';
 import { genWorld } from '../shared/levels/galpao.js';
 import { genProcedural } from '../shared/levels/procedural.js';
 import { characterOf, classIdOf, classList, classOf, isEngineClass, kitOf, unitOf } from '../shared/classes.js';
@@ -22,7 +24,7 @@ export const PROJECTS = process.env.PROJECTS_DIR ? resolve(process.env.PROJECTS_
 const TRASH = join(PROJECTS, '.lixeira');
 // fases geradas por código, que um projeto liga em "builtin"
 export const BUILTIN = { cidade: { name: 'Cidade procedural', make: genProcedural }, galpao: { name: 'Galpão procedural', make: genWorld } };
-export const KINDS = ['levels', 'characters', 'stories', 'classes'];
+export const KINDS = ['levels', 'characters', 'stories', 'classes', 'objects'];
 
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d|__proto__|constructor|prototype)$/i;
 export const validProject = id => typeof id === 'string' && /^[a-z0-9][a-z0-9_-]{0,59}$/.test(id) && !RESERVED.test(id);
@@ -81,12 +83,31 @@ export function deleteProject(id) { toTrash(projectDir(id), id); }
 export const readDoc = (project, kind, id) => readJson(docFile(project, kind, id));
 const revive = (key, value) => key === 'hp' && value === 'Infinity' ? Infinity : value;
 // cópia nova a cada partida: o jogo altera o que recebe
-export const makeLevel = (definition, seed) => buildLevel(JSON.parse(JSON.stringify(definition), revive), seed);
-export function validateLevel(definition) {
+export const makeLevel = (definition, seed, objects = {}) => buildLevel(JSON.parse(JSON.stringify(definition), revive), seed, null, objects);
+export function validateLevel(definition, objects = {}) {
   if (!isObject(definition) || !Array.isArray(definition.place) || !definition.start || !definition.exit) throw fail(400, 'O level precisa conter place, start e exit.');
+  if (!validateAtmosphere(definition.atmosphere)) throw fail(400, 'Configurações de atmosfera inválidas.');
   for (const p of [definition.start, definition.exit]) if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) throw fail(400, 'Início e saída precisam de coordenadas numéricas.');
   for (const p of definition.place) if (!Array.isArray(p) || typeof p[0] !== 'string' || !Number.isFinite(p[1]) || !Number.isFinite(p[2]) || (p[3] !== undefined && !isObject(p[3]))) throw fail(400, 'Um prefab possui formato ou coordenadas inválidas.');
-  try { makeLevel(definition, 1); } catch (e) { throw fail(400, e.message); }
+  try { makeLevel(definition, 1, objects); } catch (e) { throw fail(400, e.message); }
+}
+export const projectObjects = project => docs(project, projectDir(project), 'objects');
+function objectUsers(project, id, legacyOnly = false) {
+  const dir = projectDir(project), contains = v => !legacyOnly && v === 'object:' + id || !!v && typeof v === 'object' && (v.object === id || Object.values(v).some(contains));
+  return idsIn(dir, 'levels').filter(level => { try { return contains(readDoc(project, 'levels', level)); } catch { return false; } });
+}
+function validateObject(D) {
+  const asset = typeof D.base === 'string' && /^asset:([a-z0-9_]+(?:\/[a-z0-9_]+){1,3})$/.exec(D.base);
+  const p = PREFABS[D.base] || (asset ? { t: 'asset' } : null);
+  if (!p || p.ent && p.ent !== 'deco') throw fail(400, 'Escolha um modelo de objeto do motor.');
+  if (!Array.isArray(D.classes) || D.classes.some(id => typeof id !== 'string' || !Object.hasOwn(OBJECT_TRAITS, id))) throw fail(400, 'Classes de objeto inválidas.');
+  if (D.disabledClasses !== undefined && (!Array.isArray(D.disabledClasses) || D.disabledClasses.some(id => typeof id !== 'string' || !Object.hasOwn(OBJECT_TRAITS, id)))) throw fail(400, 'Classes desligadas inválidas.');
+  if (D.invisible !== undefined && typeof D.invisible !== 'boolean') throw fail(400, 'Visibilidade inválida.');
+  if (!isObject(D.components)) throw fail(400, 'Características inválidas.');
+  if ((p.ent || p.parts) && (D.classes.length || D.disabledClasses?.length || Object.keys(D.components).length || D.invisible)) throw fail(400, 'Este modelo ainda não aceita classes, características ou invisibilidade.');
+  try { objectType(p.t, D.classes, D.components, D.disabledClasses || []); } catch (e) { throw fail(400, e.message); }
+  const check = v => typeof v === 'boolean' || typeof v === 'string' || typeof v === 'number' && Number.isFinite(v) && v >= 0 || isObject(v) && Object.values(v).every(check);
+  if (!Object.values(D.components).every(check)) throw fail(400, 'Valor de característica inválido.');
 }
 const STORY = { npcs: {}, items: {}, docs: {}, quests: {}, talks: {}, props: {}, puzzles: {}, start: [], triggers: [] };
 function validateStory(S) {
@@ -109,10 +130,10 @@ function validateCharacter(project, D) {
 }
 export function writeDoc(project, kind, id, data, overwrite = false) {
   const file = docFile(project, kind, id); if (!isObject(data)) throw fail(400, 'Dados inválidos.');
-  if (kind === 'levels') validateLevel(data);
+  if (kind === 'levels') validateLevel(data, projectObjects(project));
   else {
     if (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 120) throw fail(400, 'Dê um nome.'); data = { ...data, id };
-    if (kind === 'stories') validateStory(data); else if (kind === 'classes') validateClass(project, data); else { if (!isObject(data.look)) throw fail(400, 'O personagem precisa de uma aparência (look).'); validateCharacter(project, data); }
+    if (kind === 'stories') validateStory(data); else if (kind === 'classes') validateClass(project, data); else if (kind === 'objects') { validateObject(data); if (existsSync(file) && readDoc(project, kind, id).base !== data.base) { const users = objectUsers(project, id, true); if (users.length) throw fail(409, `O modelo está em uso pelo formato anterior nos levels: ${users.join(', ')}.`); } } else { if (!isObject(data.look)) throw fail(400, 'O personagem precisa de uma aparência (look).'); validateCharacter(project, data); }
   }
   // história e level dividem os nomes na lista do que dá para jogar; só podem ser iguais quando um é o mapa do outro
   const dir = projectDir(project);
@@ -121,6 +142,7 @@ export function writeDoc(project, kind, id, data, overwrite = false) {
   writeJson(file, data, overwrite);
 }
 export function deleteDoc(project, kind, id) { const file = docFile(project, kind, id); if (!existsSync(file)) throw fail(404, 'Arquivo não encontrado.');
+  if (kind === 'objects') { const users = objectUsers(project, id); if (users.length) throw fail(409, `Objeto em uso nos levels: ${users.join(', ')}.`); }
   if (kind === 'classes' && !isEngineClass(id)) { const dir = projectDir(project), users = [...Object.values(classes(project, dir)).filter(K => K.base === id), ...Object.values(characters(project, dir)).filter(C => C.class === id)].map(u => u.name || u.id); if (users.length) throw fail(409, `Em uso por ${users.slice(0, 4).join(', ')}${users.length > 4 ? ` e mais ${users.length - 4}` : ''}. Troque a classe deles antes.`); }   // a do motor não some: volta ao original
   toTrash(file, `${project}_${kind}_${id}.json`); }
 
@@ -130,18 +152,18 @@ const characters = (project, dir) => docs(project, dir, 'characters'), classes =
 // habilidades de quem está na história: as da classe, se for de civil; senão as de um civil (lá ninguém briga), com os ajustes do personagem
 const storyKit = (C, K) => { const U = C ? characterOf(C, K) : null; return kitOf(U && U.role === 'civil' ? U : classOf('civilian', K)); };
 // roteiro pronto para o motor: campos que faltam ficam vazios e o elenco recebe nome, voz e aparência do personagem do projeto
-function chapterOf(project, S, cast, K) {
+function chapterOf(project, S, cast, K, objects) {
   const npcs = Object.fromEntries(Object.entries<any>(S.npcs || {}).map(([k, N]) => { const C = cast[N?.character]; return [k, { ...(C ? { n: C.name, voice: C.voice, look: C.look } : { n: k }), ...N, kit: storyKit(C, K) }]; }));
-  return { ending: '', ...structuredClone(STORY), ...S, n: S.name || S.id, npcs, levelId: S.level, level: seed => makeLevel(readDoc(project, 'levels', S.level), seed) };
+  return { ending: '', ...structuredClone(STORY), ...S, n: S.name || S.id, npcs, levelId: S.level, level: seed => makeLevel(readDoc(project, 'levels', S.level), seed, objects) };
 }
 // { levels: nome -> seed -> fase, actions: fases de ação na ordem da tecla K, chapters, heroes: fichas dos jogáveis, start }
 export function loadContent(project) {
-  const dir = projectDir(project), P = readProject(project), cast = characters(project, dir), K = classes(project, dir), levels: any = {}, actions = [], chapters: any = {};
+  const dir = projectDir(project), P = readProject(project), cast = characters(project, dir), K = classes(project, dir), objects = projectObjects(project), levels: any = {}, actions = [], chapters: any = {};
   for (const id of idsIn(dir, 'stories')) {
     let S; try { S = { ...readDoc(project, 'stories', id), id }; validateStory(S); } catch (e) { console.error(`${project}: história ${id}: ${e.message}`); continue; }
-    const C = chapters[id] = chapterOf(project, S, cast, K); levels[id] = seed => ({ ...C.level(seed), mode: 'historia', chapter: id });
+    const C = chapters[id] = chapterOf(project, S, cast, K, objects); levels[id] = seed => ({ ...C.level(seed), mode: 'historia', chapter: id });
   }
-  for (const [id, make] of [...P.builtin.map(b => [b, BUILTIN[b].make]), ...idsIn(dir, 'levels').map(id => [id, seed => makeLevel(readDoc(project, 'levels', id), seed)])]) if (!Object.hasOwn(levels, id)) { levels[id] = make; actions.push(id); }
+  for (const [id, make] of [...P.builtin.map(b => [b, BUILTIN[b].make]), ...idsIn(dir, 'levels').map(id => [id, seed => makeLevel(readDoc(project, 'levels', id), seed, objects)])]) if (!Object.hasOwn(levels, id)) { levels[id] = make; actions.push(id); }
   // o que a partida pede pelo nome da classe ou '@personagem' (unitOf), guardado para não refazer a cada inimigo
   const units = new Map(), unit = id => { if (!units.has(id)) units.set(id, unitOf(id, K, cast)); return units.get(id); };
   const playables = Object.values(cast).filter(C => C.playable && isObject(C.look) && unit('@' + C.id)?.role === 'player').map(C => ({ ...unit('@' + C.id), id: C.id }));
@@ -167,5 +189,5 @@ export function overview(project) {
   const kinds = classList(K).map(R => ({ id: R.id, name: R.name, role: R.role, root: R.root, engine: isEngineClass(R.id), custom: !!K[R.id], problems: R.problems, updated: K[R.id] ? when('classes', R.id) : null, uses: chars.filter(C => C.class === R.id).length }));
   const base = new Set(scan().map(a => a.name)), assets = scan(join(dir, 'assets')).map(a => ({ name: a.name, override: base.has(a.name), updated: statSync(a.fbx).mtimeMs }));
   const play = [...stories.filter((s: any) => !s.invalid).map(s => ({ id: s.id, name: s.name, kind: 'story' })), ...P.builtin.map(id => ({ id, name: BUILTIN[id].name, kind: 'builtin' })), ...levels.filter((l: any) => !l.invalid && content.actions.includes(l.id)).map(l => ({ id: l.id, name: l.name, kind: 'level' }))];
-  return { project: { ...P, start: content.start }, levels, stories, characters: chars, classes: kinds, classDocs: K, playables: content.playables.map(C => ({ id: C.id, name: C.name })), assets, engineAssets: base.size, play };
+  return { project: { ...P, start: content.start }, levels, stories, characters: chars, classes: kinds, classDocs: K, objects: Object.values(projectObjects(project)), playables: content.playables.map(C => ({ id: C.id, name: C.name })), assets, engineAssets: base.size, play };
 }
