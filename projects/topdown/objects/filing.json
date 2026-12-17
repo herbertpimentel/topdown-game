@@ -2,5 +2,6 @@
   "name": "Arquivo",
   "base": "filing",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Móveis"
 }

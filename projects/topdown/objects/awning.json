@@ -2,5 +2,6 @@
   "name": "Toldo",
   "base": "awning",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Decoração"
 }

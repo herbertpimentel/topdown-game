@@ -75,6 +75,12 @@ export function patchProject(id, patch) {
   if (patch.name !== undefined) { P.name = text(patch.name, 80, 'Nome'); if (!P.name) throw fail(400, 'Dê um nome ao projeto.'); }
   if (patch.description !== undefined) P.description = text(patch.description, 500, 'Descrição');
   if (patch.start !== undefined) P.start = patch.start === null ? null : text(patch.start, 80, 'Início');
+  if (patch.objectGroups !== undefined) {
+    if (!Array.isArray(patch.objectGroups) || patch.objectGroups.length > 100) throw fail(400, 'Lista de grupos inválida.');
+    const groups = patch.objectGroups.map(g => text(g, 60, 'Grupo')); if (groups.some(g => !g || g === 'Sem grupo') || new Set(groups.map(g => g.toLocaleLowerCase('pt-BR'))).size !== groups.length) throw fail(400, 'Nomes de grupos inválidos ou repetidos.');
+    const used = Object.values<any>(projectObjects(id)).map(o => o.group).filter(Boolean); if (used.some(g => !groups.includes(g))) throw fail(409, 'Mova os objetos antes de excluir um grupo.');
+    P.objectGroups = groups;
+  }
   writeJson(file, P); return readProject(id);
 }
 export function deleteProject(id) { toTrash(projectDir(id), id); }
@@ -96,11 +102,31 @@ function objectUsers(project, id, legacyOnly = false) {
   const dir = projectDir(project), contains = v => !legacyOnly && v === 'object:' + id || !!v && typeof v === 'object' && (v.object === id || Object.values(v).some(contains));
   return idsIn(dir, 'levels').filter(level => { try { return contains(readDoc(project, 'levels', level)); } catch { return false; } });
 }
-function validateObject(D) {
+function validateObject(project, D) {
   const asset = typeof D.base === 'string' && /^asset:([a-z0-9_]+(?:\/[a-z0-9_]+){1,3})$/.exec(D.base);
   const p = PREFABS[D.base] || (asset ? { t: 'asset' } : null);
   if (!p || p.ent && p.ent !== 'deco') throw fail(400, 'Escolha um modelo de objeto do motor.');
+  if (D.visualModel !== undefined && (typeof D.visualModel !== 'string' || !/^[a-z0-9_]+(?:\/[a-z0-9_]+){1,3}$/.test(D.visualModel) || p.ent || p.parts)) throw fail(400, 'Asset visual inválido para este objeto.');
+  if (D.children !== undefined) {
+    if (!Array.isArray(D.children) || D.children.length > 100) throw fail(400, 'Hierarquia de objetos inválida.');
+    const all = { ...projectObjects(project), [D.id]: D }, walk = (id, path) => {
+      if (path.includes(id)) throw fail(400, 'A hierarquia não pode conter ciclos.');
+      const obj = all[id]; if (!obj) throw fail(400, `Objeto filho desconhecido: ${id}`);
+      if (!Array.isArray(obj.children || [])) throw fail(400, 'Hierarquia de objetos inválida.');
+      for (const c of obj.children || []) {
+        if (!isObject(c) || (!!c.light === !!c.object) || c.object !== undefined && typeof c.object !== 'string' || ['x', 'y', 'z'].some(k => c[k] !== undefined && (typeof c[k] !== 'number' || !Number.isFinite(c[k]) || Math.abs(c[k]) > 1000)) || c.rot !== undefined && (!Number.isInteger(c.rot) || c.rot < 0 || c.rot > 3)) throw fail(400, 'Posição ou rotação de objeto filho inválida.');
+        if (c.light) { const l = c.light; if (!isObject(l) || typeof l.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(l.color) || !Number.isFinite(l.intensity) || l.intensity < 0 || l.intensity > 10 || !Number.isFinite(l.range) || l.range < .1 || l.range > 100) throw fail(400, 'Configuração de luz inválida.'); }
+        else walk(c.object, [...path, id]);
+      }
+    }; walk(D.id, []);
+    // Uma definição usada em um level não pode tornar uma instância existente inválida.
+    const affected = new Set([D.id]); let changed = true;
+    while (changed) { changed = false; for (const o of Object.values<any>(all)) if (!affected.has(o.id) && o.children?.some(c => affected.has(c.object))) { affected.add(o.id); changed = true; } }
+    const levels = new Set([...affected].flatMap(id => objectUsers(project, id)));
+    for (const id of levels) try { validateLevel(readDoc(project, 'levels', id), all); } catch (e) { throw fail(400, `Level "${id}": ${e.message}`); }
+  }
   if (!Array.isArray(D.classes) || D.classes.some(id => typeof id !== 'string' || !Object.hasOwn(OBJECT_TRAITS, id))) throw fail(400, 'Classes de objeto inválidas.');
+  if (D.group !== undefined && (typeof D.group !== 'string' || !(readProject(project).objectGroups || []).includes(D.group))) throw fail(400, 'Grupo de objeto desconhecido.');
   if (D.disabledClasses !== undefined && (!Array.isArray(D.disabledClasses) || D.disabledClasses.some(id => typeof id !== 'string' || !Object.hasOwn(OBJECT_TRAITS, id)))) throw fail(400, 'Classes desligadas inválidas.');
   if (D.invisible !== undefined && typeof D.invisible !== 'boolean') throw fail(400, 'Visibilidade inválida.');
   if (!isObject(D.components)) throw fail(400, 'Características inválidas.');
@@ -133,7 +159,7 @@ export function writeDoc(project, kind, id, data, overwrite = false) {
   if (kind === 'levels') validateLevel(data, projectObjects(project));
   else {
     if (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 120) throw fail(400, 'Dê um nome.'); data = { ...data, id };
-    if (kind === 'stories') validateStory(data); else if (kind === 'classes') validateClass(project, data); else if (kind === 'objects') { validateObject(data); if (existsSync(file) && readDoc(project, kind, id).base !== data.base) { const users = objectUsers(project, id, true); if (users.length) throw fail(409, `O modelo está em uso pelo formato anterior nos levels: ${users.join(', ')}.`); } } else { if (!isObject(data.look)) throw fail(400, 'O personagem precisa de uma aparência (look).'); validateCharacter(project, data); }
+    if (kind === 'stories') validateStory(data); else if (kind === 'classes') validateClass(project, data); else if (kind === 'objects') { validateObject(project, data); if (existsSync(file) && readDoc(project, kind, id).base !== data.base) { const users = objectUsers(project, id, true); if (users.length) throw fail(409, `O modelo está em uso pelo formato anterior nos levels: ${users.join(', ')}.`); } } else { if (!isObject(data.look)) throw fail(400, 'O personagem precisa de uma aparência (look).'); validateCharacter(project, data); }
   }
   // história e level dividem os nomes na lista do que dá para jogar; só podem ser iguais quando um é o mapa do outro
   const dir = projectDir(project);
@@ -143,6 +169,7 @@ export function writeDoc(project, kind, id, data, overwrite = false) {
 }
 export function deleteDoc(project, kind, id) { const file = docFile(project, kind, id); if (!existsSync(file)) throw fail(404, 'Arquivo não encontrado.');
   if (kind === 'objects') { const users = objectUsers(project, id); if (users.length) throw fail(409, `Objeto em uso nos levels: ${users.join(', ')}.`); }
+  if (kind === 'objects') { const users = Object.values<any>(projectObjects(project)).filter(o => o.id !== id && o.children?.some(c => c.object === id)).map(o => o.name || o.id); if (users.length) throw fail(409, `Objeto em uso na hierarquia de: ${users.join(', ')}.`); }
   if (kind === 'classes' && !isEngineClass(id)) { const dir = projectDir(project), users = [...Object.values(classes(project, dir)).filter(K => K.base === id), ...Object.values(characters(project, dir)).filter(C => C.class === id)].map(u => u.name || u.id); if (users.length) throw fail(409, `Em uso por ${users.slice(0, 4).join(', ')}${users.length > 4 ? ` e mais ${users.length - 4}` : ''}. Troque a classe deles antes.`); }   // a do motor não some: volta ao original
   toTrash(file, `${project}_${kind}_${id}.json`); }
 

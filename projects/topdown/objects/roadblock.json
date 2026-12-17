@@ -2,5 +2,6 @@
   "name": "Cavalete",
   "base": "roadblock",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Rua"
 }

@@ -2,5 +2,6 @@
   "name": "Corda",
   "base": "rope",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Travessia"
 }

@@ -2,5 +2,6 @@
   "name": "Caminhão carroceria",
   "base": "caminhao_carroceria",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Veículos"
 }

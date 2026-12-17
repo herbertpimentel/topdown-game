@@ -2,5 +2,6 @@
   "name": "Quadro de força",
   "base": "power_panel",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Narrativa"
 }

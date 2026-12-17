@@ -6,5 +6,18 @@
   "builtin": [
     "cidade",
     "galpao"
+  ],
+  "objectGroups": [
+    "Decoração",
+    "Explosivos",
+    "Cobertura",
+    "Travessia",
+    "Estrutura",
+    "Rua",
+    "Veículos",
+    "Itens",
+    "Narrativa",
+    "Móveis",
+    "Construções"
   ]
 }

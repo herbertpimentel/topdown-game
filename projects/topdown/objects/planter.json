@@ -2,5 +2,6 @@
   "name": "Canteiro",
   "base": "planter",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Cobertura"
 }

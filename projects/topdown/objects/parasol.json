@@ -2,5 +2,6 @@
   "name": "Guarda-sol",
   "base": "parasol",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Decoração"
 }

@@ -2,5 +2,6 @@
   "name": "Torre de tirolesa",
   "base": "zipline_tower",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Travessia"
 }

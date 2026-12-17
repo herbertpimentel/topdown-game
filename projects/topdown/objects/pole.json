@@ -2,5 +2,6 @@
   "name": "Poste elétrico",
   "base": "pole",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Decoração"
 }

@@ -2,5 +2,6 @@
   "name": "Delegacia",
   "base": "police_station",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Construções"
 }

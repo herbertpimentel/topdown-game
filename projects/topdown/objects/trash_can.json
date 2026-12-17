@@ -2,5 +2,6 @@
   "name": "Lixeira",
   "base": "trash_can",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Decoração"
 }

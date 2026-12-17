@@ -2,5 +2,6 @@
   "name": "Prateleira",
   "base": "shelf",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Móveis"
 }

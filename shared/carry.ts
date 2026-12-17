@@ -6,6 +6,7 @@ import { placeCar } from './vehicle.js';
 import { propType } from './props.js';
 import { can, val } from './abilities.js';
 import { passable, los, blocksAt, WATER } from './physics.js';
+import { sameAssembly } from './attachments.js';
 
 export const CARRY = { mass: 80, size: 1.45, reach: .95, lift: .55, up: 1.2, slow: .4 };   // peso e tamanho máximos, alcance, altura nas mãos, até que altura apoia em cima, quanto o peso máximo atrasa
 export const PUSH = { mass: 450, delay: .25, speed: 2.1, light: 80, min: .8 };            // peso máximo, tempo de esforço antes de sair do lugar, velocidade com peso leve e a mínima
@@ -13,7 +14,7 @@ export const PUSH = { mass: 450, delay: .25, speed: 2.1, light: 80, min: .8 };  
 const height = o => o.h - (o.y0 || 0);
 export const massOf = o => (o.tilt ? o.baseW * o.baseD * o.tilt[3] * (propType(o).density || 0) : (o.freeRot != null ? 4*o.hw*o.hd : o.w*o.d) * height(o) * (propType(o).density || 0));
 // solto no cenário: não é peça do roteiro, não está trancado, não queima no chão (lixeira com fogo) nem está em uso
-const loose = o => propType(o).density > 0 && !o.sid && !o.fixed && !o.lock && !o.burnBin && !o.dead && !o.held && (o.yaw === undefined || o.freeRot != null) && o.m !== 'solid';
+const loose = o => propType(o).density > 0 && !o.parentId && !o.sid && !o.fixed && !o.lock && !o.burnBin && !o.dead && !o.held && (o.yaw === undefined || o.freeRot != null) && o.m !== 'solid';
 // limit: peso máximo de quem faz força (vem da classe do personagem)
 export const canPush = (o, limit = PUSH.mass) => loose(o) && massOf(o) <= limit;
 export const canCarry = (o, limit = CARRY.mass) => loose(o) && !!propType(o).carry && massOf(o) <= limit && (o.freeRot != null ? Math.max(o.hw,o.hd)*2 : Math.max(o.w,o.d)) <= CARRY.size;
@@ -38,16 +39,16 @@ const solid = q => !passable(q) || (q.t === 'stairs' && !q.dead);   // objeto n�
 // o que impede o prop o de ficar em (x, z) com a base em y (null = cabe)
 export function blocker(o, x, z, y, obs) {
   const b = { x, z, w: o.w, d: o.d }, top = y + height(o);
-  return obs.find(q => q !== o && solid(q) && q.h > y + .02 && (q.y0 || 0) < top - .02 && boxHit(b, q)) || null;
+  return obs.find(q => q !== o && !sameAssembly(o, q) && solid(q) && q.h > y + .02 && (q.y0 || 0) < top - .02 && boxHit(b, q)) || null;
 }
 // topo mais alto embaixo do prop (0 = chão). center: só conta o que está embaixo do centro dele
 export function support(o, x, z, y, obs, center = false) {
   let g = 0; const b = { x, z, w: o.w, d: o.d };
   if (y < .2) for (const q of obs) if (q.t === 'water' && inBox(q, x, z)) g = Math.max(q.y0, WATER.level - height(o) * .4);   // boia, com parte do corpo afundada
-  for (const q of obs) if (q !== o && solid(q) && q.t !== 'stairs' && q.h <= y + .05 && q.h > g && (center ? inBox(q, x, z) : boxHit(b, q))) g = q.h;
+  for (const q of obs) if (q !== o && !sameAssembly(o, q) && solid(q) && q.t !== 'stairs' && q.h <= y + .05 && q.h > g && (center ? inBox(q, x, z) : boxHit(b, q))) g = q.h;
   return g;
 }
-export const resting = (o, obs) => obs.filter(q => q !== o && !q.dead && !q.held && Math.abs((q.y0 || 0) - o.h) < .06 && boxHit(o, q));   // o que está em cima
+export const resting = (o, obs) => obs.filter(q => q !== o && !sameAssembly(o, q) && !q.dead && !q.held && Math.abs((q.y0 || 0) - o.h) < .06 && boxHit(o, q));   // o que está em cima
 const bodyIn = (o, x, z, y, bodies, me, m) => bodies.some(b => b !== me && !b.dead && !b.car && (b.y || 0) < y + height(o) - .05 && (b.y || 0) + 1.6 > y && boxDist({ x, z, w: o.w, d: o.d }, b.x, b.z) < m);
 
 /* ---------- carregar ---------- */

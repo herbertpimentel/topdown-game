@@ -2,5 +2,6 @@
   "name": "Furgão",
   "base": "furgao",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Veículos"
 }

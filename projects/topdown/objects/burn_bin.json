@@ -2,5 +2,6 @@
   "name": "Lixeira com fogo",
   "base": "burn_bin",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Rua"
 }

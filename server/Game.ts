@@ -196,7 +196,7 @@ export class Game {
     this.mode.update(dt);
     this.ai.update(dt);
     this.updateCharacters(dt);
-    this.vehicles.update(dt); this.carry.update(dt);
+    this.vehicles.update(dt); this.carry.update(dt); syncAttachments(W.obs, W.moved);
     if (MECHANICS.length) tickMechanics(this, dt);
     this.separate();
     W.updateDelayed(dt); this.fire.update(dt); this.explosions.update(dt);

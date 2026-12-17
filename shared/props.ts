@@ -85,6 +85,7 @@ export const OBJECT_PRESETS: Record<string, any> = {
   awning: { classes: ["indestrutivel"], components: {} },
   wreck: { classes: ["indestrutivel"], components: {} },
   porch: { classes: ["indestrutivel"], components: {} },
+  light: { classes: ["indestrutivel", "transitavel", "fantasma", "sem_cobertura"], components: {} },
 };
 const compose = (classes, components = {}) => {
   const result: any = {};

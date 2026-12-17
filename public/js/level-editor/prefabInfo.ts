@@ -44,6 +44,7 @@ export const drawMode = kind => LINE.includes(baseKind(kind)) ? 'line' : AREA.in
 const FACING = ['deco', 'gun', 'squad', 'pt', 'npc'], QUARTER_DECO = ['road', 'sidewalk', 'pavement', 'tall_grass', 'awning'], NO_TURN = ['inf', 'civ', 'key', 'pk', 'fire'], LOOSE_DECO = ['paper', 'bush', 'manhole'];
 // free: qualquer ângulo (rot + angle); ang: direção em radianos; quarter: só 90°; none: giro não muda nada
 export function turnMode(kind) {
+  if (PREFABS[kind]?.objectChildren) return 'quarter';
   kind = baseKind(kind);
   const p = PREFABS[kind]; if (!p) return 'quarter';
   if (p.ent) { if (NO_TURN.includes(p.ent) || LOOSE_DECO.includes(kind)) return 'none'; return FACING.includes(p.ent) && !QUARTER_DECO.includes(kind) ? 'ang' : 'quarter'; }

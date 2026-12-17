@@ -1,12 +1,13 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus, Rotate3d, Search } from 'lucide-react';
 import { catalog } from '/shared/prefabs.js';
-import { labelOf } from '/js/level-editor/prefabInfo.js';
+import { labelOf, PROJECT_OBJECTS } from '/js/level-editor/prefabInfo.js';
 import { store, useEditor } from '../editor';
 
 type Entry = { n: string; cat: string; label: string };
 // os modelos do projeto entram no catálogo antes de a interface abrir (main.tsx)
-const ENTRIES: Entry[] = catalog().filter((e: any) => !e.n.startsWith('asset:')).map((e: any) => ({ ...e, label: labelOf(e.n) })), ORDER = ['Objetos do projeto', 'Cobertura', 'Rua', 'Decoração', 'Veículos', 'Estrutura', 'Travessia', 'Piso', 'Construções', 'Móveis', 'Itens', 'Explosivos', 'Efeitos', 'Personagens', 'IA', 'Narrativa'], CATS = [...new Set(ENTRIES.map(e => e.cat))].sort((a, b) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99);
+const represented = new Set(PROJECT_OBJECTS.filter(o => o.id === o.base).map(o => o.base));
+const ENTRIES: Entry[] = catalog().filter((e: any) => !e.n.startsWith('asset:') && !represented.has(e.n)).map((e: any) => ({ ...e, label: labelOf(e.n) })), ORDER = ['Objetos do projeto', 'Cobertura', 'Rua', 'Decoração', 'Veículos', 'Estrutura', 'Travessia', 'Piso', 'Construções', 'Móveis', 'Itens', 'Explosivos', 'Efeitos', 'Personagens', 'IA', 'Narrativa'], CATS = [...new Set(ENTRIES.map(e => e.cat))].sort((a, b) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99);
 
 export function Thumb({ kind }: { kind: string }) {
   const ready = useEditor(s => s.ready), ref = useRef<HTMLDivElement>(null), [url, setUrl] = useState('');

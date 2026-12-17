@@ -2,5 +2,6 @@
   "name": "Banco de praça",
   "base": "bench",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Decoração"
 }

@@ -2,5 +2,6 @@
   "name": "Prancheta",
   "base": "clipboard",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Narrativa"
 }

@@ -4,6 +4,7 @@
 // sentida, que transfere carga) e slip (traseira escorregando, m/s); w e d passam a ser a caixa alinhada que o contém (ver toLocal em math.js).
 import { PI, clamp, boxDist, inBox } from './math.js';
 import { PROPS, propType } from './props.js';
+import { sameAssembly } from './attachments.js';
 import { STEP, BODY, blocksAt, los } from './physics.js';
 import { canPush, massOf, blocker } from './carry.js';
 
@@ -66,7 +67,7 @@ export function jammed(o, q, ux, uz, obs) { const near = obs.filter(k => k !== o
 export function stepCar(o, inp, dt, obs, hit = () => 0, push = () => { }) {
   if (!(dt > 0)) return;
   const v = Math.hypot(o.vx, o.vz), n = Math.max(1, Math.ceil(v * dt / .3), Math.ceil(dt * 90 - 1e-6)), R = Math.hypot(o.hw, o.hd) + v * dt + 1;
-  const near = obs.filter(q => q !== o && blocksCar(q) && Math.abs(q.x - o.x) < q.w / 2 + R && Math.abs(q.z - o.z) < q.d / 2 + R);
+  const near = obs.filter(q => q !== o && !sameAssembly(o, q) && blocksCar(q) && Math.abs(q.x - o.x) < q.w / 2 + R && Math.abs(q.z - o.z) < q.d / 2 + R);
   for (let i = 0; i < n; i++) sub(o, inp, dt / n, near, hit, push);
 }
 // porta aberta não segura, mas escada sim: o carro não sobe degraus nem entra na água

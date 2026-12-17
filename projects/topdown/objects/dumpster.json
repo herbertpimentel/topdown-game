@@ -2,5 +2,6 @@
   "name": "Caçamba",
   "base": "dumpster",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Rua"
 }

@@ -2,5 +2,6 @@
   "name": "Baú",
   "base": "cache",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Itens"
 }

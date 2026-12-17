@@ -74,6 +74,8 @@ def('zipline_tower', 'Travessia', {
     ['cable_post', -.6, 0, { y: 3, h: 2.55 }], ['cable_post', 15.4, 0, { h: 2.8 }], ['zipline', 7.4, 0]]
 });
 def('cache', 'Itens', { t: 'cache', w: 1, d: .7, h: .7 });
+// Fonte de luz sem volume físico; usada como nó filho em uma hierarquia.
+def('light', 'Luzes', { t: 'light', w: .1, d: .1, h: .1 });
 def('tree', 'Rua', { t: 'tree', w: .7, d: .7, h: 4.5 });
 def('roadblock', 'Rua', { t: 'roadblock', w: 2.2, d: .45, h: 1 });
 /* ---------- decoração (sem colisão): só visual ---------- */
@@ -160,7 +162,7 @@ export const setProjectObjects = objects => {
   projectObjects = objects || {};
   for (const key of Object.keys(P)) if (key.startsWith('object:')) delete P[key];
   for (const [id, def] of Object.entries<any>(projectObjects)) {
-    const base = prefabOf(def.base); if (base && (!base.ent || base.ent === 'deco')) P['object:' + id] = { ...base, objectBase: def.base, cat: 'Objetos do projeto' };
+    const base = prefabOf(def.base); if (base && (!base.ent || base.ent === 'deco')) P['object:' + id] = { ...base, objectBase: def.base, objectChildren: !!def.children?.length, cat: def.group || 'Objetos do projeto' };
   }
 };
 // modelos do projeto viram prefabs "asset:<categoria>/<nome>", sem mexer no motor. O editor de níveis registra cada um com a caixa
@@ -170,10 +172,10 @@ export const defineAsset = (model, size) => { P['asset:' + model] = assetDef(mod
 const prefabOf = name => { if (Object.hasOwn(P, name)) return P[name]; const m = ASSET.exec(name); return m ? assetDef(m[1]) : undefined; };
 // Objetos de geometria própria podem receber giro livre; compostos, regiões e
 // elementos que dependem de eixos fixos mantêm o comportamento existente.
-export function supportsFreeRotation(name) { const p=prefabOf(name); return !!p && !p.parts && !p.ent && !['door','stairs','bldg','water','ladder'].includes(p.t); }
+export function supportsFreeRotation(name) { const p=prefabOf(name); return !!p && !p.objectChildren && !p.parts && !p.ent && !['door','stairs','bldg','water','ladder'].includes(p.t); }
 // inclinar em X e Z: o que gira livre, menos o cabo (as pontas dele já têm altura própria), e os enfeites que são uma peça só
 const FLAT_DECO = ['road', 'sidewalk', 'pavement', 'tall_grass', 'awning', 'paper', 'bush', 'manhole'];
-export function supportsTilt(name) { const p = prefabOf(name); return !!p && (p.ent === 'deco' ? !FLAT_DECO.includes(p.objectBase || name) : supportsFreeRotation(name) && p.t !== 'cable'); }
+export function supportsTilt(name) { const p = prefabOf(name); return !!p && !p.objectChildren && (p.ent === 'deco' ? !FLAT_DECO.includes(p.objectBase || name) : supportsFreeRotation(name) && p.t !== 'cable'); }
 // alturas da parte de baixo e do topo em relação à base do objeto (viga: mudando só a altura, a grossura fica)
 export function spanOf(name, o = {}) { const p = prefabOf(name); return [o.y0 ?? (p.t === 'beam' && o.h !== undefined ? Math.max(0, o.h - (p.h - p.y0)) : p.y0 ?? 0), o.h ?? p.h]; }
 // lista para o editor: nome, categoria e se é composto
@@ -189,10 +191,26 @@ export function buildLevel(L, seed = 1, ids = null, objects = projectObjects) {
   const R0 = rng(seed), R = (a, b) => a + R0() * (b - a);
   const W = { decos: [], obs: [], pickups: [], enemies: [], neutrals: [], flats: [], lamps: [], rooms: [], fires: [], carpets: [], points: [], encounters: [], npcs: [], spots: {} };
   let oid = ids ? ids.prop : 1, pid = ids ? ids.pickup : 1;
-  const place = (name, x, z, o = {}, T = { x: 0, z: 0, r: 0, y: 0 }) => {
+  const place = (name, x, z, o = {}, T = { x: 0, z: 0, r: 0, y: 0 }, lineage = []) => {
     if (name.startsWith('object:')) {
       const id = name.slice(7), D = Object.hasOwn(objects, id) && objects[id];
       if (!D) throw new Error(`Objeto do projeto desconhecido: ${id}`);
+      if (lineage.includes(id)) throw new Error(`Ciclo na hierarquia de objetos: ${[...lineage, id].join(' → ')}`);
+      if (D.children?.length) {
+        if (o.angle || o.tilt) throw new Error(`A hierarquia de ${id} aceita apenas rotações de 90 graus e sem inclinação.`);
+        const next = [...lineage, id], [rx, rz] = rot(x, z, T.r), r = ((o.rot || 0) + T.r) & 3;
+        const start = W.obs.length; place(D.base, x, z, { ...o, object: id }, T, next);
+        if (W.obs.length !== start + 1) throw new Error(`O objeto ${id} precisa ter um único corpo para receber filhos.`);
+        const parent = W.obs[start], root = parent.attachmentRoot || parent.id; parent.attachmentRoot = root;
+        for (const child of D.children) {
+          const at = W.obs.length, childOptions = { y: child.y || 0, rot: child.rot || 0, ...(child.light ? { light: child.light } : {}) };
+          place(child.light ? 'light' : 'object:' + child.object, child.x || 0, child.z || 0, childOptions, { x: T.x + rx, z: T.z + rz, r, y: (T.y || 0) + (o.y || 0) }, next);
+          if (!W.obs[at] || W.obs.slice(at).filter(q => !q.parentId).length !== 1) throw new Error(`O filho de ${id} precisa ter um único corpo físico.`);
+          for (const part of W.obs.slice(at)) part.attachmentRoot = root;
+          const q = W.obs[at]; q.parentId = parent.id; q.attachment = { x: q.x - parent.x, y: (q.y0 || 0) - (parent.y0 || 0), z: q.z - parent.z, yaw: parent.yaw ?? (parent.t === 'car' ? -(parent.rot || 0) * Math.PI / 2 : 0), turn: parent.turn || 0, childTurn: q.turn || 0 };
+        }
+        return;
+      }
       name = D.base; o = { ...o, object: id };
     }
     const p = prefabOf(name); if (!p) throw new Error('prefab desconhecido: ' + name);
@@ -206,7 +224,7 @@ export function buildLevel(L, seed = 1, ids = null, objects = projectObjects) {
       const disabledClasses = [...(D.disabledClasses || []), ...(o.disabledClasses || [])];
       const unbreakable = classes.includes('indestrutivel') && !disabledClasses.includes('indestrutivel');
       const breakable = classes.includes('destrutivel') && !disabledClasses.includes('destrutivel');
-      o = { ...o, invisible: o.invisible ?? D.invisible, m: unbreakable ? 'solid' : disabledClasses.includes('indestrutivel') || breakable && p.m === 'solid' ? 'wood' : o.m ?? components.material, hp: unbreakable || disabledClasses.includes('destrutivel') ? Infinity : disabledClasses.includes('indestrutivel') ? 90 : o.hp ?? components.hp, ...(classes.length ? { classes } : {}), ...(disabledClasses.length ? { disabledClasses } : {}), ...(Object.keys(components).length ? { components } : {}) };
+      o = { ...o, visualModel: o.visualModel ?? D.visualModel, invisible: o.invisible ?? D.invisible, m: unbreakable ? 'solid' : disabledClasses.includes('indestrutivel') || breakable && p.m === 'solid' ? 'wood' : o.m ?? components.material, hp: unbreakable || disabledClasses.includes('destrutivel') ? Infinity : disabledClasses.includes('indestrutivel') ? 90 : o.hp ?? components.hp, ...(classes.length ? { classes } : {}), ...(disabledClasses.length ? { disabledClasses } : {}), ...(Object.keys(components).length ? { components } : {}) };
     }
     if (o.angle != null && (!Number.isFinite(o.angle) || (o.angle % 360 !== 0 && !supportsFreeRotation(name)))) throw new Error('Rotação livre não suportada para: ' + name);
     if (o.tilt != null && (!Array.isArray(o.tilt) || o.tilt.length !== 2 || !o.tilt.every(Number.isFinite) || (isTilted(o.tilt) && !supportsTilt(name)))) throw new Error('Inclinação não suportada para: ' + name);
@@ -236,6 +254,8 @@ export function buildLevel(L, seed = 1, ids = null, objects = projectObjects) {
     let w = o.w ?? p.w, d = o.d ?? p.d; if (r & 1) [w, d] = [d, w];
     const pool = p.t === 'water', span = spanOf(name, o), h = pool ? 0 : base + span[1], y0 = pool ? -Math.max(.4, o.depth ?? p.depth) : base + span[0];
     const ex: any = {};
+    if (p.t === 'light' && o.light) ex.light = o.light;
+    if (o.visualModel) ex.visualModel = o.visualModel;
     if (o.invisible) ex.invisible = true;
     if (o.classes !== undefined || o.components !== undefined || o.disabledClasses !== undefined) ex.objectType = objectType(p.t, o.classes ?? [], o.components ?? {}, o.disabledClasses ?? []);
     if (p.t === 'cable') { const dir = o.dir ?? p.dir, [vx, vz] = rot(dir, 0, r); ex.dir = o.angle ? dir : Math.sign(Math.round(vx + vz)); }   // girado livre, o lado vale no eixo do próprio cabo

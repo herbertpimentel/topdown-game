@@ -2,5 +2,6 @@
   "name": "Cerca",
   "base": "fence",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Rua"
 }

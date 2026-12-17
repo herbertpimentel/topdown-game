@@ -2,5 +2,6 @@
   "name": "Plataforma",
   "base": "platform",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Estrutura"
 }

@@ -2,5 +2,6 @@
   "name": "Mesa",
   "base": "desk",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Móveis"
 }

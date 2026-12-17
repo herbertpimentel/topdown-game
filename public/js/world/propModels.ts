@@ -96,6 +96,10 @@ const BUILD = {
   bldg: (o, L, r) => buildBlock(o, L, r)
 };
 export function buildProp(o, L, r) {
+  if (o.visualModel) {
+    if (!has(o.visualModel)) return cube(o.x, (o.h + o.y0) / 2, o.z, o.w, o.h - o.y0, o.d, '#c04ac0', null, L);
+    const g = one(o.visualModel, o, L); if (g && (o.t === 'car' || o.t === 'wreck')) setupCar(o, g); else open(o, g); return g;
+  }
   const look = 'moveis/' + defId(o);
   if (has(look)) return open(o, one(look, o, L));   // móvel: o nome do modelo é o do interagível
   if (BUILD[o.t]) return BUILD[o.t](o, L, r);

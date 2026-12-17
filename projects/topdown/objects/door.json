@@ -2,5 +2,6 @@
   "name": "Porta",
   "base": "door",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Estrutura"
 }

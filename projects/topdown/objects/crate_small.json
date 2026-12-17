@@ -2,5 +2,6 @@
   "name": "Caixote pequeno",
   "base": "crate_small",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Cobertura"
 }

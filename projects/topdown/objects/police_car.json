@@ -2,5 +2,6 @@
   "name": "Viatura",
   "base": "police_car",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Veículos"
 }

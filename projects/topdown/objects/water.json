@@ -2,5 +2,6 @@
   "name": "Água",
   "base": "water",
   "classes": [],
-  "components": {}
+  "components": {},
+  "group": "Travessia"
 }
