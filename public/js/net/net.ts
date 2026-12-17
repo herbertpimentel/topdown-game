@@ -1,5 +1,6 @@
 // Rede: conexão Socket.IO, snapshots, predição do jogador local e eventos do servidor.
 import { S } from '../core/state.js';
+import { PROJECT } from '../core/project.js';
 import { gunSfx, fleshSfx, whizSfx, reloadSfx, equipSfx, gearSfx, meleeSfx, hurtSfx, vestSfx, crashSfx, runOverSfx, throwSfx } from '../audio/sfx.js';
 import { io } from '/socket.io/socket.io.esm.min.js';
 import { Vector3 } from 'three';
@@ -38,16 +39,16 @@ import { unlocked, powerFx } from '../story/gadgets.js';
 const sock = io({ autoConnect: false, transports: ['websocket', 'polling'] });
 let joined = false; S.myName = ''; S.snaps = []; let timeOff = null; S.me = null; S.pending = []; S.seq = 0; let rtt = 0;
 const pred = { x: 0, z: 76, jump: 0, r: .42 }, vOff = { x: 0, z: 0 }, view = { x: 0, z: 76 };
-sock.on('connect', () => { $('net').style.display = 'none'; if (S.myName) sock.emit('join', S.myName, S.wantLevel, S.editorPreview); });
+sock.on('connect', () => { $('net').style.display = 'none'; if (S.myName) sock.emit('join', S.myName, S.wantLevel, S.editorPreview, PROJECT); });
 sock.on('disconnect', () => { $('net').textContent = 'Reconectando…'; $('net').style.display = 'block'; });
 bindStory(sock);
-sock.on('previewError', message => { $('net').textContent = 'Falha ao testar mapa: ' + message; $('net').style.display = 'block'; });
+sock.on('joinError', message => { $('net').textContent = 'Não foi possível entrar: ' + message; $('net').style.display = 'block'; });
 sock.on('full', () => { $('net').textContent = 'Partida cheia (8 jogadores)'; $('net').style.display = 'block'; });
 sock.on('chunk', d => { if (joined) addChunk(d); });
 sock.on('init', d => {
   // servidor foi atualizado enquanto a página estava aberta: o código do cliente ficou velho, recarrega
   if (S.serverVer && d.ver && d.ver !== S.serverVer) { location.reload(); return; } S.serverVer = d.ver;
-  initStory(d.story); initWorld(d); joined = true; if (d.env) setEnv(d.env[0], d.env[1], true); });
+  S.heroes = d.heroes || []; initStory(d.story); initWorld(d); joined = true; if (d.env) setEnv(d.env[0], d.env[1], true); });
 sock.on('env', ([h, w]) => { setEnv(h, w); toast(`${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round(h % 1 * 60)).padStart(2, '0')} · ${(WEATHER[w] || WEATHER.clear).n}`); });
 sock.on('you', id => { S.myChar = id; S.me = null; S.pending = []; });
 sock.on('roster', setRoster);

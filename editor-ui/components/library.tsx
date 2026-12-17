@@ -5,7 +5,8 @@ import { labelOf } from '/js/level-editor/prefabInfo.js';
 import { store, useEditor } from '../editor';
 
 type Entry = { n: string; cat: string; label: string };
-const ENTRIES: Entry[] = catalog().map((e: any) => ({ ...e, label: labelOf(e.n) })), ORDER = ['Cobertura', 'Rua', 'Decoração', 'Veículos', 'Estrutura', 'Travessia', 'Piso', 'Construções', 'Móveis', 'Itens', 'Explosivos', 'Efeitos', 'Personagens', 'IA', 'Narrativa'], CATS = [...new Set(ENTRIES.map(e => e.cat))].sort((a, b) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99);
+// os modelos do projeto entram no catálogo antes de a interface abrir (main.tsx)
+const ENTRIES: Entry[] = catalog().map((e: any) => ({ ...e, label: labelOf(e.n) })), ORDER = ['Projeto', 'Cobertura', 'Rua', 'Decoração', 'Veículos', 'Estrutura', 'Travessia', 'Piso', 'Construções', 'Móveis', 'Itens', 'Explosivos', 'Efeitos', 'Personagens', 'IA', 'Narrativa'], CATS = [...new Set(ENTRIES.map(e => e.cat))].sort((a, b) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99);
 
 export function Thumb({ kind }: { kind: string }) {
   const ready = useEditor(s => s.ready), ref = useRef<HTMLDivElement>(null), [url, setUrl] = useState('');

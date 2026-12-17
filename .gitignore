@@ -7,3 +7,6 @@ assets-src/**/*.bak
 assets-src/**/*.tmp
 
 /public/editor-app/
+projects/.lixeira/
+projects/**/*.bak
+projects/**/*.tmp

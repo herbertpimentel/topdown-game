@@ -1,5 +1,6 @@
 // Ponto de entrada do cliente: laço de quadros e tela de entrada.
 import { S } from './core/state.js';
+import { PROJECT, projectApi } from './core/project.js';
 import './core/util.js';
 import './render/renderer.js';
 import './render/textures.js';
@@ -189,26 +190,25 @@ requestAnimationFrame(frame);
 /* ---------- entrar ---------- */
 try { $('name').value = localStorage.getItem('gtd-name') || ''; } catch (e) { }
 const editorPreview = new URLSearchParams(location.search).has('editorPreview');
+const LAST = 'gtd-level:' + PROJECT;
 async function loadLevels() {
-  if (editorPreview) { const select=$('level-choice'); select.replaceChildren(new Option('Teste do editor', 'editor_preview')); select.disabled=true; return; }
-  const response = await fetch('/api/levels'); if (!response.ok) throw new Error('N?o foi poss?vel carregar os levels');
-  const data = await response.json(), select = $('level-choice'); select.replaceChildren();
-  for (const level of [...data.procedural, ...data.files.filter(f => !f.invalid)]) select.add(new Option(level.name, level.id));
-  const requested = new URLSearchParams(location.search).get('level');
-  let saved; try { saved = localStorage.getItem('gtd-modo'); } catch (e) { }
-  select.value = [requested, saved, 'piloto'].find(id => [...select.options].some(o => o.value === id)) || select.options[0]?.value || '';
-  if (!select.value) throw new Error('Nenhum level dispon?vel');
+  const response = await fetch(projectApi()), data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'projeto não carregou');
+  document.title = document.querySelector('#start h1').textContent = data.project.name;
+  const select = $('level-choice'); if (editorPreview) { select.replaceChildren(new Option('Teste do editor', 'editor_preview')); select.disabled = true; return; }
+  select.replaceChildren(...data.play.map(l => new Option(l.name, l.id))); if (!data.play.length) throw new Error('este projeto ainda não tem levels');
+  let saved; try { saved = localStorage.getItem(LAST); } catch (e) { }
+  select.value = [new URLSearchParams(location.search).get('level'), saved, data.project.start].find(id => data.play.some(l => l.id === id)) || data.play[0].id;
 }
 const noteTxt = isTouch ? 'Dica: no celular, segure o celular deitado ou em pé, os dois funcionam.' : 'Abra o mesmo link em outra aba ou aparelho para jogar junto.';
 $('go').disabled = true; document.querySelector('.note').textContent = 'Carregando modelos…';
 if (editorPreview) { $('start').style.display = 'none'; $('net').textContent = 'Carregando mapa...'; $('net').style.display = 'block'; }
-Promise.all([loadAssets(), loadStoryModels(), loadLevels()]).then(() => { $('go').disabled = false; document.querySelector('.note').textContent = noteTxt; if (editorPreview) $('go').click(); }).catch(e => { console.error(e); const message = 'Falha ao carregar modelos: ' + e.message; document.querySelector('.note').textContent = message; if (editorPreview) $('net').textContent = message; });
+Promise.all([loadAssets(), loadStoryModels(), loadLevels()]).then(() => { $('go').disabled = false; document.querySelector('.note').textContent = noteTxt; if (editorPreview) $('go').click(); }).catch(e => { console.error(e); const message = 'Falha ao carregar: ' + e.message; document.querySelector('.note').textContent = message; if (editorPreview) $('net').textContent = message; });
 $('go').onclick = () => {
   S.myName = ($('name').value || '').trim() || 'Jogador ' + (Math.random() * 90 + 10 | 0);
   try { localStorage.setItem('gtd-name', S.myName); } catch (e) { }
-  if (editorPreview) { try { S.editorPreview = JSON.parse(sessionStorage.getItem('level-editor-preview')); if (!S.editorPreview) throw Error('Mapa de teste n?o encontrado.'); } catch (e) { const message='N?o foi poss?vel carregar o teste: '+e.message; document.querySelector('.note').textContent=message; $('net').textContent=message; $('net').style.display='block'; return; } }
-  S.wantLevel = $('level-choice').value; if (!editorPreview) try { localStorage.setItem('gtd-modo', S.wantLevel); } catch (e) { }
+  if (editorPreview) { try { S.editorPreview = JSON.parse(sessionStorage.getItem('level-editor-preview')); if (!S.editorPreview) throw Error('Mapa de teste não encontrado.'); } catch (e) { const message='Não foi possível carregar o teste: '+e.message; document.querySelector('.note').textContent=message; $('net').textContent=message; $('net').style.display='block'; return; } }
+  S.wantLevel = $('level-choice').value; if (!editorPreview) try { localStorage.setItem(LAST, S.wantLevel); } catch (e) { }
   initAudio(); $('start').style.display = 'none'; $('net').textContent = 'Conectando…'; $('net').style.display = 'block';
-  if (sock.connected) sock.emit('join', S.myName, S.wantLevel, S.editorPreview); else sock.connect();
+  if (sock.connected) sock.emit('join', S.myName, S.wantLevel, S.editorPreview, PROJECT); else sock.connect();
 };
 window.__game = { get me() { return S.me; }, get pred() { return pred; }, get charMap() { return S.charMap; }, get snaps() { return S.snaps.length; }, get rested() { return S.rested.length; }, S, sock, renderer, toScreen };

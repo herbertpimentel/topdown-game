@@ -14,7 +14,8 @@ import { VEST, LIMP, DOWN } from '../shared/wounds.js';
 import { stepPlayer } from '../shared/movement.js';
 import { handsFull } from '../shared/traverse.js';
 import { collide, vstep, move } from '../shared/physics.js';
-import { World, LEVELS, ACTION_LEVELS, refreshLevels } from './World.js';
+import { World } from './World.js';
+import { loadContent } from './projects.js';
 import { createModes } from './modes/index.js';
 import { TEAM } from './entities/Character.js';
 import { PlayerSession } from './entities/PlayerSession.js';
@@ -35,8 +36,9 @@ import { CivilianBrain } from './ai/CivilianBrain.js';
 import { initPacket, sendSnapshots, roster, chunkPacket } from './net/Protocol.js';
 
 export class Game {
-  constructor(io, previewFactory = null) {
-    this.previewFactory = previewFactory; this.io = io; this.changedLevels = new Set(); this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.levelName = previewFactory ? 'editor_preview' : (process.env.LEVEL || 'cidade');
+  // project: de qual jogo é a partida ; level: fase inicial (sem ela, o início do projeto)
+  constructor(io, previewFactory, project, level) {
+    this.previewFactory = previewFactory; this.io = io; this.content = loadContent(project); this.stale = false; this.players = new Map(); this.pidN = 1; this.env = [17.5, 'clear']; this.levelName = previewFactory ? 'editor_preview' : this.firstLevel(level);
     this.combat = new CombatSystem(this); this.damage = new DamageSystem(this); this.explosions = new ExplosionSystem(this);
     this.fire = new FireSystem(this); this.interaction = new InteractionSystem(this); this.loot = new LootSystem(this); this.items = new ItemSystem(this); this.vehicles = new VehicleSystem(this); this.carry = new CarrySystem(this); this.awareness = new AwarenessSystem(this); this.director = new DirectorSystem(this);
     this.brains = { gunman: new NpcBrain(this, 'militia'), infected: new NpcBrain(this, 'infected'), ally: new AllyBrain(this), civilian: new CivilianBrain(this) };
@@ -44,9 +46,17 @@ export class Game {
     this.reset();
   }
 
+  /* ---------- conteúdo do projeto ---------- */
+  firstLevel(...want) {
+    const L = this.content.levels, k = [...want, this.content.start].find(n => typeof n === 'string' && Object.hasOwn(L, n));
+    if (!k) throw new Error('Este projeto ainda não tem nenhum level.'); return k;
+  }
+  // algo do projeto foi salvo (stale): relê antes de montar a próxima partida
+  refresh(level) { if (!this.stale || this.previewFactory) return; this.content = loadContent(this.content.project); this.levelName = this.firstLevel(this.levelName, level); this.stale = false; }
+
   /* ---------- ciclo da partida ---------- */
   reset() {
-    const W = this.world = new World(this.levelName, undefined, this.previewFactory), L = W.level;
+    this.refresh(); const W = this.world = new World(this.levelName, undefined, this.previewFactory, this.content.levels), L = W.level;
     if (L.env) this.env = [...L.env];
     this.autoHeal = L.autoHeal ?? (process.env.AUTO_HEAL ? !['0', 'false', 'off'].includes(process.env.AUTO_HEAL) : HEAL.auto);   // a vida volta sozinha? fase, servidor ou padrão do jogo
     this.state = 'play'; this.endT = 0; this.mode = this.modes[L.mode || 'acao'];
@@ -83,9 +93,9 @@ export class Game {
   // level: fase pedida na tela de entrada; só vale quando a partida está vazia (o mundo é um só para todos)
   join(sock, name, level) {
     if (this.players.size >= MAX_PLAYERS) { sock.emit('full'); return null; }
-    refreshLevels();
-    if (!this.previewFactory && Object.hasOwn(LEVELS, String(level)) && level !== this.levelName) { if (this.players.size) sock.emit('toast', 'Já tem gente jogando: você entrou na partida em andamento'); else { this.levelName = level; this.reset(); } }
-    if (!this.players.size && this.changedLevels.has(this.levelName)) { this.reset(); this.changedLevels.delete(this.levelName); }
+    const old = this.stale && !this.players.size; if (old) this.refresh(level);
+    if (!this.previewFactory && Object.hasOwn(this.content.levels, String(level)) && level !== this.levelName) { if (this.players.size) sock.emit('toast', 'Já tem gente jogando: você entrou na partida em andamento'); else { this.levelName = level; this.reset(); } }
+    else if (old) this.reset();
     this.emptyT = 0;
     const used = new Set([...this.players.values()].map(p => p.col)); let col = 0; while (used.has(col)) col++;
     const p = new PlayerSession(this.pidN++, sock, name, col); this.players.set(p.id, p);
@@ -129,7 +139,7 @@ export class Game {
     if (this.mode.action(p, a)) return;
     if (a.k === 'env') return this.setEnv(a.h, a.w);
     if (a.k === 'lvl' && this.previewFactory) return;
-    if (a.k === 'lvl') { const L = ACTION_LEVELS; this.levelName = L.includes(a.l) ? a.l : L[(L.indexOf(this.levelName) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
+    if (a.k === 'lvl') { const L = this.content.actions; if (!L.length) return; this.levelName = L.includes(a.l) ? a.l : L[(L.indexOf(this.levelName) + 1) % L.length]; this.reset(); this.io.emit('env', this.env); return; }
     if (a.k === 'god' && process.env.DEV && p.char) { p.char.god = !p.char.god; return; }
     if (a.k === 'give' && process.env.DEV && WD[a.w]) { p.inventory.addWeapon(a.w); p.inventory.take(a.w); return; }
     // boneco de teste parado (sem IA) na frente do jogador: { police, civ, dist }

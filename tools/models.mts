@@ -6,14 +6,14 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), SRC = join(ROOT, 'assets-src'), OUT = join(ROOT, 'dist', 'models');
 
 // um objeto é uma pasta com <nome>.fbx (e, se houver, <nome>.json)
-export function scan() {
-  const out = []; if (!existsSync(SRC)) return out;
-  const walk = d => { for (const e of readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) { const p = join(d, e.name), f = join(p, e.name + '.fbx'); if (existsSync(f)) out.push({ name: relative(SRC, p).split(sep).join('/'), dir: p, fbx: f, jsonFile: join(p, e.name + '.json') }); walk(p); } };
-  walk(SRC); return out.sort((a, b) => a.name < b.name ? -1 : 1);
+export function scan(root = SRC) {
+  const out = []; if (!existsSync(root)) return out;
+  const walk = d => { for (const e of readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) { const p = join(d, e.name), f = join(p, e.name + '.fbx'); if (existsSync(f)) out.push({ name: relative(root, p).split(sep).join('/'), dir: p, fbx: f, jsonFile: join(p, e.name + '.json') }); walk(p); } };
+  walk(root); return out.sort((a, b) => a.name < b.name ? -1 : 1);
 }
 export const readJson = a => { if (!existsSync(a.jsonFile)) return {}; try { return JSON.parse(readFileSync(a.jsonFile, 'utf8')); } catch (e) { throw new Error(`${a.name}.json inválido: ${e.message}`); } };
-export function devManifest() {
-  const assets = {}; for (const a of scan()) { let json = {}; try { json = readJson(a); } catch (e) { console.error(e.message); } assets[a.name] = { format: 'fbx', url: `/models/${a.name}/${basename(a.fbx)}?v=${Math.round(statSync(a.fbx).mtimeMs)}`, json }; }
+export function devManifest(root = SRC, url = '/models') {
+  const assets = {}; for (const a of scan(root)) { let json = {}; try { json = readJson(a); } catch (e) { console.error(e.message); } assets[a.name] = { format: 'fbx', url: `${url}/${a.name}/${basename(a.fbx)}?v=${Math.round(statSync(a.fbx).mtimeMs)}`, json }; }
   return { count: Object.keys(assets).length, dev: true, assets };
 }
 

@@ -1,12 +1,11 @@
 // Salto, queda, subir por três jeitos, viga, cabo e nado: regras no servidor e predição do cliente.
-import { makeGame, buildObs0, check, done } from './helpers.mjs';
+import { makeGame, buildObs0, check, done, makeWorld } from './helpers.mjs';
 import { stepPlayer, jumpAction } from '../shared/movement.js';
 import { vaultKind, findCable, cableEnds, beamAt } from '../shared/traverse.js';
 import { waterAt, groundAt, wetAt } from '../shared/physics.js';
 import { buildLevel, PREFABS } from '../shared/prefabs.js';
 import { stepCar, placeCar } from '../shared/vehicle.js';
 import { applyMe } from '../shared/selfState.js';
-import { World } from '../server/World.js';
 const PI = Math.PI;
 
 function arena(...props) {
@@ -92,5 +91,5 @@ for (const cable of [1, 0]) {   // uma volta pelo cabo e outra a nado
   check('predição do cliente bate com o servidor', worst < .03, `${worst.toFixed(4)} ${at}`); check('passando por salto, subida e ' + (cable ? 'cabo' : 'nado'), ['jump', 'vault', cable ? 'zip' : 'swim'].every(k => seen.has(k)), [...seen].join());
 }
 /* ---------- a pista ---------- */
-{ const W = new World('travessia', 1), has = t => W.obs.some(o => o.t === t); check('a pista de travessia carrega com tudo', has('water') && has('cable') && has('beam') && W.obs.length > 25); check('categoria nova no editor', PREFABS.zipline.cat === 'Travessia'); }
+{ const W = makeWorld('travessia', 1), has = t => W.obs.some(o => o.t === t); check('a pista de travessia carrega com tudo', has('water') && has('cable') && has('beam') && W.obs.length > 25); check('categoria nova no editor', PREFABS.zipline.cat === 'Travessia'); }
 done();

@@ -10,7 +10,7 @@ export class Quests {
     const S = this.T.state; if (S.quests.has(id)) return;
     S.quests.set(id, { stage: this.def(id).stages[0].id, done: false }); this.T.notify('quest', this.def(id).n);
   }
-  goto(id, st) { const q = this.T.state.quests.get(id); if (q && !q.done && q.stage !== st) { q.stage = st; this.T.touch(); } }
+  goto(id, st) { const q = this.T.state.quests.get(id); if (q && !q.done && q.stage !== st) { this.T.need(this.def(id).stages.some(s => s.id === st), 'etapa', `${id}.${st}`); q.stage = st; this.T.touch(); } }
   finish(id, p = null) {
     const q = this.T.state.quests.get(id); if (!q || q.done) return;
     q.done = true; this.T.notify('done', this.def(id).n); run(this.T, p, this.def(id).do);

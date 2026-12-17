@@ -8,7 +8,7 @@
 //   carry.js     carregar e empurrar objetos
 //   vehicle.js   direção dos carros (predição)
 //   interactables.js  o que abre com E: partes, alcance, movimento e efeito
-//   levels/      geradores de fases por seed; mapas fixos ficam em levels/*.json na raiz
+//   levels/      geradores de fases por seed; os mapas fixos são de cada projeto
 export * from './config.js';
 export * from './math.js';
 export * from './weapons.js';

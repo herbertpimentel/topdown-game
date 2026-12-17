@@ -1,7 +1,6 @@
 // Ambientes com telhado: toda loja, ônibus e delegacia tem a sua área, e a volta das lojas e da delegacia é fechada
 // (parede, vitrine, porta ou prédio vizinho), para o interior só ser visto de dentro. E também: E não atravessa parede.
-import { makeGame, check, done } from './helpers.mjs';
-import { World } from '../server/World.js';
+import { makeGame, check, done, makeWorld } from './helpers.mjs';
 import { initPacket } from '../server/net/Protocol.js';
 
 const EXPECT = { posto: 1, comercio: 2, avenida: 2, delegacia: 1 };
@@ -14,13 +13,13 @@ const gaps = (W, r) => {
 };
 let wrong = 0, open = 0, n = 0;
 for (const seed of [1, 2, 3, 7, 42, 99, 1234]) {
-  const W = new World('cidade', seed); while (!W.complete) W.extend();
+  const W = makeWorld('cidade', seed); while (!W.complete) W.extend();
   if (W.level.rooms.length !== W.level.plan.reduce((s, p) => s + (EXPECT[p.k] || 0), 0)) wrong++;
   for (const r of W.level.rooms) { if (r.k === 'bus') continue; n++; const g = gaps(W, r); if (g.length) { open++; console.log('  aberto', seed, r, g.length, g[0]); } }
 }
 check('cada loja, ônibus e delegacia tem um ambiente', !wrong);
 check('lojas e delegacias fechadas em toda a volta', n > 0 && !open, `(${n} ambientes)`);
-for (const l of ['cidade_fixa', 'galpao']) { const W = new World(l, 5); check(`${l}: ambientes presentes e fechados`, W.level.rooms.length > 0 && W.level.rooms.every(r => r.k === 'bus' || !gaps(W, r).length), `(${W.level.rooms.length})`); }
+for (const l of ['cidade_fixa', 'galpao']) { const W = makeWorld(l, 5); check(`${l}: ambientes presentes e fechados`, W.level.rooms.length > 0 && W.level.rooms.every(r => r.k === 'bus' || !gaps(W, r).length), `(${W.level.rooms.length})`); }
 
 const { g, p } = makeGame('cidade'), c = p.char, W = g.world;
 check('ambientes vão no pacote inicial', initPacket(g, p).rooms.length === W.level.rooms.length && W.level.rooms.length > 0);

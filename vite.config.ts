@@ -7,14 +7,14 @@ import { fileURLToPath } from 'node:url';
 const external = (id: string) => id === 'three' || id.startsWith('three/') || id.startsWith('/js/') || id.startsWith('/shared/');
 
 export default defineConfig({
-  publicDir: false,
+  base: '/editor-app/', publicDir: false,
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./editor-ui', import.meta.url)) } },
   build: {
     outDir: 'public/editor-app', emptyOutDir: true, cssCodeSplit: false,
     rollupOptions: {
-      input: 'editor-ui/main.tsx', external,
-      output: { entryFileNames: 'app.js', assetFileNames: asset => asset.name?.endsWith('.css') ? 'app.css' : '[name][extname]' }
+      input: { app: 'editor-ui/main.tsx', studio: 'editor-ui/studio/main.tsx' }, external,   // editor de níveis e IDE
+      output: { entryFileNames: '[name].js', chunkFileNames: 'chunk-[name]-[hash].js', assetFileNames: asset => asset.name?.endsWith('.css') ? 'app.css' : '[name][extname]' }
     }
   }
 });

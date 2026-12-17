@@ -1,0 +1,410 @@
+{
+  "id": "travessia",
+  "name": "Pista de travessia",
+  "look": "cidade",
+  "floor": "tiles",
+  "env": [
+    15,
+    "clear"
+  ],
+  "zones": [
+    "Pista"
+  ],
+  "zoneZ": [],
+  "bounds": {
+    "x0": -26,
+    "x1": 26,
+    "z0": -30,
+    "z1": 30
+  },
+  "start": {
+    "x": 0,
+    "z": 24
+  },
+  "exit": {
+    "x": 0,
+    "z": -27
+  },
+  "place": [
+    [
+      "crate_small",
+      -7,
+      21
+    ],
+    [
+      "crate",
+      -10,
+      21,
+      {
+        "hp": "Infinity"
+      }
+    ],
+    [
+      "crate_tall",
+      -13.2,
+      21,
+      {
+        "hp": "Infinity"
+      }
+    ],
+    [
+      "container",
+      -18,
+      15
+    ],
+    [
+      "beam",
+      -12,
+      15,
+      {
+        "h": 2.6,
+        "y0": 2.4
+      }
+    ],
+    [
+      "container",
+      -6,
+      15
+    ],
+    [
+      "container",
+      3,
+      15
+    ],
+    [
+      "container",
+      12,
+      15,
+      {
+        "h": 4.2
+      }
+    ],
+    [
+      "water",
+      2.62,
+      2,
+      {
+        "w": 19.239,
+        "d": 10,
+        "depth": 2.4
+      }
+    ],
+    [
+      "rope",
+      0,
+      4.95,
+      {
+        "w": 17,
+        "h": 2.4000000000000004,
+        "y0": 2.4
+      }
+    ],
+    [
+      "cable_post",
+      -8.5,
+      5,
+      {
+        "h": 2.6
+      }
+    ],
+    [
+      "cable_post",
+      8.5,
+      5,
+      {
+        "h": 2.6
+      }
+    ],
+    [
+      "beam",
+      0,
+      1,
+      {
+        "w": 16,
+        "h": 1.6,
+        "y0": 1.4
+      }
+    ],
+    [
+      "pillar",
+      -8.175,
+      0.65,
+      {
+        "w": 0.35,
+        "d": 0.35,
+        "h": 1.4
+      }
+    ],
+    [
+      "pillar",
+      7.7,
+      1,
+      {
+        "w": 0.35,
+        "d": 0.35,
+        "h": 1.4
+      }
+    ],
+    [
+      "crate_small",
+      15.65,
+      14.45,
+      {
+        "h": 1.582
+      }
+    ],
+    [
+      "zipline_tower",
+      -20.782,
+      -11.497,
+      {
+        "y": 0.046
+      }
+    ],
+    [
+      "platform",
+      17,
+      -10,
+      {
+        "w": 5,
+        "d": 5,
+        "h": 7,
+        "y0": 6.7
+      }
+    ],
+    [
+      "stairs",
+      17,
+      -2,
+      {
+        "w": 1.4,
+        "d": 11,
+        "h": 7
+      }
+    ],
+    [
+      "platform",
+      12,
+      -10,
+      {
+        "w": 5,
+        "d": 5,
+        "h": 4,
+        "y0": 3.7
+      }
+    ],
+    [
+      "pillar",
+      14.8,
+      -12.2,
+      {
+        "w": 0.4,
+        "d": 0.4,
+        "h": 6.7
+      }
+    ],
+    [
+      "pillar",
+      19.2,
+      -12.2,
+      {
+        "w": 0.4,
+        "d": 0.4,
+        "h": 6.7
+      }
+    ],
+    [
+      "pillar",
+      19.2,
+      -7.8,
+      {
+        "w": 0.4,
+        "d": 0.4,
+        "h": 6.7
+      }
+    ],
+    [
+      "pillar",
+      9.8,
+      -12.2,
+      {
+        "w": 0.4,
+        "d": 0.4,
+        "h": 3.7
+      }
+    ],
+    [
+      "pillar",
+      9.8,
+      -7.8,
+      {
+        "w": 0.4,
+        "d": 0.4,
+        "h": 3.7
+      }
+    ],
+    [
+      "water",
+      17,
+      -18,
+      {
+        "w": 6,
+        "d": 6,
+        "depth": 3
+      }
+    ],
+    [
+      "lamp",
+      -20,
+      24
+    ],
+    [
+      "lamp",
+      0,
+      24
+    ],
+    [
+      "lamp",
+      20,
+      24
+    ],
+    [
+      "beam",
+      -16.35,
+      0.65,
+      {
+        "w": 16,
+        "h": 1.6,
+        "y0": 1.4,
+        "y": 0.228
+      }
+    ],
+    [
+      "pillar",
+      -21.864,
+      1.15,
+      {
+        "w": 0.35,
+        "d": 0.35,
+        "h": 1.4
+      }
+    ],
+    [
+      "roadblock",
+      18.525,
+      10.61,
+      {
+        "rot": 2,
+        "angle": 33.3,
+        "tilt": [
+          160.14,
+          0
+        ]
+      }
+    ],
+    [
+      "power_panel",
+      13.65,
+      16.361,
+      {
+        "rot": 3,
+        "angle": 86.06
+      }
+    ],
+    [
+      "ladder",
+      10.957,
+      16.26
+    ]
+  ],
+  "editor": {
+    "version": 2,
+    "baseCount": 34,
+    "buildings": [],
+    "layers": [
+      {
+        "id": "default",
+        "name": "Camada 1",
+        "visible": true,
+        "locked": false
+      }
+    ],
+    "activeLayer": "default",
+    "baseLayers": [
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default",
+      "default"
+    ],
+    "baseRepeats": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "markerLayers": {
+      "start": "default",
+      "exit": "default"
+    }
+  }
+}

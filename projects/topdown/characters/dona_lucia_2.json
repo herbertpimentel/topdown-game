@@ -1,0 +1,12 @@
+{
+  "id": "dona_lucia_2",
+  "name": "Dona Lúcia",
+  "playable": false,
+  "voice": "mulher",
+  "look": {
+    "skin": 2,
+    "hair": "bun",
+    "top": "tee",
+    "pants": "jeans"
+  }
+}

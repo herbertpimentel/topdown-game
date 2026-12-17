@@ -22,7 +22,7 @@ export class Puzzles {
   def(id) { return this.T.chapter.puzzles[id]; }
   // abre o painel do enigma na tela do jogador
   open(p, id) {
-    const P = this.def(id), V = TYPES[P.type].view; if (!V) return;
+    const P = this.T.need(this.def(id), 'enigma', id), V = TYPES[P.type].view; if (!V) return;
     if (this.T.state.puzzle(id).solved) { p.toast('Já está liberado'); return; }
     this.using.set(p.id, id); p.sock.emit('pz', { id, n: P.n, hint: P.hint || '', ...V(P) });
   }
@@ -36,7 +36,7 @@ export class Puzzles {
   pulled(p, sid) {
     for (const [id, P] of Object.entries(this.T.chapter.puzzles || {})) {
       if (!P.props?.includes(sid)) continue; const S = this.T.state.puzzle(id); if (S.solved) return; const r = TYPES[P.type].pulled(P, S, sid);
-      if (r === true) this.solve(id, p); else if (r === false) { this.T.W.later(.45, () => { S.at = 0; for (const s of P.props) this.T.setProp(s, null, false); }); run(this.T, p, P.fail); }
+      if (r === true) this.solve(id, p); else if (r === false) { this.T.W.later(.45, () => { S.at = 0; for (const s of P.props) if (this.T.sids.has(s)) this.T.setProp(s, null, false); }); run(this.T, p, P.fail); }
     }
   }
 }

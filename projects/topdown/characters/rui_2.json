@@ -1,0 +1,12 @@
+{
+  "id": "rui_2",
+  "name": "Rui",
+  "playable": false,
+  "voice": "soldado",
+  "look": {
+    "skin": 3,
+    "hair": "buzz",
+    "top": "tee",
+    "pants": "jeans"
+  }
+}

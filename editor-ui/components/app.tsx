@@ -42,10 +42,13 @@ function Stage() {
 export function App() {
   const [left, grabLeft] = useSize('left', 268, 200, 460), [right, grabRight] = useSize('right', 300, 250, 480), [bottom, grabBottom] = useSize('bottom', 232, 120, 520), [dock, setDock] = useState(true);
   useEffect(() => {
-    store.restoreDraft(); addEventListener('keydown', onShortcut);
+    // a IDE abre um level pelo endereço; alterações não salvas dele, nesta aba, voltam
+    const want = new URLSearchParams(location.search).get('level') || ''; if (!store.restoreDraft(want) && want) store.openFile(want);
+    addEventListener('keydown', onShortcut);
     const leave = (e: BeforeUnloadEvent) => { store.saveDraft(); if (store.dirty()) { e.preventDefault(); e.returnValue = ''; } }; addEventListener('beforeunload', leave); addEventListener('pagehide', store.saveDraft);
     return () => { removeEventListener('keydown', onShortcut); removeEventListener('beforeunload', leave); removeEventListener('pagehide', store.saveDraft); };
   }, []);
+  const file = useEditor(s => s.fileId); useEffect(() => { const u = new URL(location.href); file ? u.searchParams.set('level', file) : u.searchParams.delete('level'); if (file || store.get().doc !== store.get().saved) history.replaceState(null, '', u); }, [file]);
   return <div className="shell" style={{ '--left': left + 'px', '--right': right + 'px', '--bottom': dock ? bottom + 'px' : '34px' } as React.CSSProperties}>
     <TopBar/><Toolbar/>
     <aside className="panel panel-left"><SceneTree/><div className="grip grip-x grip-r" onPointerDown={grabLeft('x', 1)}/></aside>

@@ -21,7 +21,7 @@ export const LABELS = {
   item: 'Item', fire: 'Fogo', room: 'Ambiente com telhado', floor: 'Piso colorido', store: 'Loja', bus: 'Ônibus', bus_side: 'Lateral de ônibus', fire_escape: 'Escada de incêndio', police_station: 'Delegacia',
   beam: 'Viga', cable_post: 'Mastro de cabo', zipline: 'Tirolesa', rope: 'Corda', water: 'Água', zipline_tower: 'Torre de tirolesa', ladder: 'Escada vertical'
 };
-export const labelOf = kind => LABELS[kind] || kind.replaceAll('_', ' ');
+export const labelOf = kind => LABELS[kind] || kind.split('/').pop().replaceAll('_', ' ');
 
 const GROUND = ['road', 'sidewalk', 'pavement', 'floor', 'room', 'spot', 'encounter', 'tall_grass', 'water'];
 // ocupa o chão: clicar seleciona, mas arrastar por cima só move se já estiver selecionado (senão é seleção em área)
@@ -79,7 +79,7 @@ const DEFAULTS = {
 // prefabs que a história encontra pelo id
 export const NEEDS_ID = ['spot', 'npc', 'key_item', 'encounter'];
 export function defaultOptions(kind, taken = new Set()) {
-  const o = structuredClone(DEFAULTS[kind] || {});
+  const a = PREFABS[kind]?.t === 'asset' ? PREFABS[kind] : null, o = a ? { w: a.w, h: a.h, d: a.d } : structuredClone(DEFAULTS[kind] || {});
   if (NEEDS_ID.includes(kind)) { const base = { spot: 'lugar', npc: 'personagem', key_item: 'item', encounter: 'encontro' }[kind]; let n = 1; while (taken.has(`${base}_${n}`)) n++; o.id = `${base}_${n}`; }
   return o;
 }

@@ -94,7 +94,7 @@ def('ai_point', 'IA', { ent: 'pt' });
 // encontro coordenado (formato em server/ai/Encounters.js). Opções: id, w, d (região), squad, trigger, stages, cancel
 def('encounter', 'IA', { ent: 'enc' });
 def('civilian', 'Personagens', { ent: 'civ' });
-/* ---------- narrativa (o que cada um faz está no capítulo, em server/story/chapters) ---------- */
+/* ---------- narrativa (o que cada um faz está na história do projeto) ---------- */
 def('npc', 'Narrativa', { ent: 'npc' });            // opções: id (personagem do capítulo), ang (para onde olha)
 def('spot', 'Narrativa', { ent: 'spot' });          // lugar com nome: marca de objetivo, gatilho, ponto de volta. Opções: id, w, d
 def('key_item', 'Narrativa', { ent: 'key' });       // item de história no chão. Opções: id
@@ -152,14 +152,19 @@ def('police_station', 'Construções', {
   ]
 });
 export const PREFABS = P;
+// modelos do projeto viram prefabs "asset:<categoria>/<nome>", sem mexer no motor. O editor de níveis registra cada um com a caixa
+// dele e grava as medidas na fase; para montar a fase, basta o nome
+const ASSET = /^asset:([a-z0-9_]+(?:\/[a-z0-9_]+){1,3})$/, assetDef = (model, [w, h, d] = [1, 1, 1]) => ({ cat: 'Projeto', t: 'asset', model, w, d, h });
+export const defineAsset = (model, size) => { P['asset:' + model] = assetDef(model, size); };
+const prefabOf = name => { if (Object.hasOwn(P, name)) return P[name]; const m = ASSET.exec(name); return m ? assetDef(m[1]) : undefined; };
 // Objetos de geometria própria podem receber giro livre; compostos, regiões e
 // elementos que dependem de eixos fixos mantêm o comportamento existente.
-export function supportsFreeRotation(name) { const p=P[name]; return !!p && !p.parts && !p.ent && !['door','stairs','bldg','water','ladder'].includes(p.t); }
+export function supportsFreeRotation(name) { const p=prefabOf(name); return !!p && !p.parts && !p.ent && !['door','stairs','bldg','water','ladder'].includes(p.t); }
 // inclinar em X e Z: o que gira livre, menos o cabo (as pontas dele já têm altura própria), e os enfeites que são uma peça só
 const FLAT_DECO = ['road', 'sidewalk', 'pavement', 'tall_grass', 'awning', 'paper', 'bush', 'manhole'];
-export function supportsTilt(name) { const p = P[name]; return !!p && (p.ent === 'deco' ? !FLAT_DECO.includes(name) : supportsFreeRotation(name) && p.t !== 'cable'); }
+export function supportsTilt(name) { const p = prefabOf(name); return !!p && (p.ent === 'deco' ? !FLAT_DECO.includes(name) : supportsFreeRotation(name) && p.t !== 'cable'); }
 // alturas da parte de baixo e do topo em relação à base do objeto (viga: mudando só a altura, a grossura fica)
-export function spanOf(name, o = {}) { const p = P[name]; return [o.y0 ?? (p.t === 'beam' && o.h !== undefined ? Math.max(0, o.h - (p.h - p.y0)) : p.y0 ?? 0), o.h ?? p.h]; }
+export function spanOf(name, o = {}) { const p = prefabOf(name); return [o.y0 ?? (p.t === 'beam' && o.h !== undefined ? Math.max(0, o.h - (p.h - p.y0)) : p.y0 ?? 0), o.h ?? p.h]; }
 // lista para o editor: nome, categoria e se é composto
 export const catalog = () => Object.entries(P).map(([n, p]) => ({ n, cat: p.cat, composite: !!p.parts, ent: p.ent || null }));
 
@@ -174,7 +179,7 @@ export function buildLevel(L, seed = 1, ids = null) {
   const W = { decos: [], obs: [], pickups: [], enemies: [], neutrals: [], flats: [], lamps: [], rooms: [], fires: [], carpets: [], points: [], encounters: [], npcs: [], spots: {} };
   let oid = ids ? ids.prop : 1, pid = ids ? ids.pickup : 1;
   const place = (name, x, z, o = {}, T = { x: 0, z: 0, r: 0, y: 0 }) => {
-    const p = P[name]; if (!p) throw new Error('prefab desconhecido: ' + name);
+    const p = prefabOf(name); if (!p) throw new Error('prefab desconhecido: ' + name);
     if (o.angle != null && (!Number.isFinite(o.angle) || (o.angle % 360 !== 0 && !supportsFreeRotation(name)))) throw new Error('Rotação livre não suportada para: ' + name);
     if (o.tilt != null && (!Array.isArray(o.tilt) || o.tilt.length !== 2 || !o.tilt.every(Number.isFinite) || (isTilted(o.tilt) && !supportsTilt(name)))) throw new Error('Inclinação não suportada para: ' + name);
     const r = ((o.rot || 0) + T.r) & 3, [rx, rz] = rot(x, z, T.r), wx = T.x + rx, wz = T.z + rz, base = (T.y || 0) + (o.y || 0);

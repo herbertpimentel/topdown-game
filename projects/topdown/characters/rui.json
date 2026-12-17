@@ -1,0 +1,12 @@
+{
+  "id": "rui",
+  "name": "Rui",
+  "playable": false,
+  "voice": "policia",
+  "look": {
+    "skin": 2,
+    "hair": "bun",
+    "top": "tee",
+    "pants": "jeans"
+  }
+}

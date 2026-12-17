@@ -48,7 +48,7 @@ assert.deepEqual(prefabBounds('fence',{w:4,d:2,rot:1}),{x0:-1,x1:1,z0:-2,z1:2});
 const storeBounds=prefabBounds('store');
 assert.ok(storeBounds.x0 < -7 && storeBounds.x1 > 7 && storeBounds.z0 < -7 && storeBounds.z1 > 7);
 
-const previewGame = new Game({emit(){}}, seed => buildLevel(parsed, seed));
+const previewGame = new Game({emit(){}}, seed => buildLevel(parsed, seed), 'topdown');
 assert.equal(previewGame.world.level.start.x, 0);
 assert.ok(previewGame.world.obs.some(o => o.t === 'crate' && o.x === 9 && o.z === 22));
 previewGame.reset();
@@ -68,7 +68,7 @@ const restored=normalizeLayers({basePlace:savedLayers.place.slice(0,savedLayers.
 assert.equal(restored.activeLayer,'second'); assert.equal(restored.layers[1].visible,false); assert.equal(restored.layers[1].locked,true);
 
 const pointPreview = {...parsed, start:{x:12.25,z:-7.5}};
-const pointGame = new Game({emit(){}}, seed => buildLevel(pointPreview,seed));
+const pointGame = new Game({emit(){}}, seed => buildLevel(pointPreview,seed), 'topdown');
 const previewPlayer = pointGame.join({id:'preview',emit(){}},'Teste');
 assert.equal(previewPlayer.char.x,12.25);
 assert.equal(previewPlayer.char.z,-7.5);

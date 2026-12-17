@@ -1,1 +1,11 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Topdown · Início</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#15191b;color:#eee;font:16px system-ui}main{width:min(760px,90vw)}small{letter-spacing:.2em;color:#e3aa70}h1{font-size:clamp(36px,7vw,64px);margin:12px 0}p{color:#aab4b5;line-height:1.6}.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:36px}a{display:block;padding:24px;border:1px solid #465153;border-radius:10px;color:#fff;text-decoration:none;background:#222a2b}a:hover{border-color:#e3aa70;background:#293333}select{width:100%;padding:12px;margin-top:8px;background:#222a2b;color:#fff;border:1px solid #526060;border-radius:6px;font:inherit}label{display:block;margin-top:25px;color:#b2bdbb}a strong,a span{display:block}a strong{font-size:20px}a span{margin-top:8px;color:#b2bdbb}</style></head><body><main><small>TOPDOWN GAME</small><h1>Escolha seu caminho.</h1><p>Entre no jogo ou comece a construir um cenário.</p><label for="level">Level para jogar</label><select id="level"><option value="">Carregando levels?</option></select><div class="links"><a id="play" href="/jogo.html"><strong>Jogar →</strong><span>Entrar em uma partida</span></a><a href="/level-editor.html"><strong>Editor de level →</strong><span>Criar e editar mapas</span></a></div></main><script type="module" src="/js/index.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Projetos</title>
+<link rel="stylesheet" href="/editor-app/app.css">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+</head>
+<body><div id="root"></div><script type="module" src="/editor-app/studio.js"></script></body>
+</html>

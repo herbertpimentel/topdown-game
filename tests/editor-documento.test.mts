@@ -10,7 +10,7 @@ const revive = (k, v) => k === 'hp' && v === 'Infinity' ? Infinity : v;
 const build = data => buildLevel(JSON.parse(JSON.stringify(data), revive), 7);
 
 // abrir e salvar sem mexer não muda o que o jogo lê, em todos os mapas do projeto
-const dir = new URL('../../levels/', import.meta.url);
+const dir = new URL('../../projects/topdown/levels/', import.meta.url);
 for (const f of readdirSync(dir).filter(n => n.endsWith('.json'))) {
   const file = JSON.parse(readFileSync(new URL(f, dir), 'utf8')), out = D.toFile(D.fromFile(file)), bare = L => L.map(([k, x, z, o]) => [k, x, z, o || {}]);
   assert.deepEqual(bare(out.place), bare(file.place), f); const { place, editor, ...meta } = file, { place: _p, editor: _e, ...back } = out; assert.deepEqual(back, meta, f);

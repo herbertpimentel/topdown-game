@@ -1,6 +1,6 @@
-// Gera um SVG da planta da fase (vista de cima) para conferir o layout: node tools/levelmap.mjs cidade > mapa.svg
-import { LEVELS } from '../server/World.js';
-const name = process.argv[2] || 'cidade', L = LEVELS[name](1), B = L.bounds || { x0: -20, x1: 20, z0: -82, z1: 82 };
+// Gera um SVG da planta da fase (vista de cima) para conferir o layout: node .build/tools/levelmap.mjs topdown cidade > mapa.svg
+import { loadContent } from '../server/projects.js';
+const [, , project = 'topdown', name = 'cidade'] = process.argv, L = loadContent(project).levels[name](1), B = L.bounds || { x0: -20, x1: 20, z0: -82, z1: 82 };
 const K = 4, W = (B.x1 - B.x0) * K, H = (B.z1 - B.z0) * K, X = x => (x - B.x0) * K, Z = z => (B.z1 - z) * K;
 const COL = { bldg: '#6b5f73', wall: '#b0805a', cwall: '#9a958c', window: '#7ab8e8', door: '#e0b050', fence: '#d0d0d0', car: '#4a7ab8', wreck: '#c0502a', bus: '#e0a020', container: '#4aa07a', crate: '#b08a50', barrier: '#a0a0a0', tree: '#3a8a4a', lamp: '#ffd870' };
 const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="100%" height="100%" fill="#2a2a30"/>`];

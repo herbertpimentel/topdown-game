@@ -2,8 +2,9 @@
 // nenhuma das duas conhece a outra. O mapa é imutável, então o histórico guarda referências e não cópias.
 import * as D from './document.js';
 import { snapTo } from './snapping.js';
+import { PROJECT, projectApi, withProject } from '../core/project.js';
 
-const PREFS = 'level-editor-prefs-v2', DRAFT = 'level-editor-draft-v1', LIMIT = 200, MERGE_MS = 900;
+const PREFS = 'level-editor-prefs-v2', DRAFT = 'level-editor-draft:' + PROJECT, LIMIT = 200, MERGE_MS = 900;
 const VALID_ID = /^[a-zA-Z0-9_-]{1,80}$/;
 const read = (box, key) => { try { return JSON.parse(globalThis[box]?.getItem(key)) || null; } catch { return null; } };
 const write = (box, key, value) => { try { globalThis[box]?.setItem(key, JSON.stringify(value)); } catch { /* cota cheia ou modo privado: segue sem guardar */ } };
@@ -156,23 +157,23 @@ export function createStore() {
   async function request(url, options) { const r = await fetch(url, options), data = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(data.error || `O servidor respondeu ${r.status}.`), { status: r.status }); return data; }
   function load(doc, fileId) { undo = []; redo = []; mergeKey = null; set({ doc, saved: doc, fileId, scope: null, selection: [], hover: null, live: null, tool: { type: 'select' } }); api.viewport?.focus([]); }
   const discard = async () => !api.dirty() || api.ask({ title: 'Descartar alterações?', text: `"${state.doc.level.name || state.doc.level.id}" tem alterações que não foram salvas.`, action: 'Descartar', danger: true });
-  api.listFiles = async () => (await request('/api/levels')).files;
+  api.listFiles = async () => (await request(projectApi())).levels;
   api.newFile = async () => { if (await discard()) load(D.newDocument(), null); };
   api.openFile = async id => {
-    try { const data = await request('/api/levels/' + encodeURIComponent(id)), doc = D.fromFile(data); if (!await discard()) return false; load(doc, id); set({ dialog: null }); return true; }
+    try { const data = await request(projectApi('/levels/' + encodeURIComponent(id))), doc = D.fromFile(data); if (!await discard()) return false; load(doc, id); set({ dialog: null }); return true; }
     catch (e) { api.toast('Não foi possível abrir: ' + e.message, 'error'); return false; }
   };
   api.save = async () => { if (!state.fileId) { set({ dialog: { type: 'save' } }); return false; } return api.saveAs(state.fileId, state.doc.level.name, true); };
   api.saveAs = async (id, name, overwrite = false) => {
     if (!VALID_ID.test(id || '')) { api.toast('Use até 80 letras sem acento, números, hífen ou sublinhado no nome do arquivo.', 'error'); return false; }
     if (state.busy) return false; let doc = state.doc; if (doc.level.id !== id || (name && doc.level.name !== name)) doc = D.patchLevel(doc, { id, ...(name ? { name } : {}) });
-    const send = force => request(`/api/levels/${encodeURIComponent(id)}${force ? '?overwrite=true' : ''}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(D.toFile(doc)) });
+    const send = force => request(projectApi(`/levels/${encodeURIComponent(id)}${force ? '?overwrite=true' : ''}`), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(D.toFile(doc)) });
     const before = state.doc; set({ busy: true });
     try {
       try { await send(overwrite); }
       catch (e) { if (e.status !== 409) throw e; set({ busy: false }); if (!await api.ask({ title: `Substituir ${id}.json?`, text: 'Já existe um mapa com esse nome.', action: 'Substituir', danger: true })) return false; set({ busy: true }); await send(true); }
       // quem editou durante o envio continua com alterações pendentes
-      if (state.doc === before) set({ doc, saved: doc }); else set({ saved: before }); set({ fileId: id, dialog: null }); api.toast(`Salvo em levels/${id}.json`, 'ok'); return true;
+      if (state.doc === before) set({ doc, saved: doc }); else set({ saved: before }); set({ fileId: id, dialog: null }); api.toast(`Salvo em projects/${PROJECT}/levels/${id}.json`, 'ok'); return true;
     } catch (e) { api.toast('Não foi possível salvar: ' + e.message, 'error'); return false; }
     finally { set({ busy: false }); }
   };
@@ -180,7 +181,7 @@ export function createStore() {
   api.play = start => {
     try {
       const data = D.toFile(state.doc); if (start) data.start = { ...data.start, x: start.x, z: start.z };
-      sessionStorage.setItem('level-editor-preview', JSON.stringify(data)); const tab = window.open('/jogo.html?editorPreview=1', '_blank'); sessionStorage.removeItem('level-editor-preview');
+      sessionStorage.setItem('level-editor-preview', JSON.stringify(data)); const tab = window.open(withProject('/jogo.html?editorPreview=1'), '_blank'); sessionStorage.removeItem('level-editor-preview');
       if (!tab) api.toast('O navegador bloqueou a janela. Permita pop-ups para testar o mapa.', 'error');
     } catch (e) { api.toast('Não foi possível testar: ' + e.message, 'error'); }
   };
@@ -188,8 +189,9 @@ export function createStore() {
   /* ---------- rascunho (por aba; não altera o arquivo) ---------- */
   function saveDraft() { const { place, ...level } = state.doc.level; write('sessionStorage', DRAFT, { level, editor: D.toEditor(state.doc), currentFile: state.fileId, dirty: api.dirty(), insideId: state.scope }); }
   api.saveDraft = saveDraft;
-  api.restoreDraft = () => {
-    const d = read('sessionStorage', DRAFT); if (!d?.level?.start || !d.level.exit || !Array.isArray(d.editor?.basePlace)) return false;
+  // only: aceita só o rascunho deste arquivo (a IDE abriu um level específico)
+  api.restoreDraft = only => {
+    const d = read('sessionStorage', DRAFT); if (only && (d?.currentFile !== only || !d.dirty)) return false; if (!d?.level?.start || !d.level.exit || !Array.isArray(d.editor?.basePlace)) return false;
     try { const doc = D.fromEditor(d.level, d.editor); load(doc, d.currentFile || null); if (d.dirty) set({ saved: null }); if (D.buildingOf(doc, d.insideId)?.interior) set({ scope: d.insideId }); return true; }
     catch (e) { console.warn('rascunho do editor', e); return false; }
   };

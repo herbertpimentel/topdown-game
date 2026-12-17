@@ -1,0 +1,18 @@
+{
+  "id": "jogador_8",
+  "name": "Jogador 8",
+  "playable": true,
+  "look": {
+    "skin": 3,
+    "hair": "buzz",
+    "hairC": 0,
+    "hat": "bucket",
+    "hatC": "#3ae0d0",
+    "top": "vest",
+    "topC": "#2c3a46",
+    "pants": "shorts",
+    "pantsC": "#7a6a4a",
+    "shoeC": "#2a2a2a",
+    "extra": "backpack"
+  }
+}

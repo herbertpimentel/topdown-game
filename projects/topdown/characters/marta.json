@@ -1,0 +1,12 @@
+{
+  "id": "marta",
+  "name": "Marta",
+  "playable": false,
+  "voice": "mulher",
+  "look": {
+    "skin": 2,
+    "hair": "bun",
+    "top": "tee",
+    "pants": "jeans"
+  }
+}

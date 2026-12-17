@@ -9,24 +9,28 @@ O jogo tem dois modos, e a fase escolhe qual usa (`mode` na fase; sem nada, é a
 
 Tiro, dano, física, IA e rede são os mesmos nos dois. Para um terceiro modo, herde de `server/modes/Mode.js`, que lista os ganchos.
 
-O capítulo de exemplo está em `server/story/chapters/piloto/` e usa tudo o que existe. Copiar essa pasta é o jeito mais rápido de começar.
+A história de exemplo é `projects/topdown/stories/piloto.json` ("A clínica") e usa tudo o que existe. Duplicá-la na IDE é o jeito mais rápido de começar.
 
 ## Um capítulo
 
-```
-server/story/chapters/piloto/
-  index.js      junta tudo: o que cada objeto faz, enigmas, gatilhos, início e fim
-  level.js      a fase: [prefab, x, z, opções]
-  cast.js       personagens, itens e textos para ler
-  quests.js     missões e etapas
-  dialogues.js  conversas
-```
+Cada história é um JSON em `projects/<projeto>/stories/`, editado na seção **Histórias** da IDE:
 
-1. Crie a pasta e registre-a em `server/story/chapters/index.js`.
-2. Acrescente a opção na tela inicial (`name="modo"` em `public/index.html`, com o `id` do capítulo em `value`).
-3. Rode `npm test`. O capítulo é validado: item, missão, lugar ou personagem com nome errado aparece com o ponto exato do erro.
+| Campo | O que é |
+|---|---|
+| `name`, `ending` | nome e texto do final |
+| `level` | o mapa em que acontece, de `levels/` |
+| `next` | a história seguinte; sem ela, o capítulo recomeça |
+| `npcs` | elenco: `{ lucia: { "character": "dona_lucia", "down": false } }`. A chave é o identificador usado no mapa e no roteiro; `character` é um personagem do projeto |
+| `quests`, `talks` | missões e diálogos |
+| `items`, `docs` | itens (`n`, `d`, `m`) e textos para ler (`n`, `t`) |
+| `props`, `puzzles`, `triggers` | o que cada objeto faz, enigmas e gatilhos |
+| `start` | efeitos do começo, em ordem |
 
-Estes arquivos ficam em `server/` porque tudo em `shared/` é baixado pelo navegador, e o código da porta iria junto.
+1. Crie o level e os personagens no projeto, depois a história.
+2. Monte o elenco e preencha as partes. Cada aba tem um exemplo pronto para inserir.
+3. Salve. O painel **Conferência** aponta item, missão, lugar ou personagem com nome errado. Com o roteiro pela metade a partida roda assim mesmo: o que cita algo inexistente é pulado e aparece uma vez no console do servidor.
+
+O navegador de quem joga recebe só o que já aconteceu; a solução dos enigmas fica no servidor. Os exemplos abaixo usam a escrita curta do JavaScript; no arquivo, as chaves e os textos levam aspas duplas.
 
 ## Condições e efeitos
 
@@ -86,7 +90,7 @@ Cada etapa tem o texto do objetivo (`t`), o marcador (`at`: `'npc:lucia'`, `'pro
 
 ## Objetos da fase
 
-- `sid` dá nome ao objeto. Em `props`, no `index.js`, diga o que cada parte dele faz: `{ quadro: { fusivel: { do: [...] } } }`. As partes estão em `shared/interactables.js`.
+- `sid` dá nome ao objeto. Em `props`, diga o que cada parte dele faz: `{ quadro: { fusivel: { do: [...] } } }`. As partes estão em `shared/interactables.js`.
 - `lock: { item: 'chave', msg: '...' }` tranca com item (`take: true` gasta o item). `lock: { flag: 'farmacia', msg: '...' }` espera uma marca. Porta trancada não cede a chute nem a tiro.
 - `['spot', x, z, { id, w, d }]` é um lugar invisível, usado por marcador, gatilho, `spawn` e `clear`.
 - `['key_item', x, z, { id }]` deixa um item de história no chão.
@@ -122,4 +126,4 @@ Os modelos saem de `tools/placeholders/historia.mjs` (`node tools/story-assets.m
 ## Limites de hoje
 
 - O progresso é do grupo e fica na memória do servidor. Com a partida vazia, espera 3 minutos por quem volta; depois o capítulo recomeça. `StoryState` já é serializável, o que falta é onde gravar.
-- O fim de um capítulo recomeça o mesmo capítulo. Encadear o próximo ainda não existe.
+- Só dados gerais e elenco têm formulário; as outras partes são editadas em JSON.

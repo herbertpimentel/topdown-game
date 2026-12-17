@@ -1,0 +1,17 @@
+{
+  "id": "jogador_7",
+  "name": "Jogador 7",
+  "playable": true,
+  "look": {
+    "skin": 1,
+    "hair": "mop",
+    "hairC": 4,
+    "hat": "beanie",
+    "hatC": "#c83a5a",
+    "top": "tank",
+    "topC": "#e8e8e8",
+    "pants": "cargo",
+    "pantsC": "#5a5a3a",
+    "shoeC": "#5a3a22"
+  }
+}

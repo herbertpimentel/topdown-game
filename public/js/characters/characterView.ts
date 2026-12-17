@@ -34,7 +34,7 @@ function updateFlash(c, dt) {
 }
 function makeChar(id, kind, col) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
-  const A = buildAvatar(S.looks && S.looks.get(id) || specFor(kind, col, id), GRAD); g.add(A.root);
+  const A = buildAvatar(S.looks && S.looks.get(id) || kind === 0 && S.heroes?.length && S.heroes[col % S.heroes.length] || specFor(kind, col, id), GRAD); g.add(A.root);
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: kind === 0 ? PCOLS[col % 8] : kind === 3 ? 0x6fdc8c : 0xffffff, transparent: true, opacity: kind === 0 ? .55 : kind === 3 ? .55 : kind === 2 ? .3 : 0, depthWrite: false }));
   ring.rotation.x = -PI / 2; ring.position.y = .04; g.add(ring);
   // sombra de contato: ajuda a ler a posição real quando o personagem está pulando ou no alto

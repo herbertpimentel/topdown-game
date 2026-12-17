@@ -1,6 +1,5 @@
 // Carregar, arremessar, empurrar e escalar: regras, consequências e a predição do cliente.
-import { World } from '../server/World.js';
-import { makeGame, buildObs0, check, done } from './helpers.mjs';
+import { makeGame, buildObs0, check, done, makeWorld } from './helpers.mjs';
 import { stepPlayer } from '../shared/movement.js';
 import { findVault, climbReach, VAULT_T } from '../shared/traverse.js';
 import { canCarry, canPush, findCarry, pushSpeed, blocker } from '../shared/carry.js';
@@ -90,7 +89,7 @@ const BARREL = ['barrel', 0, 1, .68, .68, 1], BOX = ['crate', 0, 1.2, 1.3, 1.3, 
 }
 /* ---------- o começo das fases de teste tem de tudo ---------- */
 for (const l of ['cidade', 'galpao', 'cidade_fixa']) {
-  const W = new World(l, 7); if (!W.complete) W.extend(); const near = f => W.obs.some(o => Math.hypot(o.x - W.start.x, o.z - W.start.z) < 12 && f(o));
+  const W = makeWorld(l, 7); if (!W.complete) W.extend(); const near = f => W.obs.some(o => Math.hypot(o.x - W.start.x, o.z - W.start.z) < 12 && f(o));
   check(`${l}: carregar, empurrar e escalar perto do início`, near(canCarry) && near(o => canPush(o) && !canCarry(o)) && near(o => o.t === 'container'));
 }
 done();

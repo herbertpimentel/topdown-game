@@ -67,6 +67,7 @@ const BUILD = {
     }
     const r = new THREE.CylinderGeometry(.02, .02, W * 2, 8).rotateZ(H); for (let y = y0 + LADDER.rung; y < o.h + .01; y += LADDER.rung) bar(r, dark, 0, y, 0);
   },
+  asset: (o, L) => has(o.model) ? one(o.model, o, L) : cube(o.x, (o.h + o.y0) / 2, o.z, o.w, o.h - o.y0, o.d, '#c04ac0', null, L),   // caixa roxa: o modelo saiu do projeto
   pillar: (o, L) => one('estrutura/pilar', o, L),
   door(o, L) {   // dobradiça no -x do modelo: gira o modelo para ela cair no lado certo, e abre para longe de quem empurra (o.dir: 1 ou -1 no eixo da espessura)
     const hz = o.w > o.d, left = o.hinge < 0, len = hz ? o.w : o.d, yaw = hz ? (left ? 0 : PI) : left ? -H : H, g = one(len > 1.5 ? 'estrutura/porta_2m' : 'estrutura/porta_1m', o, L, { yaw });

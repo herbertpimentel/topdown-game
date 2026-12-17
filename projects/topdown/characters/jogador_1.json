@@ -1,0 +1,22 @@
+{
+  "id": "jogador_1",
+  "name": "Jogador 1",
+  "playable": true,
+  "look": {
+    "eyes": "wide",
+    "mouth": "open",
+    "scar": "none",
+    "extra": "none",
+    "hair": "buzz",
+    "hat": "none",
+    "top": "hoodie",
+    "pants": "cargo",
+    "topC": "#f2f0ea",
+    "pantsC": "#3d4a2c",
+    "shoeC": "#3a2c22",
+    "hairC": "#d59058",
+    "skin": "#e8b48e",
+    "hatC": "#e9e2d0"
+  },
+  "voice": "soldado"
+}

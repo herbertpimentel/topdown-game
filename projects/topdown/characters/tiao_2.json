@@ -1,0 +1,12 @@
+{
+  "id": "tiao_2",
+  "name": "Tião",
+  "playable": false,
+  "voice": "soldado",
+  "look": {
+    "skin": 3,
+    "hair": "buzz",
+    "top": "tee",
+    "pants": "jeans"
+  }
+}

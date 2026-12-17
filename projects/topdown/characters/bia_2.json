@@ -1,0 +1,12 @@
+{
+  "id": "bia_2",
+  "name": "Bia",
+  "playable": false,
+  "voice": "mulher",
+  "look": {
+    "skin": 3,
+    "hair": "buzz",
+    "top": "tee",
+    "pants": "jeans"
+  }
+}

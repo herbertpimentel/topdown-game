@@ -28,6 +28,7 @@ export const PROPS = {
   crate: { density: 45, carry: true, material: 'wood', hp: 90, ram: 6, flammable: true },
   shelf: { material: 'metal', hp: 220, ram: 9, flammable: true, falls: 'panel' },
   cooler: { density: 70, material: 'metal', hp: 160, ram: 8, interactable: 'cooler' },
+  asset: { material: 'wood', hp: 120, ram: 6 },   // modelo próprio do projeto (ver defineAsset em prefabs.js)
   furniture: { density: 100, material: 'wood', hp: 90, ram: 5, flammable: true },
   barrier: { material: 'concrete', hp: 240 },
   car: { material: 'metal', hp: 320, flammable: true, ignitesBelow: 160, burnDamage: 12, explosive: { r: 5.5, dmg: 150, scale: 1.5, delay: .05 }, fireOnDestroy: { t: 8, s: 1.2 }, leavesWreck: true, drivable: true, interactable: 'car' },

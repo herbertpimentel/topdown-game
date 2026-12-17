@@ -5,6 +5,13 @@ Cada objeto do jogo é uma pasta em `assets-src/<categoria>/<nome>/` com dois ar
 - `<nome>.fbx`: o modelo. É a fonte, o arquivo que você edita no seu programa 3D.
 - `<nome>.json`: o que o jogo precisa saber sobre ele (tamanho, pontos de luz e partícula, peças que abrem).
 
+Estes são os modelos do motor, comuns a todos os jogos. Cada projeto pode ter os seus em `projects/<id>/assets/<categoria>/<nome>/`, no mesmo formato:
+
+- com o nome de um modelo do motor, ele entra no lugar daquele, só neste jogo;
+- com um nome novo, vira um objeto da categoria **Projeto** na biblioteca do editor de níveis; a colisão é a caixa (`size`) do JSON.
+
+Pela seção **Assets** do projeto, o editor grava sempre no projeto: salvar uma mudança num modelo do motor cria a cópia. A Biblioteca do motor, na tela inicial, edita os originais. Os modelos de projeto são lidos do FBX também no `npm start`; o build só converte os do motor.
+
 O jogo nunca usa GLB como fonte. O build converte tudo para GLB só para carregar rápido.
 
 | Comando | O que faz |

@@ -1,8 +1,7 @@
 // Cidade procedural: para várias sementes monta todos os setores, acha caminho do início à delegacia numa grade
 // (portas contam como abertas) e confere as costuras entre setores. Numa semente, percorre a rota com o
 // personagem de verdade (sem inimigos) até a vitória, com os setores sendo montados enquanto ele anda.
-import { makeGame, check, done } from './helpers.mjs';
-import { World } from '../server/World.js';
+import { makeGame, check, done, makeWorld } from './helpers.mjs';
 import { blocksAt } from '../shared/physics.js';
 
 const S = .5, R = .45;
@@ -27,7 +26,7 @@ function grid(W) {
 
 let bad = 0;
 for (const seed of [1, 2, 3, 7, 42, 99, 1234, 5555, 31337, 777777]) {
-  const W = new World('cidade', seed); while (!W.complete) W.extend();
+  const W = makeWorld('cidade', seed); while (!W.complete) W.extend();
   const g = grid(W), prev = g.bfs(W.start.x, W.start.z), [ei, ej] = g.cell(W.exit.x, W.exit.z);
   const ok = prev[ei + ej * g.nx] !== -2;
   // costura: em cada divisa entre setores há pelo menos uma passagem alcançável
@@ -41,7 +40,7 @@ const { g, p, step } = makeGame('cidade'); const c = p.char, W = g.world;
 const plan = W.level.plan; check('plano com início, 7 setores e delegacia', plan.length === 9 && plan[0].k === 'posto' && plan[8].k === 'delegacia', plan.map(q => q.k).join(' > '));
 check('começa só com 2 setores montados', W.level.built === 2);
 // rota calculada sobre o mapa completo de uma cópia com a mesma semente
-const W2 = new World('cidade', W.level.seed); while (!W2.complete) W2.extend();
+const W2 = makeWorld('cidade', W.level.seed); while (!W2.complete) W2.extend();
 const G2 = grid(W2), prev = G2.bfs(c.x, c.z), [ei, ej] = G2.cell(W2.exit.x, W2.exit.z);
 const path = []; for (let k = ei + ej * G2.nx; k >= 0; k = prev[k]) path.push(k); path.reverse();
 const pts = path.filter((_, i) => i % 4 === 0 || i === path.length - 1).map(k => [G2.B.x0 + (k % G2.nx + .5) * S, G2.B.z0 + (((k / G2.nx) | 0) + .5) * S]);

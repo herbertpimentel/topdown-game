@@ -1,0 +1,19 @@
+{
+  "id": "davi",
+  "name": "Davi",
+  "playable": false,
+  "voice": "rebelde",
+  "look": {
+    "skin": 2,
+    "hair": "mop",
+    "hairC": 0,
+    "hat": "none",
+    "top": "hoodie",
+    "topC": "#c8763a",
+    "pants": "jeans",
+    "pantsC": "#34507a",
+    "shoeC": "#2a2a2a",
+    "eyes": "sleepy",
+    "mouth": "flat"
+  }
+}

@@ -12,10 +12,10 @@ export class Dialogue {
     this.open.set(p.id, { npc, hp: p.char.hp, node: null, opts: [] }); this.enter(p, s.go);
   }
   enter(p, id) {
-    const T = this.T, V = this.open.get(p.id), N = T.chapter.talks[V.npc].nodes[id];
+    const T = this.T, V = this.open.get(p.id), N = T.chapter.talks[V.npc].nodes[id]; if (!N) { this.close(p); T.need(N, 'nó', `${V.npc}.${id}`); }
     V.node = id; run(T, p, N.do); if (this.open.get(p.id) !== V) return;   // um efeito pode ter fechado a conversa (enigma, fim)
     const all = N.opts || []; V.opts = all.map((o, i) => [i, o]).filter(([i, o]) => check(T, o.when) && !(o.once && T.state.once.has(`fala:${V.npc}.${id}.${i}`)));
-    p.sock.emit('dlg', { n: id, npc: T.npcs.get(V.npc)?.id || 0, who: T.chapter.npcs[N.who || V.npc].n, t: [N.t].flat(), o: V.opts.map(([, o]) => o.t), more: !V.opts.length && !!N.go });
+    p.sock.emit('dlg', { n: id, npc: T.npcs.get(V.npc)?.id || 0, who: (T.chapter.npcs[N.who] || T.chapter.npcs[V.npc]).n, t: [N.t].flat(), o: V.opts.map(([, o]) => o.t), more: !V.opts.length && !!N.go });
   }
   // resposta do cliente: o nó a que ela se refere (a atrasada é ignorada) e o índice da opção, ou nada para continuar
   answer(p, node, i) {

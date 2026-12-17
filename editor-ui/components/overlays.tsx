@@ -4,6 +4,7 @@ import { entitiesOf, problems } from '/js/level-editor/document.js';
 import { drawMode, labelOf, turnMode } from '/js/level-editor/prefabInfo.js';
 import { key, store, useEditor } from '../editor';
 import { SHORTCUTS } from '../shortcuts';
+import { Modal, slug } from './modal';
 
 // medidas ao lado do ponteiro enquanto algo é arrastado
 export function LiveReadout() { const live = useEditor(s => s.live); return live ? <div className="live" style={{ left: live.x + 18, top: live.y + 20 }}>{live.text}</div> : null; }
@@ -47,16 +48,11 @@ export function ContextMenu() {
 
 export function Toasts() { const list = useEditor(s => s.toasts); return <div className="toasts" role="status" aria-live="polite">{list.map((t: any) => <div key={t.id} className={'toast ' + t.kind}>{t.kind === 'ok' ? <CircleCheck size={15}/> : t.kind === 'error' ? <CircleX size={15}/> : t.kind === 'warn' ? <TriangleAlert size={15}/> : <Info size={15}/>}<span>{t.text}</span><button type="button" className="mini" aria-label="Fechar" onClick={() => store.dismiss(t.id)}><X size={13}/></button></div>)}</div>; }
 
-function Modal({ title, children, close, className = '' }: { title: string; children: React.ReactNode; close: () => void; className?: string }) {
-  const ref = useRef<HTMLDialogElement>(null); useEffect(() => { ref.current?.showModal(); }, []);
-  return <dialog ref={ref} className={'modal ' + className} aria-label={title} onCancel={e => { e.preventDefault(); close(); }} onMouseDown={e => { if (e.target === ref.current) close(); }}><div className="modal-in"><header><h2>{title}</h2><button type="button" className="mini" aria-label="Fechar" onClick={close}><X size={16}/></button></header>{children}</div></dialog>;
-}
 function OpenDialog() {
   const [files, setFiles] = useState<any[] | null>(null), [error, setError] = useState(''), [q, setQ] = useState(''), current = useEditor(s => s.fileId);
   useEffect(() => { store.listFiles().then(setFiles, (e: Error) => setError(e.message)); }, []); const list = files?.filter(f => `${f.name} ${f.id}`.toLowerCase().includes(q.toLowerCase()));
   return <Modal title="Abrir mapa" close={store.closeDialog}><input autoFocus type="search" className="input" placeholder="Buscar" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && list?.[0] && !list[0].invalid) store.openFile(list[0].id); }}/><div className="files">{error ? <p className="error">Não foi possível listar: {error}</p> : !list ? <p className="empty">Carregando…</p> : list.length ? list.map(f => <button key={f.id} type="button" disabled={f.invalid} onClick={() => store.openFile(f.id)}><FileJson size={16}/><strong>{f.name}</strong><span>{f.invalid ? 'arquivo com erro' : f.id === current ? 'aberto' : f.id + '.json'}</span></button>) : <p className="empty">Nenhum mapa encontrado.</p>}</div></Modal>;
 }
-const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80);
 function SaveDialog() {
   const level = useEditor(s => s.doc.level), [name, setName] = useState(level.name || ''), [id, setId] = useState<string | null>(null), file = id ?? slug(name);
   return <Modal title="Salvar mapa" close={store.closeDialog}><form onSubmit={e => { e.preventDefault(); store.saveAs(file, name.trim() || file); }}><label className="field tall"><span>Nome</span><input autoFocus className="input" value={name} onFocus={e => e.target.select()} onChange={e => setName(e.target.value)}/></label><label className="field tall"><span>Arquivo</span><div className="file-name"><input className="input" value={file} onChange={e => setId(e.target.value)} pattern="[a-zA-Z0-9_\-]{1,80}" required title="Letras sem acento, números, hífen ou sublinhado"/><em>.json</em></div></label><footer><button type="button" className="btn" onClick={store.closeDialog}>Cancelar</button><button type="submit" className="btn primary">Salvar</button></footer></form></Modal>;

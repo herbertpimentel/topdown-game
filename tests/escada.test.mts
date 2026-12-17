@@ -4,7 +4,6 @@ import { stepPlayer, jumpAction } from '../shared/movement.js';
 import { LADDER, ladderFrame, findLadder, handsFull, faceLock } from '../shared/traverse.js';
 import { applyMe } from '../shared/selfState.js';
 import { buildLevel } from '../shared/prefabs.js';
-import { World } from '../server/World.js';
 
 // plataforma de z=2 a 6 e a escada na beirada dela, virada para quem vem de -z
 function arena(h = 5, ...props) {

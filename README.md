@@ -1,11 +1,11 @@
 # topdown-game
 
-Shooter top-down co-op online (three.js + Node + Socket.IO) com servidor autoritário.
+IDE e motor para criar jogos top-down co-op online (three.js + Node + Socket.IO) com servidor autoritário. Cada projeto é um jogo, com levels, personagens, histórias e assets próprios; as mecânicas de jogador e NPC são do motor, iguais em todos.
 
 ## Rodar local
 ```
 npm install
-npm run dev     # http://localhost:3000, lendo os FBX de assets-src
+npm run dev     # IDE em http://localhost:3000, lendo os FBX de assets-src
 npm run build   # gera os GLB em dist/models
 npm start       # jogo com os GLB
 ```
@@ -14,14 +14,30 @@ As fontes do servidor, cliente, código compartilhado, ferramentas e testes fica
 
 Esta é uma migração inicial: o compilador usa `noCheck` para emitir o código legado. Ainda é necessário adicionar tipos e corrigir os diagnósticos antes de ativar a verificação de tipos para todo o projeto.
 
+## Projetos
+A tela inicial lista os projetos. Abrir um mostra as cinco seções dele: visão geral, levels, personagens, histórias e assets. Tudo fica em arquivos, prontos para o git:
+
+```
+projects/<id>/
+  project.json       nome, descrição e por onde o jogo começa
+  levels/*.json      mapas (docs/LEVELS.md)
+  characters/*.json  aparência, voz e se é jogável
+  stories/*.json     elenco, missões, diálogos e enigmas (docs/HISTORIA.md)
+  assets/            modelos só deste jogo; com o nome de um do motor, troca aquele modelo (docs/ASSETS.md)
+```
+
+O que se exclui na IDE vai para `projects/.lixeira/`. Cada projeto tem a sua própria partida no servidor: quem joga um não encontra quem joga outro. A variável `PROJECTS_DIR` muda a pasta dos projetos. Criar, editar e excluir (menos salvar um level) só funciona no computador em que o servidor roda.
+
 ## Estrutura
+- `projects/` — os jogos. `server/projects.ts` lê e grava; `server/projectsApi.ts` é a API usada pela IDE (`/api/projects`).
+- `editor-ui/` — interface da IDE (`studio/`) e do editor de níveis, em React.
 - `shared/core.ts` — constantes, armas, geração do mundo (determinística por seed), movimento/colisão. Usado pelo servidor e pelo cliente.
 - `server/Game.ts` — simulação autoritária (30 Hz): jogadores, IA, tiros, dano, explosões, fogo, destruição, itens, extração.
 - `server/index.ts` — Express + Socket.IO, serve o cliente e roda o loop.
 - `public/` — cliente: renderização, efeitos, HUD, controles (PC, gamepad, touch), predição do próprio movimento e interpolação dos outros.
 
 ## História
-A tela inicial oferece **História** (piloto "A clínica": conversas, missões, chaves e enigmas) e **Ação** (a cidade gerada, que é a fase de teste). Para escrever um capítulo: [docs/HISTORIA.md](docs/HISTORIA.md).
+Uma história liga um level a um elenco, com conversas, missões, chaves e enigmas. O projeto `topdown` traz seis, a começar por "A clínica". Para escrever uma: [docs/HISTORIA.md](docs/HISTORIA.md).
 
 ## Carros
 E na porta da frente entra e sai. W acelera, S freia e dá ré, A e D viram, Espaço é o freio de mão. No controle e no celular, aponte para onde quer ir. Dentro do carro o dano é menor, a lanterna apaga e, à noite, os faróis acendem. Faróis, lanternas e vidros quebram com tiro e batida, e freada forte ou derrapagem deixa rastro no chão. O ajuste da direção fica em `DRIVE` (`shared/vehicle.js`).
@@ -82,9 +98,9 @@ Ajuste: `HIDE`, `LAMP` e `THROWS` (`shared/stealth.js`).
 Ajuste: `MELEE`, `KICK`, `GRAB` e `PICK` (`shared/melee.js`). Os gestos ficam em `public/js/characters/action.js`.
 
 ## Modelos
-Cada objeto é um FBX com um JSON em `assets-src/`; hoje são placeholders gerados, prontos para trocar. Editor em `/editor.html` (com `npm run dev`). Guia em [docs/ASSETS.md](docs/ASSETS.md).
+Cada objeto é um FBX com um JSON em `assets-src/`; hoje são placeholders gerados, prontos para trocar. Editor em `/editor.html` (os do motor) ou pela seção Assets de um projeto (com `npm run dev`). Guia em [docs/ASSETS.md](docs/ASSETS.md).
 
-Mapas são montados no editor de níveis, em `/level-editor.html`: cena em 3D com os objetos do jogo, ímã e grade para encaixar, interior de edificações e teste na hora. A tecla `?` mostra os atalhos. A lógica fica em `public/js/level-editor/` (documento e store sem DOM, cena em `scene/`) e a interface em `editor-ui/` (React, compilada pelo Vite).
+Mapas são montados no editor de níveis, aberto pela seção Levels do projeto: cena em 3D com os objetos do jogo, ímã e grade para encaixar, interior de edificações e teste na hora. A tecla `?` mostra os atalhos. A lógica fica em `public/js/level-editor/` (documento e store sem DOM, cena em `scene/`) e a interface em `editor-ui/` (React, compilada pelo Vite).
 
 ## Deploy (Railway)
 O `Dockerfile` gera a imagem; o servidor usa a variável `PORT`. Healthcheck: `/health`.
@@ -94,7 +110,7 @@ Os modelos (`assets-src/`) e os personagens (`public/js/characters/avatar.js`) s
 Sons: todos CC0, ver `public/assets/audio/CREDITS.md`.
 
 ## Testes de ambiente
-Durante o jogo: `[` e `]` mudam a hora do dia, `L` troca o clima (limpo, neblina, chuva, tempestade), `K` alterna a fase (cidade à noite / galpão de testes; só no modo ação). A fase inicial vem de `LEVEL` (padrão `cidade`). Com `DEV=1` no servidor, `act {k:'tp',x,z,y}` teleporta (só para testes).
+Durante o jogo: `[` e `]` mudam a hora do dia, `L` troca o clima (limpo, neblina, chuva, tempestade), `K` alterna a fase entre os levels de ação do projeto. Com `DEV=1` no servidor, `act {k:'tp',x,z,y}` teleporta (só para testes).
 
 ## Aprender com o código
 

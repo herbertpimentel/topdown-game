@@ -52,7 +52,7 @@ export const INTERACTABLES = {
   wreck: { n: 'carcaça', long: 'z', flip: true, parts: CAR_ENDS('carcaca') },
   dump: { n: 'caçamba', parts: [{ id: 'tampa', n: 'caçamba', at: [-1, 1, -1, 1], reach: 1.2, toggle: true, snd: 'lata', does: { loot: 'lixo' } }] },
 
-  /* ---------- peças da narrativa: só têm o gesto; o que acontece está no capítulo (server/story/chapters) ---------- */
+  /* ---------- peças da narrativa: só têm o gesto; o que acontece está na história do projeto ---------- */
   note: { n: 'bilhete', parts: [{ id: 'ler', n: 'bilhete', verb: 'Ler', at: ALL, reach: 1.4, again: true }] },
   clipboard: { n: 'prancheta', parts: [{ id: 'ler', n: 'prancheta', verb: 'Ler', at: ALL, reach: 1.4, again: true }] },
   photo_frame: { n: 'quadro', parts: [{ id: 'ler', n: 'quadro', verb: 'Ver', at: ALL, reach: 1.5, again: true }] },

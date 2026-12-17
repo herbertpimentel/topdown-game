@@ -1,30 +1,14 @@
 // Estado de uma partida: fase, props, personagens, itens, projéteis, fogo e a fila de eventos do tick.
 // Não tem regra de jogo: as regras ficam nos sistemas (server/systems) e nos brains (server/ai).
-import { genWorld } from '../shared/levels/galpao.js';
-import { genCity } from './cityLevel.js';
-import { listLevelFiles, loadLevel } from './levelLoader.js';
-import { genProcedural, buildSector } from '../shared/levels/procedural.js';
-import { CHAPTERS } from './story/chapters/index.js';
+import { buildSector } from '../shared/levels/procedural.js';
 import { setupInteract } from '../shared/interactables.js';
 import { START } from '../shared/config.js';
 import { Character } from './entities/Character.js';
 
-// fases de ação (teste) e capítulos da história: todas devolvem os mesmos dados; a fase diz o seu modo (server/modes)
-const ACTION = { cidade: genProcedural, galpao: genWorld, cidade_fixa: genCity };
-export const ACTION_LEVELS = Object.keys(ACTION);
-export const LEVELS = { ...ACTION, ...Object.fromEntries(Object.values(CHAPTERS).map(C => [C.id, seed => ({ ...C.level(seed), mode: 'historia', chapter: C.id })])) };
-
-// Novos arquivos ficam dispon?veis sem reiniciar o servidor; cap?tulos preservam seu modo.
-export function refreshLevels() {
-  for (const { id, invalid } of listLevelFiles()) {
-    if (!invalid && !Object.hasOwn(LEVELS, id)) { LEVELS[id] = loadLevel(id); ACTION_LEVELS.push(id); }
-  }
-}
-refreshLevels();
-
+// levels: nome -> seed -> fase, do conteúdo do projeto (projects.ts). Todas devolvem os mesmos dados; a fase diz o seu modo (server/modes)
 export class World {
-  constructor(levelName, seed = Math.random() * 1e9 | 0, levelFactory = null) {
-    const L = this.level = (levelFactory || LEVELS[levelName])(seed);
+  constructor(levelName, seed = Math.random() * 1e9 | 0, levelFactory = null, levels = {}) {
+    const L = this.level = (levelFactory || levels[levelName])(seed);
     this.name = levelName; L.start = L.start || START;
     this.obs = L.obs.map(o => setupInteract({ ...o }));         // props (obstáculos), com o estado do que abre
     this.pickups = new Map(L.pickups.map(p => [p.id, { ...p }])); // Collectables no chão

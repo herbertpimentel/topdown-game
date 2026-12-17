@@ -1,11 +1,13 @@
 // Biblioteca de modelos. Cada objeto do jogo é um modelo + um JSON, em assets-src/<categoria>/<nome>/:
 //   dev (npm run dev)         lê o FBX direto
 //   produção (npm run build)  lê o GLB gerado em dist/models
+// Numa página de projeto entram também os modelos dele (projects/<id>/assets), no lugar dos do motor de mesmo nome.
 // Quem usa pede pelo nome: spawn('rua/poste'). O resultado é um grupo com as peças que se mexem separadas (parts do JSON,
 // vidro_*, farol_*, lanterna_* e roda_*) e todo o resto unido numa malha só, com as cores nos vértices.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flatten, parseFbx, place } from './model.js';
+import { withProject } from '../core/project.js';
 
 const LIB = new Map(), vary = new Map();
 const GRAD = (() => { const t = new THREE.DataTexture(new Uint8Array([95, 95, 95, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
@@ -17,14 +19,15 @@ export async function readModel(buf, fmt, dir = '') {
   const L = await getLoaders(fmt); if (fmt === 'fbx') return parseFbx(L, buf, dir);
   return flatten((await L.parseAsync(buf, dir)).scene);
 }
-export const getManifest = async () => { const r = await fetch('/models/manifest.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('lista de modelos: ' + r.status); return r.json(); };
+export const getManifest = async () => { const r = await fetch(withProject('/models/manifest.json'), { cache: 'no-cache' }); if (!r.ok) throw new Error('lista de modelos: ' + r.status); return r.json(); };
 // (re)registra um objeto: usado na carga e pelo editor a cada mudança
 export function register(name, raw, json = {}) {
   const model = place(raw, json); LIB.set(name, { name, raw, json, model, cache: new Map(), sockets: { ...Object.fromEntries(Object.entries(model.points).map(([k, pos]) => [k, { pos }])), ...json.sockets } }); vary.clear();
 }
 export async function loadOne(name, a) { const r = await fetch(a.url); if (!r.ok) throw new Error(`${name}: ${r.status}`); return readModel(await r.arrayBuffer(), a.format, a.url.slice(0, a.url.lastIndexOf('/') + 1)); }
-export async function loadAssets(onStep) {
-  const M = await getManifest(), list = Object.entries(M.assets); let n = 0; const bad = [];
+// want: só os nomes que interessam (a ficha de personagem não precisa dos prédios)
+export async function loadAssets(onStep, want = null) {
+  const M = await getManifest(), list = Object.entries(M.assets).filter(([n]) => !want || want(n)); let n = 0; const bad = [];
   await Promise.all(Array.from({ length: 12 }, async () => { for (let e; (e = list.pop());) { const [name, a] = e; try { register(name, await loadOne(name, a), a.json); } catch (err) { console.error('modelo', name, err); bad.push(name); } onStep && onStep(++n, M.count); } }));
   if (!LIB.size) throw new Error('nenhum modelo carregou'); return bad;   // um arquivo com defeito não derruba o jogo
 }

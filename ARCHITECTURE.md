@@ -1,13 +1,23 @@
 ﻿# Arquitetura
 
-Shooter top-down cooperativo. O **servidor é autoritário**: ele simula tudo (movimento, tiros, dano, IA, explosões) a 30 Hz e envia snapshots. O **cliente** só desenha, toca som e prevê o movimento do próprio jogador usando o mesmo código do servidor.
+Motor de jogos top-down cooperativos, com uma IDE para criar vários jogos. O **servidor é autoritário**: ele simula tudo (movimento, tiros, dano, IA, explosões) a 30 Hz e envia snapshots. O **cliente** só desenha, toca som e prevê o movimento do próprio jogador usando o mesmo código do servidor.
 
 ```
 shared/   regras e dados usados pelos dois lados
-server/   simulação da partida (Node + Socket.IO)
+server/   simulação da partida (Node + Socket.IO) e API dos projetos
+projects/ os jogos: levels, personagens, histórias e assets de cada um, só dados
+editor-ui/ interface da IDE e do editor de níveis (React)
 public/   cliente (three.js), modelos e sons
 tests/    testes de simulação sem rede (npm test)
 ```
+
+## Projeto e motor
+
+O motor (`shared/`, `server/`, `public/`, `assets-src/`) não conhece nenhum jogo. `server/projects.ts` lê `projects/<id>/` e devolve o conteúdo de uma partida (`loadContent`): levels, histórias, aparências dos jogáveis e onde começa. `server/index.ts` cria uma `Game` por projeto quando alguém entra e a descarta quando esvazia; editar o conteúdo a atualiza na próxima partida.
+
+As páginas recebem o projeto no endereço (`?project=<id>`, lido em `public/js/core/project.ts`). Os modelos do projeto entram por cima dos do motor em `/models/manifest.json?project=<id>`. Um modelo novo vira o prefab `asset:<categoria>/<nome>` (`prefabOf` em `shared/prefabs.ts`), então vai para o mapa sem mexer em código.
+
+`editor-ui/studio/`: `home` (lista de projetos), `workspace` (seções, levels e assets), `characters`, `stories` e `core` (API, avisos e documento em edição).
 
 ## shared/ (dados e regras comuns)
 
@@ -28,7 +38,7 @@ tests/    testes de simulação sem rede (npm test)
 | `carry.js` | carregar e empurrar, igual no servidor e no cliente: peso (volume x `density`), o que dá para pegar, onde cabe, um passo de empurrão |
 | `items.js` | itens coletáveis e tabelas de saque |
 | `prefabs.js` | **prefabs**: peças reutilizáveis para montar fases (simples e compostos) |
-| `levels/` | geradores de fases por seed; mapas fixos em `levels/*.json` na raiz |
+| `levels/` | geradores de fases por seed; os mapas fixos são de cada projeto |
 | `core.js` | índice que reexporta tudo (atalho para imports) |
 
 ### Props por componentes
@@ -129,7 +139,6 @@ story/                   motor da história (detalhes em docs/HISTORIA.md)
   State.js, rules.js     estado do grupo; condições e efeitos usados por todo o roteiro
   Quests.js, Dialogue.js, Puzzles.js, NpcBrain.js   missões, conversas, enigmas e personagens
   validate.js            confere os nomes citados num capítulo
-  chapters/              os capítulos, só dados (piloto/ é o exemplo)
 ai/                      comportamento dos NPCs (detalhes em docs/IA.md)
   Brain.js               base: update(c, dt) -> [mx, mz, velocidade]; andar com desvio
   core/                  motor genérico: condições, tarefas, agendas, memória, reservas, esquadrão, falas
@@ -167,7 +176,7 @@ net/Protocol.js          formato compacto da rede (init e snapshots)
 - **Nova arma**: adicione em `WD` (`shared/weapons.js`), o modelo em `assets-src/armas/<id>` (com os pontos `cano` e `ejecao`) e o som no cliente.
 - **Novo inimigo**: crie um arquétipo em `shared/npcs.js` herdando de outro (`defineNpc`) e um prefab em `prefabs.js`. Comportamento novo é uma agenda em `server/ai/schedules`. Receitas em `docs/IA.md`.
 - **Nova interação** (alavanca, computador...): adicione um objeto `{ name, find, use }` em `INTERACTIONS` (`InteractionSystem.js`).
-- **Novo capítulo, diálogo, missão ou enigma**: só dados em `server/story/chapters`. Receitas em `docs/HISTORIA.md`.
+- **Novo capítulo, diálogo, missão ou enigma**: só dados em `projects/<id>/stories`. Receitas em `docs/HISTORIA.md`.
 - **Novo modo de jogo**: herde de `Mode` (`server/modes`) e registre em `modes/index.js`; a fase escolhe com `mode`.
 - **Novo item**: adicione em `ITEMS` (`shared/items.js`) e o efeito em `COLLECT` (`LootSystem.js`). Se for de guardar e usar, entra em `BAG` (`shared/bag.js`), ganha lugar em `gearSlots` (`shared/inventory.js`), o uso em `ItemSystem.use` e a peça na mão em `handheld.js`.
 - **Novo prop**: componente em `PROPS`, prefab em `prefabs.js`, modelo em `assets-src` e uma linha em `BUILD` (`world/propModels.js`). Móvel que abre só precisa do modelo `moveis/<use>`.
@@ -181,6 +190,7 @@ core/        util.js (DOM, aleatório), state.js (estado compartilhado S: mundo 
 render/      renderer, texturas, luzes, partículas na GPU, ambiente (hora e clima), materiais
 assets/      library (modelos FBX/GLB + JSON), model (leitura), fxPresets (efeitos dos pontos)
 editor/      editor de modelos (/editor.html)
+studio/      boneco 3D e retratos da seção Personagens da IDE
 world/       worldView (monta o mundo do init), propViews (visual de cada prop), decoViews,
              propModels (modelo de cada prop), place (módulos e fileiras), walls, buildings, sockets (luz e partícula dos pontos), worldAnim (portas), occlusion (transparência), roofs (telhado dos ambientes), vehicles (vidros e pneus), visibility (visão e pegadas)
 characters/  avatar.js (personagem por peças), characterView (arma na mão, animação), ragdoll, reactions, gore (membros), interpolation
@@ -196,5 +206,5 @@ Os módulos trocam funções e constantes por `import`/`export`. O que vários m
 
 ## Testes
 
-`npm test` roda partidas sem rede: na cidade, acha o caminho do início à delegacia, confere que cada bloqueio tem mais de uma passagem e percorre a rota; escada e escalada no galpão, portas, destruição por material, explosões em cadeia, IA e coleta. `historia.test.mjs` confere o motor da história e joga o piloto do começo ao fim.
+`npm test` roda partidas sem rede: na cidade, acha o caminho do início à delegacia, confere que cada bloqueio tem mais de uma passagem e percorre a rota; escada e escalada no galpão, portas, destruição por material, explosões em cadeia, IA e coleta. `historia.test.mjs` confere o motor da história e joga o piloto do começo ao fim. `projetos.test.mjs` exercita a API e o isolamento entre projetos numa pasta temporária, e `roteiro-incompleto.test.mjs` garante que uma história pela metade não derruba a partida.
 

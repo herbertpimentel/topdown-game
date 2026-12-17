@@ -1,12 +1,12 @@
 # Levels em JSON
 
-Os mapas fixos ficam em `levels/*.json`. Cada arquivo contém as configurações do mapa e `place`, uma lista de `[prefab, x, z, opções]` processada por `buildLevel` em `shared/prefabs.js`. Para paredes ou outros objetos indestrutíveis, use `"hp": "Infinity"`: o carregador converte esse valor para `Infinity` antes de construir a fase.
+Os mapas ficam em `projects/<projeto>/levels/*.json`. Cada arquivo contém as configurações do mapa e `place`, uma lista de `[prefab, x, z, opções]` processada por `buildLevel` em `shared/prefabs.js`. Para paredes ou outros objetos indestrutíveis, use `"hp": "Infinity"`: o carregador converte esse valor para `Infinity` antes de construir a fase.
 
 A cidade procedural (`cidade`) e o galpão (`galpao`) continuam sendo gerados por código a partir de uma seed. Seus geradores não são mapas fixos e ainda não usam esse formato.
 
 ## Editor de level
 
-Acesse a tela inicial e escolha **Editor de level**. Arraste com a ferramenta Edificação para criar um volume; selecione-o e use **Editar interior** para desenhar paredes e encaixar portas, janelas e objetos. A roda do mouse controla o zoom e o botão do meio move a câmera. Salvar JSON grava o arquivo diretamente em `levels/`; Abrir JSON lista os arquivos dessa pasta para continuar editando. Os levels salvos aparecem automaticamente na tela inicial e podem ser escolhidos para jogar sem reiniciar o servidor. O nome do arquivo acompanha o identificador do mapa ao salvar pela primeira vez; ao abrir um arquivo existente, Salvar atualiza esse mesmo arquivo.
+Abra o projeto, vá em **Levels** e crie ou edite um. Arraste com a ferramenta Edificação para criar um volume; selecione-o e use **Editar interior** para desenhar paredes e encaixar portas, janelas e objetos. A roda do mouse controla o zoom e o botão do meio move a câmera. Salvar grava no projeto aberto e Abrir lista os mapas dele. O level salvo já pode ser jogado, sem reiniciar o servidor. Os modelos próprios do projeto aparecem na biblioteca, na categoria **Projeto**; no JSON, são o prefab `asset:<categoria>/<nome>`. O nome do arquivo acompanha o identificador do mapa ao salvar pela primeira vez; ao abrir um arquivo existente, Salvar atualiza esse mesmo arquivo.
 
 O arquivo contém `place`, compatível com o jogo, e `editor`, com os dados das edificações e a quantidade de entradas originais de `place`. Não edite manualmente as entradas geradas em `place`: elas são reconstruídas a partir de `editor` ao salvar novamente. Mapas anteriores podem ser abertos e preservados, mas seus prefabs não são convertidos automaticamente em edificações editáveis.
 

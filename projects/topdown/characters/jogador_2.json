@@ -1,0 +1,18 @@
+{
+  "id": "jogador_2",
+  "name": "Jogador 2",
+  "playable": true,
+  "look": {
+    "skin": 3,
+    "hair": "bun",
+    "hairC": 0,
+    "hat": "none",
+    "top": "tee",
+    "topC": "#3a78c8",
+    "pants": "jeans",
+    "pantsC": "#2b3a5a",
+    "shoeC": "#e8e8e8",
+    "mouth": "teeth",
+    "eyes": "wide"
+  }
+}

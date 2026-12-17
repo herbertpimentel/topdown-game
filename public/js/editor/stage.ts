@@ -6,10 +6,10 @@ import { runFx } from '../assets/fxPresets.js';
 
 export function makeStage(el) {
   const R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio)); R.shadowMap.enabled = true; el.prepend(R.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a3632'); const cam = new THREE.PerspectiveCamera(35, 1, .02, 200); cam.position.set(3, 3, 5);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#1b1c1f'); const cam = new THREE.PerspectiveCamera(35, 1, .02, 200); cam.position.set(3, 3, 5);
   scene.add(new THREE.HemisphereLight(0xfff0dd, 0x4a3a30, 1.6)); const sun = new THREE.DirectionalLight(0xffe2bd, 2.4); sun.position.set(4, 9, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); scene.add(sun);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#57514b' })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.002; floor.receiveShadow = true; scene.add(floor);
-  const gridL = new THREE.GridHelper(20, 20, 0xc27a34, 0x78706a); scene.add(gridL); const front = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, .01, 0), 1, 0x66ccff, .2, .12); scene.add(front);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#3a3c42' })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.002; floor.receiveShadow = true; scene.add(floor);
+  const gridL = new THREE.GridHelper(20, 20, 0xffb224, 0x55585f); scene.add(gridL); const front = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, .01, 0), 1, 0x66ccff, .2, .12); scene.add(front);
   const orbit = new OrbitControls(cam, R.domElement); orbit.enableDamping = true; const giz = new TransformControls(cam, R.domElement); giz.setSize(.7); scene.add(giz); giz.addEventListener('dragging-changed', e => orbit.enabled = !e.value);
   const root = new THREE.Group(), guide = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x6fdc8c })), marks = new THREE.Group(); scene.add(root, guide, marks);
   const man = new THREE.Mesh(new THREE.CapsuleGeometry(.24, 1.36, 4, 12), new THREE.MeshStandardMaterial({ color: '#9a9288', transparent: true, opacity: .5 })); scene.add(man);

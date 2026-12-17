@@ -1,0 +1,10 @@
+{
+  "id": "topdown",
+  "name": "Topdown Game",
+  "description": "O jogo original: a história da clínica, a cidade gerada e as pistas de teste.",
+  "start": "travessia",
+  "builtin": [
+    "cidade",
+    "galpao"
+  ]
+}

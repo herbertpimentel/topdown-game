@@ -1,0 +1,640 @@
+{
+  "id": "piloto",
+  "name": "A clínica",
+  "level": "piloto",
+  "next": "capitulo2",
+  "ending": "Davi vai ficar bem, e a clínica voltou a ter luz.",
+  "start": [
+    [
+      "quest",
+      "remedio"
+    ]
+  ],
+  "npcs": {
+    "lucia": {
+      "character": "dona_lucia"
+    },
+    "davi": {
+      "character": "davi",
+      "down": true
+    },
+    "tiao": {
+      "character": "tiao"
+    }
+  },
+  "items": {
+    "chave_oficina": {
+      "n": "Chave da oficina",
+      "d": "Abre a oficina do Tião, do outro lado da rua.",
+      "m": "chave"
+    },
+    "fusivel": {
+      "n": "Fusível",
+      "d": "Serve no quadro de força da clínica."
+    },
+    "foto": {
+      "n": "Foto da Bia",
+      "d": "A filha do Tião, num balanço. Atrás está escrito: \"volto logo, pai\"."
+    },
+    "antibiotico": {
+      "n": "Antibiótico",
+      "d": "Para o Davi. Dona Lúcia está esperando na recepção.",
+      "m": "remedio"
+    }
+  },
+  "docs": {
+    "manual": {
+      "n": "Procedimento: religar a força",
+      "t": "Depois de trocar o fusível, ligue os disjuntores NESTA ordem, senão desarma tudo:\n\n1. Bomba d'água (a cor da água)\n2. Luzes (a cor do sol)\n3. Farmácia (o que sobrar)"
+    },
+    "retrato": {
+      "n": "Quadro na parede",
+      "t": "Foto antiga, gente de jaleco na calçada.\n\n\"Clínica Boa Vista. Inauguração, 1987.\""
+    },
+    "recado": {
+      "n": "Recado no mural",
+      "t": "Lúcia, troquei o código da farmácia de novo. É o ano da inauguração, só que de trás para a frente. Não anota em lugar nenhum!\n\nDr. Ramos"
+    }
+  },
+  "quests": {
+    "remedio": {
+      "n": "Remédio para o Davi",
+      "stages": [
+        {
+          "id": "conversar",
+          "t": "Fale com a Dona Lúcia na clínica",
+          "at": "npc:lucia",
+          "until": "ouviu_lucia"
+        },
+        {
+          "id": "chave",
+          "t": "Peça ao Tião a chave da oficina",
+          "at": "npc:tiao",
+          "until": {
+            "any": [
+              "had:chave_oficina",
+              "had:fusivel"
+            ]
+          }
+        },
+        {
+          "id": "fusivel",
+          "t": "Pegue um fusível na oficina",
+          "at": "oficina",
+          "until": "had:fusivel"
+        },
+        {
+          "id": "quadro",
+          "t": "Instale o fusível no quadro de força da clínica",
+          "at": "prop:quadro",
+          "until": "fusivel_ok"
+        },
+        {
+          "id": "disjuntores",
+          "t": "Ligue os disjuntores na ordem certa",
+          "at": "disjuntores",
+          "until": "energia"
+        },
+        {
+          "id": "defesa",
+          "t": "O barulho atraiu infectados: limpe a rua",
+          "at": "rua",
+          "until": "clear:arredores",
+          "do": [
+            [
+              "say",
+              "lucia",
+              "Acho que acabou. O teclado da farmácia acendeu!"
+            ]
+          ]
+        },
+        {
+          "id": "codigo",
+          "t": "Descubra o código da farmácia",
+          "at": "prop:teclado",
+          "until": "farmacia"
+        },
+        {
+          "id": "armario",
+          "t": "Pegue o antibiótico na farmácia",
+          "at": "prop:armario_farmacia",
+          "until": "had:antibiotico"
+        },
+        {
+          "id": "entregar",
+          "t": "Leve o antibiótico para a Dona Lúcia",
+          "at": "npc:lucia",
+          "until": "entregue"
+        }
+      ],
+      "do": [
+        [
+          "end"
+        ]
+      ]
+    },
+    "foto": {
+      "n": "A foto da Bia",
+      "side": true,
+      "stages": [
+        {
+          "id": "achar",
+          "t": "Procure a foto na mesa da oficina",
+          "at": "prop:mesa_oficina",
+          "until": "had:foto"
+        },
+        {
+          "id": "devolver",
+          "t": "Devolva a foto ao Tião",
+          "at": "npc:tiao",
+          "until": "foto_devolvida"
+        }
+      ]
+    }
+  },
+  "talks": {
+    "lucia": {
+      "start": [
+        {
+          "when": "item:antibiotico",
+          "go": "entrega"
+        },
+        {
+          "when": "energia",
+          "go": "codigo"
+        },
+        {
+          "when": "fusivel_ok",
+          "go": "disjuntores"
+        },
+        {
+          "when": "item:fusivel",
+          "go": "quadro"
+        },
+        {
+          "when": "ouviu_lucia",
+          "go": "lembrete"
+        },
+        {
+          "go": "ola"
+        }
+      ],
+      "nodes": {
+        "ola": {
+          "t": [
+            "Graças a Deus, alguém vivo. Fecha essa porta!",
+            "O Davi está com febre há dois dias. A ferida infeccionou."
+          ],
+          "opts": [
+            {
+              "t": "Do que ele precisa?",
+              "go": "remedio"
+            },
+            {
+              "t": "E você, está bem?",
+              "go": "ela"
+            }
+          ]
+        },
+        "ela": {
+          "t": "Cansada. Mas eu me viro, ele não.",
+          "go": "remedio"
+        },
+        "remedio": {
+          "t": [
+            "Antibiótico. Tem na farmácia, ali atrás, mas a porta é eletrônica e estamos sem força.",
+            "Queimou um fusível do quadro. O Tião tem um monte na oficina, do outro lado da rua."
+          ],
+          "do": [
+            [
+              "flag",
+              "ouviu_lucia"
+            ]
+          ],
+          "opts": [
+            {
+              "t": "Eu busco.",
+              "go": "vai"
+            },
+            {
+              "t": "Qual é o código da farmácia?",
+              "go": "codigo_cedo"
+            }
+          ]
+        },
+        "codigo_cedo": {
+          "t": "O Dr. Ramos vivia trocando. Deve ter deixado recado no mural, ele não confiava nem na própria memória.",
+          "go": "vai"
+        },
+        "vai": {
+          "t": "O Tião fica perto do fogo, na calçada. Fala que fui eu que mandei."
+        },
+        "lembrete": {
+          "t": "O fusível, por favor. O Tião tem a chave da oficina.",
+          "opts": [
+            {
+              "t": "Estou indo."
+            },
+            {
+              "t": "Qual é o código da farmácia?",
+              "go": "codigo_cedo"
+            }
+          ]
+        },
+        "quadro": {
+          "t": "Achou! O quadro fica na sala de força, a porta da direita lá no fundo."
+        },
+        "disjuntores": {
+          "t": "Agora os disjuntores. Tem uma ordem certa, o procedimento está numa prancheta na parede."
+        },
+        "codigo": {
+          "t": "Voltou a luz! Falta o código da farmácia. Olha o mural e as paredes, o Dr. Ramos adorava uma charada."
+        },
+        "entrega": {
+          "t": [
+            "Esse mesmo! Segura o braço dele, Davi, é só uma picadinha.",
+            "Obrigada. De verdade."
+          ],
+          "opts": [
+            {
+              "t": "Cuida dele.",
+              "go": "fim"
+            },
+            {
+              "t": "Ainda tenho uma coisa para resolver."
+            }
+          ]
+        },
+        "fim": {
+          "t": "Vou cuidar. E quando precisarem de um lugar seguro, esta porta abre para vocês.",
+          "opts": [
+            {
+              "t": "Até logo, Dona Lúcia.",
+              "do": [
+                [
+                  "take",
+                  "antibiotico"
+                ],
+                [
+                  "flag",
+                  "entregue"
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "davi": {
+      "start": [
+        {
+          "when": "energia",
+          "go": "luz"
+        },
+        {
+          "go": "mal"
+        }
+      ],
+      "nodes": {
+        "mal": {
+          "t": "Tá frio... tá muito frio aqui...",
+          "opts": [
+            {
+              "t": "Aguenta firme, já volto."
+            }
+          ]
+        },
+        "luz": {
+          "t": "A luz... vocês conseguiram..."
+        }
+      }
+    },
+    "tiao": {
+      "start": [
+        {
+          "when": "foto_devolvida",
+          "go": "amigo"
+        },
+        {
+          "when": [
+            "item:foto",
+            "quest:foto"
+          ],
+          "go": "foto"
+        },
+        {
+          "when": [
+            "item:foto"
+          ],
+          "go": "foto"
+        },
+        {
+          "when": "had:chave_oficina",
+          "go": "depois"
+        },
+        {
+          "when": "ouviu_lucia",
+          "go": "ola"
+        },
+        {
+          "go": "estranho"
+        }
+      ],
+      "nodes": {
+        "estranho": {
+          "t": "Não te conheço. Se quer ajudar alguém, a Dona Lúcia está na clínica aí na frente."
+        },
+        "ola": {
+          "t": "Opa, devagar com essa arma. O que foi?",
+          "opts": [
+            {
+              "t": "A Dona Lúcia precisa de um fusível.",
+              "go": "fusivel"
+            },
+            {
+              "t": "Você está sozinho aqui?",
+              "go": "sozinho",
+              "once": true
+            }
+          ]
+        },
+        "sozinho": {
+          "t": "Sozinho, sim. Minha filha, a Bia, saiu para buscar água faz uma semana.",
+          "go": "ola"
+        },
+        "fusivel": {
+          "t": [
+            "Se é para ela, pode pegar. Toma a chave da oficina.",
+            "Só uma coisa: deixei a foto da minha filha na gaveta da mesa. Se der..."
+          ],
+          "do": [
+            [
+              "give",
+              "chave_oficina"
+            ]
+          ],
+          "opts": [
+            {
+              "t": "Eu trago a foto.",
+              "go": "sim",
+              "do": [
+                [
+                  "quest",
+                  "foto"
+                ]
+              ]
+            },
+            {
+              "t": "Não prometo nada.",
+              "go": "nao"
+            }
+          ]
+        },
+        "sim": {
+          "t": "Você é gente boa. Cuidado, tem infectado rondando a porta."
+        },
+        "nao": {
+          "t": "Entendo. Se mudar de ideia, a mesa fica no fundo da oficina."
+        },
+        "depois": {
+          "t": "E a foto, conseguiu?",
+          "opts": [
+            {
+              "t": "Ainda não.",
+              "do": [
+                [
+                  "quest",
+                  "foto"
+                ]
+              ]
+            },
+            {
+              "t": "Estou sem tempo."
+            }
+          ]
+        },
+        "foto": {
+          "t": [
+            "É ela...",
+            "Fica com isto. Eu guardava para quando a Bia voltasse, mas você vai precisar mais."
+          ],
+          "do": [
+            [
+              "take",
+              "foto"
+            ],
+            [
+              "flag",
+              "foto_devolvida"
+            ],
+            [
+              "drop",
+              "shotgun",
+              "ammo",
+              "med"
+            ]
+          ],
+          "opts": [
+            {
+              "t": "A gente vai achar a Bia."
+            }
+          ]
+        },
+        "amigo": {
+          "t": "Se cruzar com a Bia por aí, fala que o pai está esperando."
+        }
+      }
+    }
+  },
+  "props": {
+    "prancheta_luz": {
+      "ler": {
+        "do": [
+          [
+            "read",
+            "manual"
+          ]
+        ]
+      }
+    },
+    "retrato": {
+      "ler": {
+        "do": [
+          [
+            "read",
+            "retrato"
+          ]
+        ]
+      }
+    },
+    "recado": {
+      "ler": {
+        "do": [
+          [
+            "read",
+            "recado"
+          ]
+        ]
+      }
+    },
+    "mesa_oficina": {
+      "gaveta_1": {
+        "do": [
+          [
+            "give",
+            "foto"
+          ]
+        ]
+      }
+    },
+    "quadro": {
+      "fusivel": {
+        "do": [
+          [
+            "flag",
+            "fusivel_ok"
+          ],
+          [
+            "effect",
+            "disjuntores"
+          ],
+          [
+            "toast",
+            "O quadro estala. Faltam os disjuntores."
+          ]
+        ]
+      }
+    },
+    "teclado": {
+      "usar": {
+        "when": "energia",
+        "do": [
+          [
+            "puzzle",
+            "codigo"
+          ]
+        ],
+        "else": [
+          [
+            "toast",
+            "O teclado está apagado: sem energia."
+          ]
+        ]
+      }
+    },
+    "armario_farmacia": {
+      "portas": {
+        "do": [
+          [
+            "give",
+            "antibiotico"
+          ]
+        ]
+      }
+    }
+  },
+  "puzzles": {
+    "disjuntores": {
+      "type": "sequencia",
+      "n": "Disjuntores",
+      "props": [
+        "disj_vermelho",
+        "disj_amarelo",
+        "disj_azul"
+      ],
+      "order": [
+        "disj_azul",
+        "disj_amarelo",
+        "disj_vermelho"
+      ],
+      "do": [
+        [
+          "flag",
+          "energia"
+        ],
+        [
+          "effect",
+          "disjuntores"
+        ],
+        [
+          "open",
+          "teclado"
+        ],
+        [
+          "toast",
+          "A luz voltou!"
+        ],
+        [
+          "noise",
+          "rua",
+          40
+        ],
+        [
+          "spawn",
+          "rua",
+          "infected",
+          5
+        ],
+        [
+          "say",
+          "lucia",
+          "O gerador chamou atenção. Eles estão vindo!"
+        ]
+      ],
+      "fail": [
+        [
+          "toast",
+          "Os disjuntores desarmam. A ordem está errada."
+        ]
+      ]
+    },
+    "codigo": {
+      "type": "codigo",
+      "n": "Porta da farmácia",
+      "code": "7891",
+      "hint": "4 números",
+      "do": [
+        [
+          "flag",
+          "farmacia"
+        ],
+        [
+          "open",
+          "porta_farmacia"
+        ],
+        [
+          "toast",
+          "A porta da farmácia destravou"
+        ]
+      ],
+      "fail": [
+        [
+          "toast",
+          "Código errado"
+        ]
+      ]
+    }
+  },
+  "triggers": [
+    {
+      "in": "recepcao",
+      "do": [
+        [
+          "checkpoint",
+          "recepcao"
+        ]
+      ]
+    },
+    {
+      "in": "frente_oficina",
+      "when": "quest:remedio",
+      "do": [
+        [
+          "say",
+          "tiao",
+          "Cuidado aí, tem uns três rondando a oficina!"
+        ]
+      ]
+    }
+  ]
+}

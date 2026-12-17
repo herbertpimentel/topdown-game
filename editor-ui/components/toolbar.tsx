@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Blocks, Box, Boxes, Building2, ChevronDown, ChevronRight, CircleHelp, DoorOpen, Expand, Eye, FilePlus2, FolderOpen, Gamepad2, Globe, Grid3x3, Magnet, Map as MapIcon, MousePointer2, Move, PanelTop, Play, Redo2, RotateCw, Save, ArrowDownToLine, Undo2, AppWindow } from 'lucide-react';
 import { key, store, useEditor } from '../editor';
 import { STEPS } from '../shortcuts';
+import { withProject } from '/js/core/project.js';
 
 type IconType = React.ComponentType<{ size?: number }>;
 // botão de ícone com nome e atalho no aviso
@@ -24,7 +25,7 @@ export function TopBar() {
   const doc = useEditor(s => s.doc), saved = useEditor(s => s.saved), file = useEditor(s => s.fileId), scope = useEditor(s => s.scope), busy = useEditor(s => s.busy), dirty = doc !== saved, b = doc.buildings.find((q: any) => q.id === scope);
   useEffect(() => { document.title = `${dirty ? '• ' : ''}${doc.level.name || doc.level.id || 'Mapa'} – Editor de níveis`; }, [dirty, doc.level.name, doc.level.id]);
   return <header className="topbar">
-    <a href="/" className="tool" aria-label="Voltar ao início" data-tip="Voltar ao início"><ArrowLeft size={17}/></a>
+    <a href={withProject('/') + '#levels'} className="tool" aria-label="Voltar ao projeto" data-tip="Voltar ao projeto"><ArrowLeft size={17}/></a>
     <div className="doc-name"><strong>{doc.level.name || doc.level.id}</strong><span>{file ? `${file}.json` : 'ainda não salvo'}{dirty && file ? ' · alterado' : ''}</span></div>
     {/* o que está sendo editado: o mundo ou o interior de uma edificação, com as mesmas ferramentas */}
     <nav className="scope" aria-label="Escopo de edição">

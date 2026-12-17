@@ -1,0 +1,18 @@
+{
+  "id": "jogador_4",
+  "name": "Jogador 4",
+  "playable": true,
+  "look": {
+    "skin": 4,
+    "hair": "buzz",
+    "hairC": 7,
+    "hat": "cap",
+    "hatC": "#2f8a4f",
+    "top": "tank",
+    "topC": "#e0b84a",
+    "pants": "shorts",
+    "pantsC": "#4a4a52",
+    "shoeC": "#c84a3a",
+    "mouth": "open"
+  }
+}

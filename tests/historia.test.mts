@@ -1,11 +1,11 @@
 // História: o motor (condições, efeitos, diálogo, trancas, enigmas) e o piloto jogado do começo ao fim, sem rede.
-import { makeGame, check, done } from './helpers.mjs';
-import { CHAPTERS } from '../server/story/chapters/index.js';
+import { makeGame, check, done, content } from './helpers.mjs';
 import { validate } from '../server/story/validate.js';
 import { StoryState } from '../server/story/State.js';
 import { initPacket } from '../server/net/Protocol.js';
 import { Nav } from '../server/ai/Nav.js';
 
+const CHAPTERS = content.chapters;
 for (const C of Object.values(CHAPTERS)) { const bad = validate(C, C.level(1)); check(`capítulo ${C.id}: todos os nomes existem`, !bad.length, bad.join('; ')); }
 { // o validador pega erro de digitação
   const C = CHAPTERS.piloto, bad = validate({ ...C, start: [['quest', 'remedioo'], ['abracadabra']], props: { ...C.props, porta_fantasma: { '*': { do: [['give', 'nada']] } } } }, C.level(1));

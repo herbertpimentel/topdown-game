@@ -33,6 +33,7 @@ export function initPacket(game, p) {
   const W = game.world, L = W.level, col = c => c.pid ? (game.players.get(c.pid)?.col ?? 0) : 0;
   return {
     ver: BUILD, you: p.id, char: p.char.id, exit: L.exit, carpets: L.carpets, env: game.env, level: W.name, zones: L.zones || ZONES.map(z => z.n), zoneZ: L.zoneZ || ZONES, bounds: L.bounds || null, flats: L.flats || [], decos: L.decos || [], lamps: L.lamps || [], rooms: L.rooms || [], floor: L.floor || 'tiles', look: L.look || null,
+    heroes: game.content.heroes,   // aparência dos jogadores neste projeto (vazio: as do motor)
     mode: game.mode.id, story: game.mode.packet(p),   // narrativa: só existe no modo história
     obs: W.obs.map(propRow), held: W.obs.filter(o => o.held).map(moveRow),
     pickups: [...W.pickups.values()].map(k => [k.id, k.kind, k.x, k.z, k.y || 0]),

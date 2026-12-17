@@ -1,0 +1,18 @@
+{
+  "id": "dona_lucia",
+  "name": "Dona Lúcia",
+  "playable": false,
+  "voice": "mulher",
+  "look": {
+    "skin": 3,
+    "hair": "bun",
+    "hairC": 4,
+    "hat": "none",
+    "top": "tee",
+    "topC": "#e9f1f2",
+    "pants": "jeans",
+    "pantsC": "#4f8f95",
+    "shoeC": "#f0f0f0",
+    "mouth": "flat"
+  }
+}

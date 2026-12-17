@@ -1,0 +1,19 @@
+{
+  "id": "tiao",
+  "name": "Tião",
+  "playable": false,
+  "voice": "soldado",
+  "look": {
+    "skin": 4,
+    "hair": "buzz",
+    "hairC": 4,
+    "hat": "cap",
+    "hatC": "#c84a3a",
+    "top": "tank",
+    "topC": "#d8d0c0",
+    "pants": "cargo",
+    "pantsC": "#3a4a6a",
+    "shoeC": "#2a2622",
+    "mouth": "teeth"
+  }
+}

@@ -1,23 +1,27 @@
 // Editor dos modelos (só em desenvolvimento): vê cada FBX, ajusta o JSON (tamanho, pontos, peças que abrem, cores), troca o
-// FBX e monta o boneco. Tudo é gravado em assets-src/ pelo servidor local (server/models.js).
+// FBX e monta o boneco. Quem grava é o servidor local (server/models.js): com ?project=<id>, no projeto (mudar um modelo do motor
+// cria uma cópia do projeto); sem projeto, na biblioteca do motor (assets-src/), que vale para todos.
 import * as THREE from 'three';
 import { makeStage } from './stage.js';
 import { characterTab } from './character.js';
 import { getManifest, loadAssets, register, readModel, names, asset, spawn, pickTint, partList, nodeOf } from '../assets/library.js';
 import { FX_NAMES } from '../assets/fxPresets.js';
+import { PROJECT, projectApi, withProject } from '../core/project.js';
 
 const $ = id => document.getElementById(id), copy = o => JSON.parse(JSON.stringify(o)), r3 = v => Math.round(v * 1000) / 1000;
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k.filter(x => x != null)); return e; };
 let msgT; const say = (t, err) => { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; clearTimeout(msgT); if (!err) msgT = setTimeout(() => $('msg').textContent = '', 4000); };
 const st = makeStage($('view')), saved = new Map(), draft = new Map(), dirty = new Set(); let cur = null, sel = null, opened = {}, obj = null, tab = 'obj', dev = true;
-const isDirty = n => dirty.has(n);
+const isDirty = n => dirty.has(n), origin = new Map();   // modelos do projeto: 'own' (novo) ou 'override' (troca um do motor)
+const HOME = PROJECT ? `projects/${PROJECT}/assets/` : 'assets-src/', mine = n => { if (PROJECT && !origin.has(n)) origin.set(n, 'override'); };
+let onlyMine = false; const MARK = { own: 'do projeto', override: 'trocado' };
 
 /* ---------- lista ---------- */
 const LABEL = { estrutura: 'Estrutura', predios: 'Prédios', objetos: 'Objetos', moveis: 'Móveis', rua: 'Rua', veiculos: 'Veículos', armas: 'Armas', itens: 'Itens', personagem: 'Personagem' };
 function drawList() {
-  const q = $('q').value.trim().toLowerCase(), G = new Map(); for (const n of names()) { if (q && !n.includes(q)) continue; const p = n.split('/'), g = p[0]; if (!G.has(g)) G.set(g, []); G.get(g).push([n, p.slice(1).join(' / ')]); }
-  $('list').replaceChildren(...[...G].flatMap(([g, L]) => [el('h3', { textContent: LABEL[g] || g }), ...L.map(([n, t]) => el('button', { className: n === cur ? 'on' : '', onclick: () => open(n) }, t, el('span', { className: 'mk', textContent: isDirty(n) ? 'não salvo' : '' })))]));
-  if (!G.size) $('list').append(el('p', { className: 'hint', style: 'margin:10px', textContent: 'Nenhum modelo com esse nome.' }));
+  const q = $('q').value.trim().toLowerCase(), G = new Map(); for (const n of names()) { if (q && !n.includes(q) || onlyMine && !origin.has(n)) continue; const p = n.split('/'), g = p[0]; if (!G.has(g)) G.set(g, []); G.get(g).push([n, p.slice(1).join(' / ')]); }
+  $('list').replaceChildren(...[...G].flatMap(([g, L]) => [el('h3', { textContent: LABEL[g] || g }), ...L.map(([n, t]) => el('button', { className: n === cur ? 'on' : '', onclick: () => open(n) }, t, el('span', { className: 'mk', textContent: isDirty(n) ? 'não salvo' : MARK[origin.get(n)] || '' })))]));
+  if (!G.size) $('list').append(el('p', { className: 'hint', style: 'margin:10px', textContent: onlyMine && !q ? 'Este projeto ainda usa só os modelos do motor. Edite um deles ou crie um objeto novo.' : 'Nenhum modelo com esse nome.' }));
 }
 /* ---------- mudança no JSON ---------- */
 const J = () => draft.get(cur);
@@ -26,8 +30,8 @@ function changed(full = true) {
   build(); status(); drawList(); if (full) panel(); else syncText();
 }
 function status() { const n = dirty.size; $('save').disabled = !n || !dev; $('save').textContent = n > 1 ? `Salvar (${n})` : 'Salvar'; $('undo').disabled = !isDirty(cur); $('state').textContent = !dev ? 'Só leitura: abra com npm run dev' : n ? 'Há mudanças não salvas' : ''; }
-async function send(kind, name, body, type) { const r = await fetch(`/dev/models/${kind}?name=${encodeURIComponent(name)}`, { method: 'PUT', headers: { 'Content-Type': type, 'X-Editor': '1' }, body }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'erro ' + r.status); }
-async function save() { try { for (const n of [...dirty]) { const t = JSON.stringify(draft.get(n)); await send('json', n, t, 'application/json'); saved.set(n, t); dirty.delete(n); } say('Salvo em assets-src/'); } catch (e) { say('Não salvou: ' + e.message, true); } status(); drawList(); }
+async function send(kind, name, body, type) { const r = await fetch(withProject(`/dev/models/${kind}?name=${encodeURIComponent(name)}`), { method: 'PUT', headers: { 'Content-Type': type, 'X-Editor': '1' }, body }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'erro ' + r.status); }
+async function save() { try { for (const n of [...dirty]) { const t = JSON.stringify(draft.get(n)); await send('json', n, t, 'application/json'); saved.set(n, t); dirty.delete(n); mine(n); } say('Salvo em ' + HOME); if (tab === 'obj') panel(); } catch (e) { say('Não salvou: ' + e.message, true); } status(); drawList(); }
 
 /* ---------- cena ---------- */
 function build() {
@@ -61,7 +65,7 @@ const set = (o, k, v, def) => { if (v === def || v === undefined || (Array.isArr
 function panel() {
   const j = J(), a = asset(cur), nodes = a.raw.nodes.map(n => n.name), P = $('right'), S = [];
   const tris = a.raw.nodes.reduce((s, n) => s + n.prims.reduce((q, p) => q + p.geo.attributes.position.count / 3, 0), 0), box = new THREE.Box3().setFromObject(obj), dim = box.isEmpty() ? [0, 0, 0] : box.getSize(new THREE.Vector3()).toArray();
-  S.push(el('section', {}, el('h2', { textContent: cur }), el('p', { className: 'hint', textContent: `${Math.round(tris)} triângulos · ${dim.map(v => v.toFixed(2)).join(' x ')} m` })));
+  S.push(el('section', {}, el('h2', { textContent: cur }), el('p', { className: 'hint', textContent: `${Math.round(tris)} triângulos · ${dim.map(v => v.toFixed(2)).join(' x ')} m` }), originBox()));
   const k = j.scale ?? 1; S.push(el('section', {}, el('h2', { textContent: 'Ajuste do modelo' }), row('Escala', num(Array.isArray(k) ? k[0] : k, v => v > 0 && set(j, 'scale', v, 1), .01)), row('Posição', v3(j.offset || [0, 0, 0], v => set(j, 'offset', v, [0, 0, 0]))), row('Giro (graus)', v3(j.rotation || [0, 0, 0], v => set(j, 'rotation', v, [0, 0, 0]), 15)),
     j.size ? row('Caixa (m)', v3(j.size, v => v.every(x => x > 0) && set(j, 'size', v))) : null, j.size ? el('p', { className: 'hint', textContent: 'A caixa verde é o tamanho para o qual o modelo foi feito (largura, altura, profundidade). A colisão real fica em shared/prefabs.js.' }) : null));
   /* pontos */
@@ -96,10 +100,17 @@ async function importFbx(file, name = cur) {
   if (!file) return; if (!/\.fbx$/i.test(file.name)) return say('Escolha um arquivo .fbx', true);
   try {
     const buf = await file.arrayBuffer(), raw = await readModel(buf, 'fbx'); if (!raw.nodes.some(n => n.prims.length)) throw new Error('o FBX não tem nenhuma malha');
-    const had = asset(name), miss = had ? Object.keys(had.json.parts || {}).flatMap(id => partList(had.json, id).map(p => p.node)).filter(n => !raw.nodes.some(q => q.name === n)) : [];
-    await send('fbx', name, buf, 'application/octet-stream'); adoptRaw(name, raw); open(name);
+    const had = asset(name); if (!had && PROJECT) origin.set(name, 'own'); const miss = had ? Object.keys(had.json.parts || {}).flatMap(id => partList(had.json, id).map(p => p.node)).filter(n => !raw.nodes.some(q => q.name === n)) : [];
+    await send('fbx', name, buf, 'application/octet-stream'); mine(name); adoptRaw(name, raw); open(name); if (!had) await firstSize();
     miss.length ? say(`Trocado, mas faltam no FBX os objetos: ${miss.join(', ')}. Essas peças não vão se mexer.`, true) : say('Modelo trocado. O anterior ficou como .fbx.bak');
   } catch (e) { say('Não importou: ' + e.message, true); }
+}
+// objeto novo: a caixa (size) começa com as medidas do modelo, para ele entrar no mapa no tamanho certo
+async function firstSize() { if (cur.startsWith('personagem/')) return; const d = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()).toArray().map(v => Math.max(.01, r3(v))); J().size = d; changed(); await save(); }
+function originBox() {
+  if (!PROJECT) return null; const o = origin.get(cur); if (!o) return el('p', { className: 'hint', textContent: 'Modelo do motor. Ao salvar uma mudança, este projeto ganha uma cópia própria; os outros jogos não mudam.' });
+  const own = o === 'own', b = el('button', { textContent: own ? 'Excluir do projeto' : 'Voltar ao modelo do motor', onclick: async () => { if (!confirm(own ? `Excluir ${cur} deste projeto? Os levels que usam o objeto mostram uma caixa roxa no lugar.` : `Descartar a versão deste projeto de ${cur} e voltar ao modelo do motor?`)) return; try { const r = await fetch(withProject('/dev/models?name=' + encodeURIComponent(cur)), { method: 'DELETE', headers: { 'X-Editor': '1' } }); if (!r.ok) throw new Error((await r.json()).error); dirty.delete(cur); if (own) history.replaceState(null, '', '#'); location.reload(); } catch (e) { say('Não deu certo: ' + e.message, true); } } }); b.disabled = !dev;
+  return el('div', { className: 'own' }, el('p', { className: 'hint', textContent: own ? 'Modelo só deste projeto.' : 'Versão deste projeto, no lugar da do motor.' }), b);
 }
 function adoptRaw(name, raw) { const json = draft.get(name) || {}; register(name, raw, json); if (!draft.has(name)) { draft.set(name, json); saved.set(name, JSON.stringify(json)); } }
 let forName = null; $('imp').onclick = () => { forName = cur; $('file').click(); }; $('file').onchange = () => { importFbx($('file').files[0], forName); $('file').value = ''; };
@@ -115,6 +126,7 @@ function setTab(t) { tab = t; $('tObj').classList.toggle('on', t === 'obj'); $('
 $('tObj').onclick = () => { if (cur) { setTab('obj'); open(cur); } }; $('tChar').onclick = () => setTab('char');
 
 try {
-  const M = await getManifest(); dev = !!M.dev; const bad = await loadAssets((n, t) => $('state').textContent = `Carregando ${n}/${t}`); if (bad.length) say('Não carregaram: ' + bad.join(', '), true);
+  const M = await getManifest(); dev = !!M.dev; for (const [n, a] of Object.entries(M.assets)) if (a.own) origin.set(n, a.override ? 'override' : 'own');
+  if (PROJECT) { $('back').href = withProject('/') + '#assets'; $('where').textContent = (await (await fetch(projectApi())).json()).project?.name || PROJECT; $('scope').hidden = false; for (const b of $('scope').children) b.onclick = () => { onlyMine = b.dataset.v === 'mine'; for (const x of $('scope').children) x.classList.toggle('on', x === b); drawList(); }; } const bad = await loadAssets((n, t) => $('state').textContent = `Carregando ${n}/${t}`); if (bad.length) say('Não carregaram: ' + bad.join(', '), true);
   const h = decodeURIComponent(location.hash.slice(1)); drawList(); if (h === 'personagem') { adopt(cur = names()[0]); setTab('char'); status(); } else open(asset(h) ? h : 'veiculos/car_sedan');
 } catch (e) { say('Não abriu: ' + e.message, true); }

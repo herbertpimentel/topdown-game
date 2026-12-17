@@ -1,7 +1,6 @@
 // Esconder-se no escuro e no mato, lanterna que entrega a posição e pedra que atrai pelo barulho.
-import { makeGame, buildObs0, check, done } from './helpers.mjs';
+import { makeGame, buildObs0, check, done, makeWorld } from './helpers.mjs';
 import { skyLight, lightAt, inGrass, exposure, LAMP, ROCK } from '../shared/stealth.js';
-import { World } from '../server/World.js';
 
 const { g, p, step } = makeGame('galpao'), c = p.char, W = g.world, A = g.ai;
 W.level.rooms = [];
@@ -40,5 +39,5 @@ clear(); p.rocks = 0; g.action(p, { k: 'rk', x: 3, z: 0 }); check('sem pedra nã
 clear(); const win = buildObs0({ id: 9003, t: 'window', x: 0, z: 4, w: 2, d: .15, h: 2.6, y0: 0, vs: 1 }); W.obs.push(win); step({ a: 0 }); g.action(p, { k: 'sw', id: 'rock' }); g.action(p, { k: 'rk', x: 0, z: 6 }); step({}, 60); check('quebra vidraça', win.dead);
 
 /* ---------- fases ---------- */
-for (const s of [1, 7, 42]) { const V = new World('cidade', s); while (!V.complete) V.extend(); const G = V.level.decos.filter(d => d.k === 'tall_grass'), hit = G.filter(d => V.obs.some(o => Math.abs(o.x - d.x) < (o.w + d.w) / 2 - .05 && Math.abs(o.z - d.z) < (o.d + d.d) / 2 - .05)); check(`semente ${s}: tem mato alto, fora dos objetos`, G.length > 6 && !hit.length, `${G.length} moitas ${hit.map(h => h.x.toFixed(0) + ',' + h.z.toFixed(0))}`); }
+for (const s of [1, 7, 42]) { const V = makeWorld('cidade', s); while (!V.complete) V.extend(); const G = V.level.decos.filter(d => d.k === 'tall_grass'), hit = G.filter(d => V.obs.some(o => Math.abs(o.x - d.x) < (o.w + d.w) / 2 - .05 && Math.abs(o.z - d.z) < (o.d + d.d) / 2 - .05)); check(`semente ${s}: tem mato alto, fora dos objetos`, G.length > 6 && !hit.length, `${G.length} moitas ${hit.map(h => h.x.toFixed(0) + ',' + h.z.toFixed(0))}`); }
 done();
