@@ -53,7 +53,7 @@ export function withHeading(kind, o = {}, deg) {
 }
 // inclinação em X e Z, em graus no espaço do objeto (shared/tilt.js); de pé, a opção nem é gravada
 export const tiltOf = (o = {}) => isTilted(o.tilt) ? o.tilt : [0, 0];
-export function withTilt(o = {}, t) { const out = { ...o }, n = t.map(v => { const a = mod(round(v) + 180, 360) - 180; return a === -180 ? 180 : a || 0; }); if (isTilted(n)) out.tilt = n; else delete out.tilt; return out; }
+export function withTilt(o = {}, t) { const out = { ...o }, n = t.map(v => { const a = round(mod(v + 180, 360) - 180); return a === -180 ? 180 : a || 0; }); if (isTilted(n)) out.tilt = n; else delete out.tilt; return out; }
 // meias medidas em pé e altura da base do prop em relação à posição dele; null se não é um prop
 export function uprightOf(kind, o = {}) { const p = PREFABS[kind]; if (!p || p.ent || p.parts) return null; const z = sizeOf(kind, o), [y0, h] = spanOf(kind, o); return { half: [z.w / 2, (h - y0) / 2, z.d / 2], y0 }; }
 

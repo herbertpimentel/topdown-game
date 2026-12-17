@@ -146,7 +146,7 @@ function swimPose(A, c, dt, gy) {
 /* ---------- escada vertical ---------- */
 // mãos e pés param em degraus de verdade (um sim, um não) e trocam em diagonal; a fase é a altura do corpo, então parado fica parado
 const STEP2 = LADDER.rung * 2;
-export function nearLadder(c) { let best = null, bd = 1.2; for (const o of S.obsList) if (o.t === 'ladder') { const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < bd && c.y < o.h + .3 && c.y > (o.y0 || 0) - 2) { bd = d; best = o; } } return best; }
+export function nearLadder(c) { let best = null, bd = 1.5; for (const o of S.obsList) if (o.t === 'ladder') { const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < bd && c.y < o.h + .3 && c.y > (o.y0 || 0) - 2) { bd = d; best = o; } } return best; }
 // top: altura do alto em relação aos pés; in: 0..1, vindo de cima (as mãos pegam primeiro)
 function ladderPose(A, c, dt, gy, into = 1) {
   const o = c.ladO = nearLadder(c) || c.ladO, base = o ? o.y0 || 0 : 0, F = o && ladderFrame(o), z = F ? clamp(Math.hypot(F.x - o.x, F.z - o.z), .3, .45) - .05 : .33, h = gy - base, top = (o ? o.h : 99) - gy, ph = h / STEP2, vy = dt > 0 ? (gy - (c.ladY ?? gy)) / dt : 0; c.ladY = gy; const v = c.ladV = damp(c.ladV || 0, clamp(vy, -5, 3), 10, dt), slide = smooth((-v - 2.6) / 1.2);

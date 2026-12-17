@@ -118,8 +118,8 @@ export function stepZip(p, mx, mz, dt, obs) {
 export const zipFace = (p, obs) => { const o = obs.find(k => k.id === p.zip.id); if (!o) return null; const E = cableEnds(o), f = p.zip.f || 1; return Math.atan2(E.dx * f, E.dz * f); };
 
 /* ---------- escada vertical ---------- */
-// off: do meio da escada ao corpo; up, down: m/s; fast: correndo, sobe mais depressa; slide: correndo para baixo, escorrega; top: de quanto abaixo do alto se passa a perna
-export const LADDER = { off: .38, up: 1.7, down: 2, fast: 1.5, slide: 4.2, top: 1, rung: .3, reach: .65, mount: .7 };
+// off: do meio da escada ao corpo; up, down: m/s; fast: correndo, sobe mais depressa; slide: correndo para baixo, escorrega; top: de quanto abaixo do alto se passa a perna; reach: quanto para o lado do eixo ainda agarra
+export const LADDER = { off: .38, up: 1.7, down: 2, fast: 1.5, slide: 4.2, top: 1, rung: .3, reach: .95, mount: .7 };
 // onde o corpo fica (x, z), para onde olha (f) e de que lado se sobe (fx, fz)
 export function ladderFrame(o) { const s = o.dir < 0 ? -1 : 1, fx = o.ax === 'x' ? s : 0, fz = o.ax === 'x' ? 0 : s; return { fx, fz, x: o.x + fx * LADDER.off, z: o.z + fz * LADDER.off, f: Math.atan2(-fx, -fz), y0: o.y0 || 0 }; }
 // piso no alto, atrás da escada: { x, y, z }, ou null se não há onde pisar (vazio, guarda-corpo)

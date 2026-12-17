@@ -2,7 +2,7 @@
 import { store } from './editor';
 
 export const SHORTCUTS: [string, [string, string][]][] = [
-  ['Ferramentas', [['Q', 'Selecionar'], ['V', 'Mover'], ['E', 'Girar'], ['R', 'Tamanho'], ['B', 'Desenhar edificação'], ['P', 'Parede (interior)'], ['O', 'Porta (interior)'], ['J', 'Janela (interior)'], ['Esc', 'Voltar um passo']]],
+  ['Ferramentas', [['Q', 'Selecionar'], ['V', 'Mover'], ['E', 'Girar (X, Y e Z)'], ['R', 'Tamanho'], ['B', 'Desenhar edificação'], ['P', 'Parede (interior)'], ['O', 'Porta (interior)'], ['J', 'Janela (interior)'], ['Esc', 'Voltar um passo']]],
   ['Encaixe', [['G', 'Grade'], ['M', 'Ímã'], ['N', 'Apoiar em superfícies'], ['[  ]', 'Passo da grade'], ['Ctrl ao arrastar', 'Posição livre']]],
   ['Edição', [['Ctrl Z', 'Desfazer'], ['Ctrl Shift Z', 'Refazer'], ['Ctrl C / X / V', 'Copiar, recortar, colar'], ['Ctrl D', 'Duplicar'], ['Shift ao arrastar', 'Duplicar a seleção'], ['T', 'Girar 90°'], ['Setas', 'Mover um passo'], ['Ctrl A', 'Selecionar tudo'], ['Del', 'Excluir']]],
   ['Câmera', [['W A S D', 'Voar pelo mapa'], ['Shift', 'Voar mais rápido'], ['Botão direito', 'Olhar em volta'], ['Direito + Q / E', 'Descer, subir'], ['Alt + arrastar', 'Girar o mundo'], ['Botão do meio', 'Deslizar'], ['Arrastar até a borda', 'A vista acompanha'], ['Roda', 'Aproximar'], ['F', 'Enquadrar seleção'], [',  .', 'Girar o mundo 45°'], ['1 / 2 / 3', 'Livre, vista de pássaro, jogo'], ['H', 'Telhados']]],

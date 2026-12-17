@@ -12,6 +12,14 @@ O arquivo contém `place`, compatível com o jogo, e `editor`, com os dados das 
 
 Esta versão usa edificações retangulares, paredes em ângulos retos e rotações de 90 graus, conforme os prefabs atuais. Ela não implementa contornos poligonais, edição posterior do tamanho de um interior construído, pintura por cômodo, visualização 3D no editor ou edição individual dos prefabs importados. O piso do prefab atual é desenhado no chão, independentemente da elevação configurada para a edificação.
 
+### Girar objetos
+
+Com a ferramenta Girar (E), um objeto mostra três anéis: X (vermelho), Y (verde) e Z (azul). Os mesmos valores estão no inspetor, em **Giro**, com botões de +90° por eixo. No JSON, Y é `rot` (quartos de volta) mais `angle` (graus), e os outros dois são `tilt: [x, z]`, em graus, no espaço do próprio objeto.
+
+O objeto inclinado gira em volta do centro e se apoia: o ponto mais baixo fica na altura `y`. Na partida, a colisão é a menor caixa em pé que o envolve, então uma tábua a 45° bloqueia como um bloco e não serve de rampa. Veículo tombado não se dirige.
+
+Não inclinam: edificações, portas, escadas, água, cabos, objetos compostos (loja, ônibus), personagens e pisos. Esses continuam com o giro vertical que já tinham. Com vários selecionados, X e Z inclinam cada um no próprio lugar.
+
 A partida ? compartilhada: se houver jogadores conectados, quem entrar participa do level em andamento. Altera??es salvas em uma fase em uso passam a valer quando uma nova partida daquela fase for iniciada.
 
 ## Vida que volta sozinha
