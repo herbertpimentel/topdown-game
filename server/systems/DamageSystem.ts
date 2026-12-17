@@ -170,6 +170,7 @@ export class DamageSystem {
   // v: velocidade de quem o derrubou (carro); o que tomba (falls) cai mais depressa
   destroyProp(o, dx = 0, dz = 0, v = 0) {
     const W = this.W, T = propType(o); if (o.dead) return; o.dead = true; W.removeProp(o); if (o.drv) this.game.vehicles.release(o);
+    for (const child of [...W.obs]) if (child.parentId === o.id) this.destroyProp(child, dx, dz, v);
     if (o.held > 0) { const c = W.chars.find(q => q.carry === o); if (c) c.carry = null; } else if (!o.held) this.game.carry.topple(o);
     if (T.falls === 'post' && !o.tilt) [dx, dz] = this.fall(o, dx, dz);
     W.emit('d', o.id, r2(dx), r2(dz), r2(v)); this.game.awareness.noise(o.x, o.z, 14, null, 'impacto');

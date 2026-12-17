@@ -17,7 +17,7 @@ import { KIND } from '../entities/Character.js';
 export { propRow };
 const r3 = v => Math.round(v * 1000) / 1000;
 // prop que mudou de lugar ou de mãos: [id, x, z, base, quem carrega (-1 no ar), quartos de volta]
-const moveRow = o => [o.id, r3(o.x), r3(o.z), r3(o.y0 || 0), o.held || 0, o.turn || 0];
+const moveRow = o => [o.id, r3(o.x), r3(o.z), r3(o.y0 || 0), o.held || 0, o.turn || 0, ...(o.parentId ? [r3(o.attachmentYaw || 0)] : [])];
 
 const charFlags = (c, p) => (c.dead ? 1 : 0) | (c.jump > 0 ? 2 : 0) | (c.ai.idle ? 4 : 0) | (c.rl > 0 || p && p.inventory.reloadT > 0 ? 8 : 0) | (covered(c) ? 16 : 0) | (c.crouch ? 32 : 0) | (c.vault ? 64 : 0) | (c.slide > 0 ? 128 : 0) | (c.sprint ? 256 : 0) | (c.down ? 512 : 0) | (c.leg > .2 ? 1024 : 0) | (c.legSide > 0 ? 2048 : 0) | (c.stag > 0 ? 4096 : 0) | (c.helmet === 0 ? 8192 : 0) | (c.car ? 16384 : 0) | (isPushing(c) ? 32768 : 0) | (c.zip ? 2097152 : 0) | (c.lad ? 8388608 : 0) | (p && p.heal > 0 ? 65536 : 0) | (c.swim ? 1048576 : 0) | (c.bal ? 4194304 : 0) | (c.carry ? 131072 : 0) | (c.prone ? 262144 : 0) | (c.lamp ? 524288 : 0) | (c.swim && inDeep(c) === 'afoga' ? 16777216 : 0) | (c.sunk ? 33554432 : 0);
 // subida em andamento, para os outros verem as mãos na beirada: [andamento 0..1, borda x e z, altura de saída e de chegada, jeito de subir (vaultKind)]

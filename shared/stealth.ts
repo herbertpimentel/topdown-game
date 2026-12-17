@@ -36,6 +36,7 @@ export function lightAt(W, x, y, z, env) {
   const rooms = W.level.rooms, room = roomAt(rooms, x, z, y); let v = skyLight(env[0], env[1]) * (room ? .5 : 1);
   const lit = (sx, sz, range, k) => { const d = Math.hypot(sx - x, sz - z); if (d < range && roomAt(rooms, sx, sz, y) === room) v = Math.max(v, k * (1 - (d / range) ** 2)); };
   for (const o of W.obs) if (o.t === 'lamp' && !o.dead) lit(o.x, o.z, 11, 1);
+  for (const o of W.obs) if (o.light && !o.dead) { if (o.light.type === 'directional') v = Math.max(v, Math.min(1, o.light.intensity * .4)); else lit(o.x, o.z, o.light.range, Math.min(1, o.light.intensity)); }
   for (const f of W.fires) lit(f.x, f.z, 4 + 4 * Math.min(1, f.s || .5), .9);
   return clamp(v, 0, 1);
 }

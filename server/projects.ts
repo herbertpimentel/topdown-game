@@ -55,7 +55,7 @@ export function toTrash(path, name) { mkdirSync(TRASH, { recursive: true }); ren
 const idsIn = (dir, kind) => existsSync(join(dir, kind)) ? readdirSync(join(dir, kind), { withFileTypes: true }).filter(e => e.isFile() && e.name.endsWith('.json') && validDoc(kind, e.name.slice(0, -5))).map(e => e.name.slice(0, -5)).sort() : [];
 
 /* ---------- projetos ---------- */
-export const readProject = id => { const P = readJson(join(projectDir(id), 'project.json')); if (!isObject(P)) throw fail(400, 'project.json inválido.'); return { name: id, description: '', start: null, ...P, builtin: (P.builtin || []).filter(b => Object.hasOwn(BUILTIN, b)), id }; };
+export const readProject = id => { const P = readJson(join(projectDir(id), 'project.json')); if (!isObject(P)) throw fail(400, 'project.json inválido.'); return { name: id, description: '', start: null, ...P, objectGroups: [...new Set([...(P.objectGroups || []), 'Luzes'])], builtin: (P.builtin || []).filter(b => Object.hasOwn(BUILTIN, b)), id }; };
 export const projectIds = () => existsSync(PROJECTS) ? readdirSync(PROJECTS, { withFileTypes: true }).filter(e => e.isDirectory() && validProject(e.name) && existsSync(join(PROJECTS, e.name, 'project.json'))).map(e => e.name).sort() : [];
 export function listProjects() {
   return projectIds().map(id => {
@@ -86,7 +86,8 @@ export function patchProject(id, patch) {
 export function deleteProject(id) { toTrash(projectDir(id), id); }
 
 /* ---------- levels, personagens, classes e histórias ---------- */
-export const readDoc = (project, kind, id) => readJson(docFile(project, kind, id));
+const ENGINE_OBJECTS = Object.fromEntries([['luz', 'Luz', 'point'], ['luz_direcional', 'Luz direcional', 'directional'], ['spot', 'Spot', 'spot']].map(([id, name, type]) => [id, { id, name, base: 'light', group: 'Luzes', engine: true, classes: [], components: {}, light: { type, color: '#ffe6b3', intensity: 1, range: 12, angle: 45 } }]));
+export const readDoc = (project, kind, id) => { const file = docFile(project, kind, id); return kind === 'objects' && !existsSync(file) && Object.hasOwn(ENGINE_OBJECTS, id) ? structuredClone(ENGINE_OBJECTS[id]) : readJson(file); };
 const revive = (key, value) => key === 'hp' && value === 'Infinity' ? Infinity : value;
 // cópia nova a cada partida: o jogo altera o que recebe
 export const makeLevel = (definition, seed, objects = {}) => buildLevel(JSON.parse(JSON.stringify(definition), revive), seed, null, objects);
@@ -97,7 +98,7 @@ export function validateLevel(definition, objects = {}) {
   for (const p of definition.place) if (!Array.isArray(p) || typeof p[0] !== 'string' || !Number.isFinite(p[1]) || !Number.isFinite(p[2]) || (p[3] !== undefined && !isObject(p[3]))) throw fail(400, 'Um prefab possui formato ou coordenadas inválidas.');
   try { makeLevel(definition, 1, objects); } catch (e) { throw fail(400, e.message); }
 }
-export const projectObjects = project => docs(project, projectDir(project), 'objects');
+export const projectObjects = project => ({ ...structuredClone(ENGINE_OBJECTS), ...docs(project, projectDir(project), 'objects') });
 function objectUsers(project, id, legacyOnly = false) {
   const dir = projectDir(project), contains = v => !legacyOnly && v === 'object:' + id || !!v && typeof v === 'object' && (v.object === id || Object.values(v).some(contains));
   return idsIn(dir, 'levels').filter(level => { try { return contains(readDoc(project, 'levels', level)); } catch { return false; } });
@@ -106,6 +107,7 @@ function validateObject(project, D) {
   const asset = typeof D.base === 'string' && /^asset:([a-z0-9_]+(?:\/[a-z0-9_]+){1,3})$/.exec(D.base);
   const p = PREFABS[D.base] || (asset ? { t: 'asset' } : null);
   if (!p || p.ent && p.ent !== 'deco') throw fail(400, 'Escolha um modelo de objeto do motor.');
+  if (D.light !== undefined && (p.t !== 'light' || !isObject(D.light) || !['point', 'directional', 'spot'].includes(D.light.type) || typeof D.light.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(D.light.color) || !Number.isFinite(D.light.intensity) || D.light.intensity < 0 || D.light.intensity > 10 || !Number.isFinite(D.light.range) || D.light.range < .1 || D.light.range > 100 || !Number.isFinite(D.light.angle) || D.light.angle < 5 || D.light.angle > 90)) throw fail(400, 'Configuração de luz inválida.');
   if (D.visualModel !== undefined && (typeof D.visualModel !== 'string' || !/^[a-z0-9_]+(?:\/[a-z0-9_]+){1,3}$/.test(D.visualModel) || p.ent || p.parts)) throw fail(400, 'Asset visual inválido para este objeto.');
   if (D.children !== undefined) {
     if (!Array.isArray(D.children) || D.children.length > 100) throw fail(400, 'Hierarquia de objetos inválida.');
@@ -116,7 +118,7 @@ function validateObject(project, D) {
       for (const c of obj.children || []) {
         if (!isObject(c) || (!!c.light === !!c.object) || c.object !== undefined && typeof c.object !== 'string' || ['x', 'y', 'z'].some(k => c[k] !== undefined && (typeof c[k] !== 'number' || !Number.isFinite(c[k]) || Math.abs(c[k]) > 1000)) || c.rot !== undefined && (!Number.isInteger(c.rot) || c.rot < 0 || c.rot > 3)) throw fail(400, 'Posição ou rotação de objeto filho inválida.');
         if (c.light) { const l = c.light; if (!isObject(l) || typeof l.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(l.color) || !Number.isFinite(l.intensity) || l.intensity < 0 || l.intensity > 10 || !Number.isFinite(l.range) || l.range < .1 || l.range > 100) throw fail(400, 'Configuração de luz inválida.'); }
-        else walk(c.object, [...path, id]);
+        else { if (c.lightOverride && (!all[c.object]?.light || !isObject(c.lightOverride) || !['point', 'directional', 'spot'].includes(c.lightOverride.type) || typeof c.lightOverride.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(c.lightOverride.color) || !Number.isFinite(c.lightOverride.intensity) || c.lightOverride.intensity < 0 || c.lightOverride.intensity > 10 || !Number.isFinite(c.lightOverride.range) || c.lightOverride.range < .1 || c.lightOverride.range > 100 || !Number.isFinite(c.lightOverride.angle) || c.lightOverride.angle < 5 || c.lightOverride.angle > 90)) throw fail(400, 'Configuração de luz filha inválida.'); walk(c.object, [...path, id]); }
       }
     }; walk(D.id, []);
     // Uma definição usada em um level não pode tornar uma instância existente inválida.

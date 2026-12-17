@@ -13,8 +13,15 @@ function buildObs(a, showInvisible = false) {
   const o = { id, x, z, w, d, h, t, y0, ax, dir, open: !!open, hinge, m, rot, on, use, model, lock, label, tint, fixed: !!fixed, held: 0, meshes: L }; if (turn & 1) { o.w = d; o.d = w; }
   if (a[26]) o.objectType = a[26];
   if (a[28]) o.visualModel = a[28];
+  if (a[29]) o.attachmentRoot = a[29]; if (a[30]) o.parentId = a[30]; if (a[31]) o.light = a[31];
   if (tilt) { o.w = w; o.d = d; o.h = y0 + tilt[3]; }   // montado em pé; inclina no fim
-  if (t === 'gadget' && !o.visualModel) buildGadget(o, L);   // peça da narrativa (public/js/story/gadgets.js)
+  if (t === 'light' && o.light) {
+    const spec = o.light, g = new THREE.Group(), light = spec.type === 'directional' ? new THREE.DirectionalLight(spec.color, spec.intensity) : spec.type === 'spot' ? new THREE.SpotLight(spec.color, spec.intensity, spec.range, (spec.angle || 45) * Math.PI / 180, .3) : new THREE.PointLight(spec.color, spec.intensity, spec.range, 1.3);
+    g.position.set(o.x, o.y0, o.z); g.rotation.y = -(o.rot || 0) * Math.PI / 2; g.add(light);
+    if (light.target) { light.target.position.set(0, -1, -.35); g.add(light.target); }
+    if (showInvisible) { const marker = new THREE.Mesh(new THREE.SphereGeometry(.15, 12, 8), new THREE.MeshBasicMaterial({ color: spec.color, wireframe: true })); g.add(marker); }
+    S.world.add(g); L.push(g);
+  } else if (t === 'gadget' && !o.visualModel) buildGadget(o, L);   // peça da narrativa (public/js/story/gadgets.js)
   else buildProp(o, L, r0);
   if (yaw !== null) {
     // A rotação adicional já é refletida em yaw no servidor. Para props que

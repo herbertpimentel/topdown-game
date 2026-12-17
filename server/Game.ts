@@ -15,6 +15,7 @@ import './mechanics/index.js';
 import { handSlow } from '../shared/inventory.js';
 import { VEST, LIMP, DOWN } from '../shared/wounds.js';
 import { stepPlayer } from '../shared/movement.js';
+import { syncAttachments } from '../shared/attachments.js';
 import { handsFull } from '../shared/traverse.js';
 import { collide, vstep, move, shore } from '../shared/physics.js';
 import { World } from './World.js';

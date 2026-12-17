@@ -28,7 +28,7 @@ export function rigTurned(o, turn) { rigProp(o); turnProp(o, turn); o.vis.yaw = 
 // linhas do snapshot: [id, x, z, base, quem carrega (-1 no ar), quartos de volta]
 export function syncProps(rows) {
   for (const o of movers) if (o.local && !o.held) { o.x = o.sx; o.z = o.sz; o.local = false; o.jump = true; }   // volta ao que o servidor disse; as entradas pendentes refazem o empurrão
-  for (const [id, x, z, y, held, turn] of rows || []) {
+  for (const [id, x, z, y, held, turn, attachmentYaw] of rows || []) {
     const o = S.obsMap.get(id); if (!o) continue; rigProp(o);
     o.x = o.sx = x; o.z = o.sz = z; setBase(o, y); if (held > 0 && o.held !== held) { const c = S.charMap.get(held); o.grab = o.vis.yaw - (c ? c.ang : 0); o.ha = c ? c.ang : 0; o.ease = { t: 0, T: liftTime(o) }; }   // pesado demora mais para sair do chão
     if (o.held > 0 && !(held > 0)) {
@@ -36,7 +36,7 @@ export function syncProps(rows) {
       if (held) { o.ease = { t: 0, T: .1 }; if (c) { c.actN = 'heave'; c.actD = .3 + .25 * W; c.actT = 0; c.heaveW = W; } }   // arremessou
       else { o.ease = { t: 0, T: .2 + .25 * W }; if (c) { c.putO = o; c.putT = o.ease.T; } }                                // pousou
     }
-    o.kick = null; o.held = held; turnProp(o, (turn - (o.turn || 0)) & 3); o.jump = true;
+    o.kick = null; o.held = held; turnProp(o, (turn - (o.turn || 0)) & 3); if (attachmentYaw !== undefined) o.attachmentYaw = attachmentYaw; o.jump = true;
   }
 }
 // personagens que seguram o que eu empurro (a mesma regra do servidor)
@@ -55,7 +55,7 @@ export function updateMovables(dt) {
   const k = Math.exp(-dt * 14);
   for (const o of movers) {
     if (S.obsMap.get(o.id) !== o) { movers.delete(o); continue; }
-    let { x, z } = o, y = o.y0, yaw = (o.turn || 0) * H; const c = o.held > 0 ? S.charMap.get(o.held) : null, f = o.off, v = o.vis;
+    let { x, z } = o, y = o.y0, yaw = o.parentId ? o.attachmentYaw || 0 : (o.turn || 0) * H; const c = o.held > 0 ? S.charMap.get(o.held) : null, f = o.off, v = o.vis;
     if (o.kick) { const K = o.kick; K.t += dt; if (K.t > .5) { o.kick = null; o.jump = true; } else { x += K.vx * K.t; y += Math.max(0, K.vy * K.t - 10 * K.t * K.t); z += K.vz * K.t; } }   // pancada do meu carro, até o servidor confirmar
     if (c) {   // nas mãos: o pesado custa a acompanhar o giro do corpo e balança com o passo
       const W = carryW(o), A = c.A; o.ha += angDiff(c.ang, o.ha) * (1 - Math.exp(-dt * (26 - 17 * W))); o.ha = c.ang - clamp(angDiff(c.ang, o.ha), -.45, .45);

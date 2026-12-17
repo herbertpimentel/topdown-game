@@ -203,7 +203,7 @@ export function buildLevel(L, seed = 1, ids = null, objects = projectObjects) {
         if (W.obs.length !== start + 1) throw new Error(`O objeto ${id} precisa ter um único corpo para receber filhos.`);
         const parent = W.obs[start], root = parent.attachmentRoot || parent.id; parent.attachmentRoot = root;
         for (const child of D.children) {
-          const at = W.obs.length, childOptions = { y: child.y || 0, rot: child.rot || 0, ...(child.light ? { light: child.light } : {}) };
+          const at = W.obs.length, childOptions = { y: child.y || 0, rot: child.rot || 0, ...((child.light || child.lightOverride) ? { light: child.light || child.lightOverride } : {}) };
           place(child.light ? 'light' : 'object:' + child.object, child.x || 0, child.z || 0, childOptions, { x: T.x + rx, z: T.z + rz, r, y: (T.y || 0) + (o.y || 0) }, next);
           if (!W.obs[at] || W.obs.slice(at).filter(q => !q.parentId).length !== 1) throw new Error(`O filho de ${id} precisa ter um único corpo físico.`);
           for (const part of W.obs.slice(at)) part.attachmentRoot = root;
@@ -224,7 +224,7 @@ export function buildLevel(L, seed = 1, ids = null, objects = projectObjects) {
       const disabledClasses = [...(D.disabledClasses || []), ...(o.disabledClasses || [])];
       const unbreakable = classes.includes('indestrutivel') && !disabledClasses.includes('indestrutivel');
       const breakable = classes.includes('destrutivel') && !disabledClasses.includes('destrutivel');
-      o = { ...o, visualModel: o.visualModel ?? D.visualModel, invisible: o.invisible ?? D.invisible, m: unbreakable ? 'solid' : disabledClasses.includes('indestrutivel') || breakable && p.m === 'solid' ? 'wood' : o.m ?? components.material, hp: unbreakable || disabledClasses.includes('destrutivel') ? Infinity : disabledClasses.includes('indestrutivel') ? 90 : o.hp ?? components.hp, ...(classes.length ? { classes } : {}), ...(disabledClasses.length ? { disabledClasses } : {}), ...(Object.keys(components).length ? { components } : {}) };
+      o = { ...o, light: o.light ?? D.light, visualModel: o.visualModel ?? D.visualModel, invisible: o.invisible ?? D.invisible, m: unbreakable ? 'solid' : disabledClasses.includes('indestrutivel') || breakable && p.m === 'solid' ? 'wood' : o.m ?? components.material, hp: unbreakable || disabledClasses.includes('destrutivel') ? Infinity : disabledClasses.includes('indestrutivel') ? 90 : o.hp ?? components.hp, ...(classes.length ? { classes } : {}), ...(disabledClasses.length ? { disabledClasses } : {}), ...(Object.keys(components).length ? { components } : {}) };
     }
     if (o.angle != null && (!Number.isFinite(o.angle) || (o.angle % 360 !== 0 && !supportsFreeRotation(name)))) throw new Error('Rotação livre não suportada para: ' + name);
     if (o.tilt != null && (!Array.isArray(o.tilt) || o.tilt.length !== 2 || !o.tilt.every(Number.isFinite) || (isTilted(o.tilt) && !supportsTilt(name)))) throw new Error('Inclinação não suportada para: ' + name);
